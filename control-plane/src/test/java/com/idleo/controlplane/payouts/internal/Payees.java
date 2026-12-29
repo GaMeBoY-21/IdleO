@@ -75,7 +75,11 @@ final class Payees {
 
     /** A session on the machine that charged {@code chargedPaise}, settled: the host earns 80% of it. */
     Earned earn(UUID hostId, long chargedPaise) {
-        var renterId = renterWithCredit(chargedPaise * 2 + 1_000);
+        return earnFrom(renterWithCredit(chargedPaise * 2 + 1_000), hostId, chargedPaise);
+    }
+
+    /** The same from this renter's own credit, which must cover the charge and a rupee over. */
+    Earned earnFrom(UUID renterId, UUID hostId, long chargedPaise) {
         var sessionId = UUID.randomUUID();
         var tx = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
         var reservations = context.getBean(CreditReservations.class);

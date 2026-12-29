@@ -22,6 +22,25 @@ tests:
               summary: '1 disagreements between RazorpayX and our payouts are open.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#payout-mismatch
 
+  # A payout three days on its way, counted by both instances: once, after 5 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'payouts_stuck{job="control-plane", instance="a"}'
+        values: '0x10 2x20'
+      - series: 'payouts_stuck{job="control-plane", instance="b"}'
+        values: '0x10 2x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PayoutStuck
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: PayoutStuck
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: '2 payouts have been neither paid nor returned for over 3 days.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#payout-stuck
+
   # A Monday's run: 20 processed and 6 failed (23%) fires; 20 processed and 2 failed doesn't.
   - interval: 10m
     input_series:

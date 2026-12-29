@@ -15,6 +15,17 @@ groups:
           summary: '{{ $value | printf "%.0f" }} disagreements between RazorpayX and our payouts are open.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#payout-mismatch
 
+      - alert: PayoutStuck
+        # A payout neither paid nor back three days after it was made: its host is waiting and nothing else says so.
+        expr: max(payouts_stuck{job="control-plane"}) > 0
+        for: 5m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: '{{ $value | printf "%.0f" }} payouts have been neither paid nor returned for over 3 days.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#payout-stuck
+
       - alert: PayoutsFailing
         # More than 20% of the payouts that ended in the last 6 hours failed, were rejected or cancelled, once at least
         # 5 ended: the weekly run pays everyone at once, so one bad Monday is the window.

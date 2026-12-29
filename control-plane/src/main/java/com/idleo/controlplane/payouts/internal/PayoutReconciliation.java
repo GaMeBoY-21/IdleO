@@ -6,6 +6,7 @@ import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -49,6 +50,9 @@ class PayoutReconciliation {
 
     private static final Logger log = LoggerFactory.getLogger(PayoutReconciliation.class);
     private static final Set<String> ENDED = Set.of("processed", "reversed", "failed", "rejected", "cancelled");
+
+    /** A payout neither paid nor back after this long is someone waiting: the banks' own window has passed. */
+    static final Duration STUCK_AFTER = Duration.ofDays(3);
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
@@ -435,10 +439,15 @@ class PayoutReconciliation {
                 .orElseThrow();
     }
 
-    /** Every instance's gauge, read from the table once a minute. */
+    /** Every instance's gauges, read from the tables once a minute. */
     @Scheduled(fixedDelayString = "${payouts.reconciliation-count-every}")
     void count() {
         metrics.openMismatches(countOpen());
+        metrics.stuck(jdbc.sql("select count(*) from payouts.payouts where status in (:open) and created_at < :before")
+                .param("open", PayoutService.OPEN)
+                .param("before", Timestamp.from(clock.instant().minus(STUCK_AFTER)))
+                .query(Integer.class)
+                .single());
     }
 
     private int countOpen() {

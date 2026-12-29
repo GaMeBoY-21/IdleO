@@ -119,6 +119,14 @@ host is told RazorpayX's reason in plain words. The next run tries again. To pay
 Payouts, Retry, with their user id and a reason. Never retry a payout by editing the database: each payout is a ledger
 posting that `verify-ledger.sh` checks.
 
+## A payout that stays unknown
+
+A payout stays in flight until RazorpayX says how it ended: the money is neither paid nor back, and the host has no other payout meanwhile. Webhooks move it; a payout that hasn't moved for `payouts.poll-after` is fetched; one RazorpayX never accepted is sent again with the same idempotency key. After three days the `PayoutStuck` alert fires (`payouts_stuck`).
+
+- `processing` or `queued` at RazorpayX: leave it, and ask RazorpayX with the payout id and UTR. A queued one may be cancelled from their dashboard; the webhook then puts the money back.
+- `created` with a last error, for days: check the dashboard for a payout with our payout id as its reference before anything else. How long RazorpayX remembers an idempotency key is not something we've confirmed (docs/runbooks/going-live-payments.md), so a payout resent long after may not be recognised as the same one.
+- Never post the money back to the host by hand while RazorpayX still has the payout.
+
 ## Suspended hosts
 
 An admin who suspends an account (Users, Suspend) says **why**: *misconduct as a host* or *anything else* (ADR 0041). For

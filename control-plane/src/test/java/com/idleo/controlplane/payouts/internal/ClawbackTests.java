@@ -11,6 +11,7 @@ import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.billing.SessionRefunds;
+import com.idleo.controlplane.billing.internal.Buyers;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -83,6 +84,36 @@ class ClawbackTests {
 
     private long balance(String account, UUID owner) {
         return Payees.balance(jdbc, account, owner);
+    }
+
+    /** The renter's bank takes the money back after the host has it: the loss is ours, never the host's (ADR 0039). */
+    @Test
+    void aChargebackAfterTheHostWasPaidIsOurLossAndTakesNothingFromTheHost() throws Exception {
+        var owner = payees.verified(
+                payees.owner(), "charge" + UUID.randomUUID().toString().substring(0, 6) + "@ybl");
+        var renter = Buyers.renter(mvc, jdbc, Duration.ofDays(30));
+        var payment = Buyers.buy(mvc, TestRazorpayConfiguration.RAZORPAY, renter, 10_000);
+        payees.earnFrom(renter.id(), owner.hostId(), 9_900);
+        clock.advance(PAST_WINDOW);
+        assertThat(paidOut(owner).status()).isEqualTo("processed");
+        long losses = Payees.losses(jdbc);
+
+        var dispute = "disp_" + UUID.randomUUID().toString().replace("-", "").substring(0, 14);
+        for (var event : new String[] {"payment.dispute.created", "payment.dispute.lost", "payment.dispute.lost"}) {
+            Buyers.deliver(
+                    mvc,
+                    TestRazorpayConfiguration.RAZORPAY.disputeEvent(
+                            event, dispute, payment, 10_000, clock.instant().plus(Duration.ofDays(7))));
+        }
+
+        assertThat(balance("payouts_paid", owner.id())).isEqualTo(7_920);
+        assertThat(balance("host_payable", owner.hostId())).isZero();
+        assertThat(balance("host_receivable", owner.id())).isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from billing.clawbacks where owner_id = ?", Integer.class, owner.id()))
+                .isZero();
+        // 9,900 was spent and paid on, and the last 100 is held for the session: all of it is our loss.
+        assertThat(Payees.losses(jdbc) - losses).isEqualTo(10_000);
     }
 
     @Test

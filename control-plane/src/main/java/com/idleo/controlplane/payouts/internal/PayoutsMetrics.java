@@ -46,6 +46,7 @@ class PayoutsMetrics {
     private final MeterRegistry registry;
     private final DistributionSummary daysToPaid;
     private final AtomicLong openMismatches = new AtomicLong();
+    private final AtomicLong stuck = new AtomicLong();
     private final AtomicLong balanceShort = new AtomicLong();
     private final AtomicLong shortfall = new AtomicLong();
 
@@ -57,6 +58,9 @@ class PayoutsMetrics {
                 .register(registry);
         Gauge.builder("payouts.reconciliation.open", openMismatches, AtomicLong::get)
                 .description("RazorpayX's payouts and ours disagreeing, not closed yet: must be 0")
+                .register(registry);
+        Gauge.builder("payouts.stuck", stuck, AtomicLong::get)
+                .description("Payouts neither paid nor back three days after they were made")
                 .register(registry);
         Gauge.builder("payouts.balance.short", balanceShort, AtomicLong::get)
                 .description("1 when RazorpayX's balance can't cover the next payout run")
@@ -99,6 +103,10 @@ class PayoutsMetrics {
 
     void openMismatches(long count) {
         openMismatches.set(count);
+    }
+
+    void stuck(long count) {
+        stuck.set(count);
     }
 
     void balance(boolean isShort, long shortfallPaise) {

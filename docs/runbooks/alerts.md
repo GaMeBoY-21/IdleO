@@ -505,6 +505,14 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 **Do:** docs/runbooks/payouts.md, "Reconciliation", says what each kind needs. Never fix a payout by hand in the database: the ledger posting is what the money check reads. Once put right, the next run marks it fixed; an item that needs nothing (a test payout made from the dashboard) is accepted with a reason.
 
+## Payout stuck
+
+**Means:** a payout has been neither paid nor returned for three days. Its money sits in flight, its host has no other payout while it does, and no webhook or status poll has moved it.
+
+**Check first:** the console's Payouts filtered to created, queued, pending and processing, oldest first. `created` with a last error: RazorpayX never took it (out of reach, or keys). `queued`: the RazorpayX balance was short (see "Payout balance low"). `processing`: RazorpayX or the bank is still holding it; its dashboard says why.
+
+**Do:** docs/runbooks/payouts.md, "A payout that stays unknown". Never give the money back by hand while RazorpayX still has the payout: it may yet be paid, and the host would be paid twice.
+
 ## Payouts failing
 
 **Means:** more than 20% of the payouts that ended in the last 6 hours failed, were rejected or cancelled, once at least 5 ended. Each failed payout's money is already back in its host's earnings, and the next run tries again; nobody has lost money, but hosts are waiting.

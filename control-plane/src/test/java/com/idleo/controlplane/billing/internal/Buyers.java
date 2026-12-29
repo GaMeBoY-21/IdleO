@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Renters who buy credit through the fake Razorpay, for the money-in tests (ADR 0039). */
-final class Buyers {
+public final class Buyers {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -27,7 +27,7 @@ final class Buyers {
      * A renter whose account is a month old (past the new-account limits) with their state given, signed in with a
      * token that outlives {@code lifetime} of the tests' clock moving on.
      */
-    static TestUser renter(MockMvc mvc, JdbcTemplate jdbc, Duration lifetime) throws Exception {
+    public static TestUser renter(MockMvc mvc, JdbcTemplate jdbc, Duration lifetime) throws Exception {
         var user = TestUsers.signUpLasting(mvc, lifetime);
         jdbc.update("update identity.users set created_at = created_at - interval '30 days' where id = ?", user.id());
         mvc.perform(put("/v1/wallet/billing-details")
@@ -56,7 +56,7 @@ final class Buyers {
     }
 
     /** A top-up paid by UPI and confirmed by Checkout's handler; returns its payment id. */
-    static String buy(MockMvc mvc, FakeRazorpay razorpay, TestUser user, long paise) throws Exception {
+    public static String buy(MockMvc mvc, FakeRazorpay razorpay, TestUser user, long paise) throws Exception {
         var ordered = order(mvc, user, paise);
         var paid = razorpay.pay(ordered.orderId(), "upi");
         mvc.perform(post("/v1/wallet/topups/" + ordered.topUpId() + "/confirm")
@@ -69,7 +69,7 @@ final class Buyers {
     }
 
     /** Sends a signed event to the webhook, as Razorpay would. */
-    static void deliver(MockMvc mvc, FakeRazorpay.Signed event) throws Exception {
+    public static void deliver(MockMvc mvc, FakeRazorpay.Signed event) throws Exception {
         mvc.perform(post("/v1/payments/razorpay/webhook")
                         .header("X-Razorpay-Signature", event.signature())
                         .header("x-razorpay-event-id", event.eventId())

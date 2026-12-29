@@ -507,6 +507,66 @@ class PayoutsTests {
         assertThat(balance("payouts_paid", owner.id())).isEqualTo(800);
     }
 
+    /** RazorpayX's word can reach us before the answer to our own request does, and older words can follow it. */
+    @Test
+    void aProcessedEventBeforeOurOwnAnswerPaysOnceAndWhatFollowsChangesNothing() throws Exception {
+        var owner = payees.earningAndVerified(1_000);
+        clock.advance(PAST_WINDOW);
+        var payout = paid(owner);
+        // As if RazorpayX's answer had never reached us: it has the payout, and we have neither its id nor its state.
+        jdbc.update(
+                "update payouts.payouts set status = 'created', razorpayx_id = null, sent_at = null where id = ?",
+                payout.id());
+
+        payees.webhook(RAZORPAYX.settle(payout.razorpayxId(), "processed"));
+
+        var processed = payouts.find(payout.id()).orElseThrow();
+        assertThat(processed.status()).isEqualTo("processed");
+        assertThat(processed.razorpayxId()).isEqualTo(payout.razorpayxId());
+        assertThat(balance("payouts_in_flight", owner.id())).isZero();
+        assertThat(balance("payouts_paid", owner.id())).isEqualTo(800);
+
+        payees.webhook(RAZORPAYX.event("payout.initiated", payout.razorpayxId()));
+        payouts.send(payout.id());
+
+        assertThat(payouts.find(payout.id()).orElseThrow().status()).isEqualTo("processed");
+        assertThat(balance("payouts_paid", owner.id())).isEqualTo(800);
+        assertThat(RAZORPAYX.asked(payout.id().toString())).isOne();
+    }
+
+    @Autowired
+    PayoutReconciliation reconciliation;
+
+    @Autowired
+    io.micrometer.core.instrument.MeterRegistry meters;
+
+    @Test
+    void aPayoutUnknownForDaysStaysInFlightIsNeverMadeAgainAndIsCounted() throws Exception {
+        var owner = payees.earningAndVerified(1_000);
+        clock.advance(PAST_WINDOW);
+        var payout = paid(owner);
+
+        for (int day = 0; day < 4; day++) {
+            clock.advance(Duration.ofDays(1));
+            payouts.poll();
+            payouts.resend();
+        }
+        payees.earn(owner.hostId(), 500);
+        clock.advance(PAST_WINDOW);
+
+        assertThat(payouts.find(payout.id()).orElseThrow().status()).isEqualTo("processing");
+        assertThat(balance("payouts_in_flight", owner.id())).isEqualTo(800);
+        assertThat(balance("payouts_paid", owner.id())).isZero();
+        assertThat(balance("host_payable", owner.hostId()))
+                .as("only what was earned since")
+                .isEqualTo(400);
+        assertThat(payouts.create(owner.id(), "weekly", null, Paise.of(100)).notPaid())
+                .isEqualTo(PayoutService.NotPaid.IN_PROGRESS);
+        assertThat(RAZORPAYX.asked(payout.id().toString())).isOne();
+        reconciliation.count();
+        assertThat(meters.get("payouts.stuck").gauge().value()).isGreaterThanOrEqualTo(1);
+    }
+
     @Test
     void aChangedUpiIdHoldsPayoutsFor48HoursAndTellsTheHost() throws Exception {
         var owner = payees.earningAndVerified(1_000);

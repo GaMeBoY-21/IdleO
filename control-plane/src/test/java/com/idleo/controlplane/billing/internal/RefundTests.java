@@ -266,6 +266,37 @@ class RefundTests {
     }
 
     @Test
+    void aRefundsWebhookBeforeOurOwnAnswerBooksItOnce() throws Exception {
+        var user = renter();
+        var payment = buy(user, 20_000);
+        var request = ask(user, "{\"amountPaise\":20000}");
+        var admin = TestAdmins.signIn(mvc, jdbc, clock);
+        RAZORPAY.refundKeysSent.clear();
+        RAZORPAY.loseNextRefundAnswer = true;
+        mvc.perform(admin.as(post("/admin/v1/refunds/" + request.path("id").asString() + "/approve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amountPaise\":20000,\"reason\":\"renter asked, credit unused\"}")))
+                .andExpect(status().isOk());
+        // Razorpay made the refund; we never heard, and its event is the first we do.
+        var made = RAZORPAY.refundsOf(payment).getFirst().path("id").asString();
+        RAZORPAY.settleRefund(made, "processed");
+        var event = RAZORPAY.refundEvent("refund.processed", made);
+        Buyers.deliver(mvc, event);
+        Buyers.deliver(mvc, event);
+        int asked = RAZORPAY.refundKeysSent.size();
+        refunds.send();
+
+        assertThat(RAZORPAY.refundKeysSent).hasSize(asked);
+        assertThat(RAZORPAY.refundsOf(payment)).hasSize(1);
+        assertThat(bought(user.id())).isZero();
+        assertThat(account("refunds_pending", user.id())).isZero();
+        assertThat(refunds.find(UUID.fromString(request.path("id").asString()))
+                        .orElseThrow()
+                        .status())
+                .isEqualTo("refunded");
+    }
+
+    @Test
     void anAdminCantRefundMoreThanTheBoughtCreditNotHeldAndCanDecline() throws Exception {
         var user = renter();
         buy(user, 10_000);
