@@ -1500,20 +1500,26 @@ async fn the_distributions_own_services_cant_reach_the_home_network() {
     println!("WALL-CHECK our own services can't send to {}, and can to the internet", REFUSED.join(", "));
 
     // systemd prints each list in an order of its own that changes, so the ranges are compared as sets.
-    let held = || {
-        let shown = h.inside(&["systemctl", "show", "idleo.slice", "--property=IPAddressAllow,IPAddressDeny"]);
-        shown
-            .lines()
+    let ranges = |text: &str| {
+        text.lines()
+            .filter(|line| line.starts_with("IPAddress"))
             .filter_map(|line| line.split_once('='))
             .flat_map(|(name, ranges)| ranges.split_whitespace().map(move |range| format!("{name} {range}")))
             .collect::<std::collections::BTreeSet<_>>()
     };
+    let held = || ranges(&h.inside(&["systemctl", "show", "idleo.slice", "--property=IPAddressAllow,IPAddressDeny"]));
     let original = held();
-    assert_eq!(
-        original.len(),
-        15 + 2 + 2,
-        "15 ranges refused, 2 let through, and this development machine's 2: {original:?}"
-    );
+    // The file's, and what a development machine names itself: its registry, its localhost and its nameservers, as many as
+    // that machine has.
+    let mut expected = ranges(include_str!("../../../distro/idleo.slice"));
+    assert_eq!(expected.len(), 15 + 2, "15 ranges refused, 2 let through: {expected:?}");
+    let named = h.inside(&[
+        "sh",
+        "-c",
+        "sed -nE 's/^(registry|localhost)=([^:]*).*/\\2/p' /etc/idleo/development | while read -r name; do getent ahostsv4 \"$name\"; done | awk '{print $1}'; awk '$1 == \"nameserver\" && $2 !~ /:/ {print $2}' /etc/resolv.conf",
+    ]);
+    expected.extend(named.split_whitespace().map(|address| format!("IPAddressAllow {address}/32")));
+    assert_eq!(original, expected, "the wall isn't the file's and this development machine's addresses");
     h.inside(&["systemctl", "set-property", "--runtime", "idleo.slice", "IPAddressAllow=192.168.0.0/16"]);
     assert_ne!(held(), original, "the change wasn't made");
     assert!(rules_loaded(&h).await, "the runner didn't put the wall back");
