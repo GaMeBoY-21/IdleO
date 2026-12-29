@@ -194,6 +194,12 @@ fi
 if [[ "$gitops" == false ]]; then
   # 4. The Secrets and development settings.
   scripts/k8s/secrets.sh
+  # A server refuses a catalog with a field it doesn't know, so another checkout's server (LOAD_SERVER) gets its own.
+  if [[ "$server" != "$k8s_root" ]]; then
+    kubectl create configmap idleo-development-catalog --namespace "$namespace" \
+      --from-file=development.yaml="$server/templates/development.yaml" --dry-run=client -o yaml |
+      kubectl apply -f - >/dev/null
+  fi
 
   # 5. The chart. Helm waits for the migration Job (a hook); the rollouts are waited for after.
   log "installing the idleo chart ($tag)"
