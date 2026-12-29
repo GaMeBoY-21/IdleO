@@ -249,6 +249,7 @@ class PickedGpuTests {
                         "cpu",
                         "cpuCores",
                         "memoryMb",
+                        "jobMemoryMb",
                         "freeDiskMb",
                         "cuda",
                         "country",
