@@ -67,6 +67,8 @@ export function StepInput({
           inputMode="url"
           autoComplete="off"
           placeholder="https://"
+          // An address's start: no word of ours to translate.
+          translate="no"
           hint={`The GPU downloads it itself. It must start with https://${input.mustContain.length > 0 ? " We'll check it when your session starts." : ""}`}
           error={refused ?? (missing ? "Enter a link, or choose another way." : undefined)}
           {...form.register(`inputs.${input.name}.url`)}

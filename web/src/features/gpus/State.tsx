@@ -3,11 +3,24 @@ import { cn } from "@/lib/cn";
 import { stateWords } from "./figures";
 
 /** "Free now", quietly: a live dot and words, so it never rests on colour alone. */
-export function FreeState({ gpu, className }: { gpu: Gpu; className?: string }) {
+export function FreeState({
+  gpu,
+  className,
+  wrap = false,
+}: {
+  gpu: Gpu;
+  className?: string;
+  /** In a narrow column its words wrap rather than running out of it. */
+  wrap?: boolean;
+}) {
   return (
     <span
       data-state={gpu.state}
-      className={cn("inline-flex items-center gap-2 text-small whitespace-nowrap text-ink-subtle", className)}
+      className={cn(
+        "inline-flex items-center gap-2 text-small text-ink-subtle",
+        !wrap && "whitespace-nowrap",
+        className,
+      )}
     >
       <span
         aria-hidden="true"

@@ -189,6 +189,8 @@ export async function plausible(field: Locator, nonsense = false): Promise<strin
     return nonsense ? limit.refused : limit.valid;
   }
   const byName: [RegExp, string][] = [
+    // A secret's name is an environment variable's (ADR 0088), which its field's example says.
+    [/HF_TOKEN/, "HF_TOKEN"],
     [/email/i, "asha@example.com"],
     [/\bPAN\b/i, "ABCPE1234F"],
     [/UPI/i, "asha@okbank"],

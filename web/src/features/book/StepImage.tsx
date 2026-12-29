@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { say } from "virtual:words";
 import { checking, useImage, useImages, useSubmitImage } from "@/api/images";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -103,7 +104,7 @@ export function StepImage({ number }: { number: number | null }) {
                 icon={Package}
                 title={<span className="break-all">{image.reference}</span>}
                 detail={[
-                  IMAGE_STATES[image.state],
+                  say(IMAGE_STATES[image.state]),
                   image.result ? imageSize(image.result.compressedBytes) : null,
                   image.result?.cudaNeeded ? `CUDA ${image.result.cudaNeeded}` : null,
                 ]
@@ -120,6 +121,8 @@ export function StepImage({ number }: { number: number | null }) {
             label={ready.length > 0 ? "Or check another image" : "Your image"}
             name="reference"
             placeholder="ghcr.io/you/train:v3"
+            // An image's address: no word of ours to translate.
+            translate="no"
             autoComplete="off"
             spellCheck={false}
             value={reference}

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import * as data from "../fixtures";
 import { ORIGIN, SETTLE, type Place, type State } from "../places";
-import { loadServices } from "../../scripts/site/catalog";
+import { loadServices, workedExamples } from "../../scripts/site/catalog";
 import { API, fakeApi, signIn } from "../support";
 import { audit } from "../ui-audit";
 import { operationOf } from "./contract";
@@ -22,6 +22,8 @@ test.skip(!process.env.SWEEP_DIR, "only through e2e/sweep/run.ts (SWEEP_DIR)");
 
 const TEMPLATES = new URL("../../../templates/", import.meta.url).pathname;
 const SERVICES = loadServices(`${TEMPLATES}catalog.yaml`, `${TEMPLATES}development.yaml`);
+/** The pricing page's worked examples name a service and one of its choices together. */
+const EXAMPLES = workedExamples(`${TEMPLATES}catalog.yaml`, `${TEMPLATES}development.yaml`);
 
 /** The states a page is pressed in: where its controls differ. In the others it's looked at. */
 const PRESSED: SweepState[] = [
@@ -208,6 +210,7 @@ for (const { place, state } of cases) {
     if (state === "pseudo" || state === "rtl") {
       // The website is built with the catalog the API answers with, so its names are given there too.
       given.add(SERVICES);
+      given.add(EXAMPLES);
       // Every answer read before the page is, so what the API said is never taken for words of ours.
       const reading = new Set<Promise<void>>();
       page.on("response", (response) => {

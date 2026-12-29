@@ -91,7 +91,10 @@ export function Rent() {
               />
             </>
           ) : (
-            <StepsSkeleton count={2} />
+            <>
+              <RentHeader title="Rent a GPU" toRun={toRun} />
+              <StepsSkeleton count={2} />
+            </>
           )
         }
       />

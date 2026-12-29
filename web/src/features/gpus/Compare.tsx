@@ -42,7 +42,7 @@ export function Compare({
         </Button>
       </div>
       <div className="flex min-h-control flex-wrap items-center gap-x-4 gap-y-2">
-        <FreeState gpu={gpu} />
+        <FreeState gpu={gpu} wrap className="max-w-full" />
         <RentLink gpu={gpu} toRun={toRun} />
       </div>
     </div>

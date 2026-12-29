@@ -337,6 +337,10 @@
     width: 100%;
     line-height: theme(--text-body--line-height);
   }
+  /* A link in a cell is a line tall, whatever lies beside it. */
+  .docs td a {
+    display: inline-block;
+  }
   .docs th {
     white-space: nowrap;
   }

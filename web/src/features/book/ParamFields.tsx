@@ -1,4 +1,5 @@
 import { useFormContext } from "react-hook-form";
+import { say } from "virtual:words";
 import { Field } from "@/components/ui/Field";
 import { RadioGroup, Select, Switch, TextArea } from "@/components/ui/Inputs";
 import type { BookValues } from "./form";
@@ -28,8 +29,8 @@ export function ParamField({ field, asked = false }: { field: Generated; asked?:
   const errors = form.formState.errors.params ?? {};
   const error = (errors as Record<string, { message?: string } | undefined>)[param.name]?.message;
   const name = `params.${param.name}` as const;
-  const label =
-    param.required || field.kind === "switch" || asked ? param.label : `${param.label} (optional)`;
+  const needed = param.required || field.kind === "switch" || asked;
+  const label = needed ? param.label : say(`${param.label} (optional)`);
   const hint = asked ? undefined : (param.help ?? undefined);
   const common = { label, hideLabel: asked, hint, error };
   switch (field.kind) {

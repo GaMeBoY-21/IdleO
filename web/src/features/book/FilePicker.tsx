@@ -188,9 +188,7 @@ export function FilePicker({
         <input
           ref={filePicker}
           type="file"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
+          hidden
           data-testid={`${input.name}-file`}
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -204,9 +202,7 @@ export function FilePicker({
             type="file"
             // A folder, with each file's path inside it (webkitRelativePath).
             {...{ webkitdirectory: "" }}
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
+            hidden
             data-testid={`${input.name}-folder`}
             onChange={(event) => {
               take(fromFolderPicker(event.target.files ?? []));

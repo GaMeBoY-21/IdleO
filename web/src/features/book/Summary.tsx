@@ -6,6 +6,18 @@ import { aboutRuntime } from "@/lib/catalog";
 import type { BookValues, Uploads } from "./form";
 import { chosenOption, stepsOf } from "./steps";
 
+/** A file's name among a row's words is marked as one: it's what's downloaded, not a word to translate. */
+const withFileNames = (value: string): ReactNode =>
+  value.split(/([\w-]+\.[a-z]{2,}\b)/).map((part, index) =>
+    index % 2 === 0 ? (
+      part
+    ) : (
+      <span key={part} translate="no">
+        {part}
+      </span>
+    ),
+  );
+
 /** A step's label as a summary row's: "How thorough?" reads "How thorough". */
 const rowLabel = (label: string) => label.replace(/\?$/, "");
 
@@ -87,7 +99,13 @@ export function Summary({
     <Tile as="div" className="flex flex-col gap-4" data-testid="your-request">
       {gpu}
       <div className="border-t border-hairline pt-4">
-        <KeyValueList layout="split" items={summaryRows(template, values, uploads)} />
+        <KeyValueList
+          layout="split"
+          items={summaryRows(template, values, uploads).map(([label, value]) => [
+            label,
+            withFileNames(value),
+          ])}
+        />
       </div>
       {button}
     </Tile>

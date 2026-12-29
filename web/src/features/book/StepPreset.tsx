@@ -78,7 +78,7 @@ export function StepPreset({
                   strokeWidth={3}
                 />
               )}
-              <span className="text-body font-medium break-words">{option.label}</span>
+              <span className="max-w-full text-body font-medium break-words">{option.label}</span>
               <span className={cn("text-caption", selected ? "text-ink" : "text-ink-subtle")}>
                 {option.minutes == null ? "Varies" : `About ${option.minutes} min`}
               </span>

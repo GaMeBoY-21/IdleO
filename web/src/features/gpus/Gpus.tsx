@@ -187,6 +187,14 @@ function Nothing({
     );
   }
   const filtered = search.has("free") || FILTERS.some((name) => search.has(name));
+  // With nothing narrowing the list there's nothing to take away: the ones online are the person's own, or just gone.
+  if (!filtered && !search.has("service") && !search.has("template")) {
+    return (
+      <EmptyState panel title="No GPU to rent just now">
+        We look again every 15 seconds.
+      </EmptyState>
+    );
+  }
   return (
     <EmptyState
       panel

@@ -56,7 +56,13 @@ export function KeyValueList({
             divided && "py-2",
           )}
         >
-          <dt className={cn("text-ink-subtle", layout === "columns" ? "md:w-40 md:shrink-0" : "shrink-0")}>
+          {/* A long label wraps rather than pushing its value out of the card. */}
+          <dt
+            className={cn(
+              "text-ink-subtle",
+              layout === "columns" ? "md:w-40 md:shrink-0" : "max-w-3/5 shrink-0 break-words",
+            )}
+          >
             {label}
           </dt>
           <dd

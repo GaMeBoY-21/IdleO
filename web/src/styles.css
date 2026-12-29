@@ -883,8 +883,9 @@ td .btn-text {
   dd {
     @apply flex min-h-6 min-w-0 flex-wrap items-center;
     overflow-wrap: anywhere;
+    /* One said in more words than the fact is wide wraps, rather than making the page wider than the screen. */
     > .state-chip {
-      @apply self-center;
+      @apply max-w-full self-center whitespace-normal;
     }
   }
 }
