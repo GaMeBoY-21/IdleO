@@ -324,8 +324,16 @@ export async function fakeStorage(page: Page, { delayMs = 0, hold = false } = {}
  */
 export function watchConsole(page: Page): () => void {
   const errors: string[] = [];
+  // Playwright loads a helper of its own into every worker in Firefox, and says so when the page is left while it's
+  // still loading (the home page's planet has a worker). No script of ours is in that message.
+  const playwrightsOwn = /NS_BINDING_ABORTED.*chrome:\/\/juggler\//;
   page.on("console", (message) => {
-    if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
+    const text = message.text();
+    if (
+      message.type() === "error" &&
+      !text.startsWith("Failed to load resource") &&
+      !playwrightsOwn.test(text)
+    ) {
       errors.push(message.text());
     }
   });
