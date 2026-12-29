@@ -110,6 +110,11 @@ log "the database holds $(psql_admin -tA -c "select pg_size_pretty(pg_database_s
 [[ "$seed_only" == false ]] || exit 0
 psql_admin -c 'create extension if not exists pg_stat_statements' -c 'select pg_stat_statements_reset()' >/dev/null ||
   fail "the database keeps no statement statistics"
+# A statement a connection had prepared before the reset is kept with its constants as written, not as $1, and then
+# explained as a different statement: from one run to the next it would look new, and be planned another way. So the
+# server's connections are dropped here, for its pool to make again and prepare everything afresh.
+psql_admin -c 'select pg_terminate_backend(pid) from pg_stat_activity
+    where datname = current_database() and usename <> current_user' >/dev/null || fail "the server's connections couldn't be dropped"
 
 # The statements that cost the most so far: kept through the run, so one that ends the database still says what did it.
 statements() {
@@ -190,7 +195,7 @@ else
   sleep "$run_for"
 fi
 statements
-# How the database runs the statements that cost the most (plans.sql); report.py names a hot one that reads a whole
+# How the database runs the statements, costliest first (plans.sql); report.py names a hot one that reads a whole
 # growing table.
 psql_admin -q <scripts/load/plans.sql >"$out/plans.txt" 2>&1 || log "the plans couldn't be read; see ${out#"$k8s_root"/}/plans.txt"
 python3 scripts/load/report.py "$out" | tee "$out/summary.txt"

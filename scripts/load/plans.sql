@@ -1,4 +1,4 @@
--- The plans of the statements that cost a load run the most (scripts/load/run.sh writes them to plans.txt; ADR 0071):
+-- The plans of a load run's statements, the costliest first (scripts/load/run.sh writes them to plans.txt; ADR 0071):
 -- each the way PostgreSQL would run it for any values (EXPLAIN (GENERIC_PLAN), from pg_stat_statements' own text, its
 -- placeholders and all), without running it. report.py reads them for a hot statement that reads a whole table that grows
 -- without end: an index lost, or never made. A statement pg_stat_statements kept only the start of can't be explained,
@@ -18,7 +18,8 @@ begin
       and query ~* '^\s*(with|select|insert|update|delete)\M'
       and query !~* 'pg_stat_statements|pg_catalog|information_schema'
     order by total_exec_time desc
-    limit 40
+    -- All of them, in effect: report.py asks of a statement the baseline ran, however little it cost there.
+    limit 1000
   loop
     insert into plans (n, line) values (statement.n, format('### calls=%s mean_ms=%s total_s=%s | %s', statement.calls,
       round(statement.mean_exec_time::numeric, 2), round(statement.total_exec_time::numeric / 1000, 1),

@@ -109,8 +109,9 @@ def figures(folder):
     return found
 
 
-def scans(folder):
-    """The hot statements whose plan reads a whole growing table: (the table, the statement, its header line)."""
+def scans(folder, at_least=HOT_SECONDS):
+    """The statements whose plan reads a whole growing table: (the table, the statement, its header line). Only the hot
+    ones, unless told otherwise."""
     path = folder / "plans.txt"
     found, header, cost = [], "", 0.0
     for line in path.read_text().splitlines() if path.exists() else []:
@@ -119,7 +120,7 @@ def scans(folder):
             cost = float(re.search(r"total_s=([\d.]+)", line).group(1))
             continue
         table = re.search(r"Seq Scan on (\w+)", line)
-        if table and table.group(1) in GROWING and cost >= HOT_SECONDS:
+        if table and table.group(1) in GROWING and cost >= at_least:
             found.append((table.group(1), header.split(" | ", 1)[-1], header))
     return found
 
@@ -152,7 +153,8 @@ def main():
         first, baseline, second = (pathlib.Path(folder) for folder in sys.argv[2:5])
         regressions = compare(first, baseline, second)
         # A whole growing table read by the candidate but not the baseline is a lost index, whatever its time.
-        before = {(table, statement) for table, statement, _ in scans(baseline)}
+        # Whatever it cost there: a job the baseline runs too is often cheaper in its run, which has less data than the last.
+        before = {(table, statement) for table, statement, _ in scans(baseline, at_least=0)}
         lost = {(table, statement): header for run in (first, second) for table, statement, header in scans(run)
                 if (table, statement) not in before}
         for (table, _), header in sorted(lost.items()):
