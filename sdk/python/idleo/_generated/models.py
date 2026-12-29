@@ -426,6 +426,15 @@ class DisputeResponse(BaseModel):
     state: str
 
 
+class EarningsBusyDay(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    date: date_aliased
+    gpu_pct: Annotated[int | None, Field(alias="gpuPct")] = None
+    rented_minutes: Annotated[int, Field(alias="rentedMinutes")]
+
+
 class EarningsDay(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -459,6 +468,16 @@ class EarningsMachine(BaseModel):
     host_id: Annotated[UUID, Field(alias="hostId")]
     name: str
     removed: bool
+
+
+class EarningsMinutes(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    all: int
+    month: int
+    today: int
+    week: int
 
 
 class EarningsPage(BaseModel):
@@ -724,13 +743,16 @@ class HostSession(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    charged_paise: Annotated[int | None, Field(alias="chargedPaise")] = None
     earned_paise: Annotated[int, Field(alias="earnedPaise")]
     ended_at: Annotated[AwareDatetime | None, Field(alias="endedAt")] = None
+    fee_paise: Annotated[int | None, Field(alias="feePaise")] = None
     given_back_paise: Annotated[int, Field(alias="givenBackPaise")]
     id: UUID
     internet: Internet1
     minutes: int
     outcome: str
+    refunded_after_paise: Annotated[int, Field(alias="refundedAfterPaise")]
     running_label: Annotated[str, Field(alias="runningLabel")]
     service_name: Annotated[str, Field(alias="serviceName")]
     started_at: Annotated[AwareDatetime, Field(alias="startedAt")]
@@ -1293,11 +1315,15 @@ class OwnerEarnings(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    busy: list[EarningsBusyDay]
     days: list[EarningsDay]
     history: EarningsPage
     machines: list[EarningsMachine]
     minutes_rented_this_week: Annotated[int, Field(alias="minutesRentedThisWeek")]
+    month_paise: Annotated[int, Field(alias="monthPaise")]
     payouts_start: Annotated[str, Field(alias="payoutsStart")]
+    rented: EarningsMinutes
+    today_paise: Annotated[int, Field(alias="todayPaise")]
     total_paise: Annotated[int, Field(alias="totalPaise")]
     week_paise: Annotated[int, Field(alias="weekPaise")]
     week_starts_at: Annotated[AwareDatetime, Field(alias="weekStartsAt")]
@@ -3005,6 +3031,7 @@ class PayoutSummary(BaseModel):
     payable_paise: Annotated[int, Field(alias="payablePaise")]
     pending: list[PendingEarning]
     pending_paise: Annotated[int, Field(alias="pendingPaise")]
+    statement_months: Annotated[list[str], Field(alias="statementMonths")]
     statement_years: Annotated[list[str], Field(alias="statementYears")]
     year_gross_paise: Annotated[int, Field(alias="yearGrossPaise")]
     year_tds_paise: Annotated[int, Field(alias="yearTdsPaise")]

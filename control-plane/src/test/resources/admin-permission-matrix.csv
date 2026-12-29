@@ -49,6 +49,7 @@ GET /admin/v1/ledger,ledger.read,allow,403,403,403,allow,allow
 GET /admin/v1/ledger/accounts,ledger.read,allow,403,403,403,allow,allow
 GET /admin/v1/ledger/transactions/{id},ledger.read,allow,403,403,403,allow,allow
 GET /admin/v1/ledger/trial-balance,ledger.read,allow,403,403,403,allow,allow
+GET /admin/v1/live-money,markets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/markets,markets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/markets/{country},markets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/me/sessions,self,allow,allow,allow,allow,allow,allow
@@ -110,6 +111,8 @@ GET /admin/v1/tax/exports,tax.export,allow,403,403,403,allow,403
 GET /admin/v1/tickets,tickets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/tickets/{id},tickets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/timeline,self,allow,allow,allow,allow,allow,allow
+GET /admin/v1/unit-economics,money.read,allow,403,403,403,allow,allow
+GET /admin/v1/unit-economics/csv,money.read,allow,403,403,403,allow,allow
 GET /admin/v1/users,users.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/users/{id},users.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/users/{id}/credit,money.read,allow,403,403,403,allow,allow
@@ -161,6 +164,8 @@ POST /admin/v1/invites/with-credit,money.adjust,allow,403,403,403,allow,403
 POST /admin/v1/invites/{id}/cancel,invites.create,allow,allow,403,403,403,403
 POST /admin/v1/invites/{id}/credit,money.adjust,allow,403,403,403,allow,403
 POST /admin/v1/invoices/{id}/credit-notes,invoices.credit-note,allow,403,403,403,allow,403
+POST /admin/v1/live-money/{approval},markets.change,allow,403,403,403,403,403
+POST /admin/v1/live-money/{approval}/withdraw,markets.change,allow,403,403,403,403,403
 POST /admin/v1/markets/{country}/close,markets.change,allow,403,403,403,403,403
 POST /admin/v1/markets/{country}/open,markets.change,allow,403,403,403,403,403
 POST /admin/v1/markets/{country}/settings,markets.change,allow,403,403,403,403,403
@@ -228,6 +233,8 @@ POST /admin/v1/tags,tags.manage,allow,403,403,403,403,403
 POST /admin/v1/tax/exports,tax.export,allow,403,403,403,allow,403
 POST /admin/v1/tickets/{id}/answer,tickets.reply,allow,403,allow,403,403,403
 POST /admin/v1/tickets/{id}/status,tickets.reply,allow,403,allow,403,403,403
+POST /admin/v1/unit-economics/fixed-costs,money.adjust,allow,403,403,403,allow,403
+POST /admin/v1/unit-economics/prices,money.adjust,allow,403,403,403,allow,403
 POST /admin/v1/users/{id}/deletion/legal-order,privacy.legal-order,allow,403,403,403,403,403
 POST /admin/v1/users/{id}/exports,privacy.export,allow,403,allow,403,403,403
 POST /admin/v1/users/{id}/number-check/clear,users.unsuspend,allow,403,403,allow,403,403
