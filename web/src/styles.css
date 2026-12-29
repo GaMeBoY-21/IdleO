@@ -797,10 +797,19 @@ td .btn-text {
 }
 
 /* A console table's own tools, over the end of its heading: which columns, and how tall its rows are. */
+/* The tools lie over the end of the headings' row, so that much of the table is never somewhere to scroll a heading to:
+   it would be under them, and a tap on it would be a tap on them. The last heading keeps clear of them too. */
 .admin-table-tools {
   @apply absolute end-0 top-0 z-popover bg-canvas ps-1;
-  & + div th:last-child {
-    padding-inline-end: 4.25rem;
+  & + div {
+    --tools: 4.25rem;
+    @media (pointer: coarse) {
+      --tools: 6rem;
+    }
+    scroll-padding-inline-end: var(--tools);
+    & th:last-child {
+      padding-inline-end: var(--tools);
+    }
   }
 }
 .table-tool {
@@ -1027,7 +1036,7 @@ aside .admin-table {
   }
 }
 .admin-table-tools + div td:last-child:not(.cell-actions) {
-  padding-inline-end: 4.25rem;
+  padding-inline-end: var(--tools);
 }
 @media (pointer: fine) {
   .admin-table tr:not(:hover, :focus-within, [aria-current]) > .cell-actions:has(.row-action) {
