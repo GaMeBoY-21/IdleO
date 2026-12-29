@@ -77,8 +77,9 @@ test("what we hold, and the file of all of it, made, emailed and downloaded", as
   const finish = watchConsole(page);
   const started = Date.now() - 1000;
   await signIn(page, who, "/account/data/");
-  // The web journeys' renter has run sessions: what we hold counts them.
-  await expect(region(page, "held-title").locator('[data-group="sessions"]')).toHaveAttribute(
+  // By now the web journeys' renter has linked a laptop (the hosting journey, which this run always has): what we hold
+  // counts it. Not their sessions: nobody rents their own laptop (ADR 0087), and only the sessions shard rents as them.
+  await expect(region(page, "held-title").locator('[data-group="hosting"]')).toHaveAttribute(
     "data-held",
     /^[1-9]/,
   );

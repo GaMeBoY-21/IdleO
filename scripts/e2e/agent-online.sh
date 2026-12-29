@@ -829,9 +829,10 @@ PY
              from billing.ledger_entries where ref_id = '$id'")" == "host_payable:credit:4,platform_revenue:credit:2,renter_wallet:debit:6" ]] ||
     fail "the normal run's ledger transaction isn't 6 from the renter, 4 to the host, 2 to the platform"
   note "normal run charged: 3 minutes = $charged paise, balanced: PASS"
-  mail="$(await_email "$user@example.com" "/session/?id=$id#outputs")" || exit 1
+  # The renter is renter A (bearer, above), so theirs is the mailbox.
+  mail="$(await_email "$user-a@example.com" "/session/?id=$id#outputs")" || exit 1
   check_email "$mail" " finished" "It cost $(rupees "$charged")." "Open it: $web_url/session/?id=$id#outputs"
-  [[ "$(count_emails "$user@example.com" "/session/?id=$id#outputs")" == 1 ]] || fail "the normal run was emailed more than once"
+  [[ "$(count_emails "$user-a@example.com" "/session/?id=$id#outputs")" == 1 ]] || fail "the normal run was emailed more than once"
   note "normal run emailed: \"$(printf '%s' "$mail" | json_get .subject)\", It cost $(rupees "$charged"). (one email): PASS"
   while IFS= read -r line; do note "  ledger: $line"; done < <(print_ledger "$id")
   earnings="$(api_get "/v1/hosts/$host/earnings")"
@@ -2472,7 +2473,8 @@ PY
   # manifest. Last month, empty on this fresh stack, closes once its checklist holds, and the database then refuses an
   # entry dated in it. (The month the run's money moved in can't be closed while it lasts: the stack has no clock to move.)
   local buyer_token paid_ids="" topup paid amount
-  buyer_token="$(stack_token "$user")"
+  # Renter A: the machines are $user's, and nobody rents their own laptop (ADR 0087). A fresh token bypasses bearer.
+  buyer_token="$(stack_token "$user-a")"
   [[ -n "$buyer_token" ]] || fail "no fresh token for the run's renter"
   # A top-up needs the buyer's state for its invoice (the web journey picks it first); ₹500 and ₹300 fit a new account's
   # limits (₹2,000 a top-up and a day).
