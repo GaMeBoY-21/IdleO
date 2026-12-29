@@ -108,10 +108,15 @@ export class Swept {
     const { page } = this;
     const api = new URL(API).origin;
     await page.addInitScript(instrument);
+    // The website's pages cross-fade by the stylesheet alone, and a browser that drops a fade says so: leaving for
+    // something that isn't one of our pages (security.txt), or when it finds its window another size halfway (seen on CI's
+    // phone browser, on a page no wider than the phone). Nothing is lost but the fade, and no code of ours started it.
+    const droppedFade = (text: string) =>
+      (/ViewTransition opt-in disabled/.test(text) && /security\.txt/.test(this.doing)) ||
+      /Transition was aborted because of invalid state\. Viewport size changed/.test(text);
     page.on("console", (message) => {
       const text = message.text();
-      // Leaving for something that isn't one of our pages (security.txt), the browser drops the cross-fade and says so.
-      if (/ViewTransition opt-in disabled/.test(text) && /security\.txt/.test(this.doing)) {
+      if (droppedFade(text)) {
         return;
       }
       // "Failed to load resource" is the browser's own line for a refused request: the request itself is judged below.
@@ -120,7 +125,7 @@ export class Swept {
       }
     });
     page.on("pageerror", (error) => {
-      if (!/ViewTransition opt-in disabled/.test(error.message) || !/security\.txt/.test(this.doing)) {
+      if (!droppedFade(error.message)) {
         this.tell("console error", error.message.slice(0, 400), this.doing);
       }
     });
