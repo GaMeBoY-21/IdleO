@@ -119,7 +119,8 @@ def scans(folder, at_least=HOT_SECONDS):
             header = line[4:]
             cost = float(re.search(r"total_s=([\d.]+)", line).group(1))
             continue
-        table = re.search(r"Seq Scan on (\w+)", line)
+        # One that costs nothing is of a table with nothing in it, which PostgreSQL reads whole whatever indexes it has.
+        table = re.search(r"Seq Scan on (\w+)(?: \w+)?  \(cost=[\d.]+\.\.(?!0\.00 )", line)
         if table and table.group(1) in GROWING and cost >= at_least:
             found.append((table.group(1), header.split(" | ", 1)[-1], header))
     return found
