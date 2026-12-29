@@ -130,7 +130,7 @@ test.describe("the console", () => {
     if (await menu.isVisible()) {
       await menu.click();
     }
-    await expect(page.getByTestId("admin-nav").getByRole("link")).toHaveCount(36);
+    await expect(page.getByTestId("admin-nav").getByRole("link")).toHaveCount(37);
     await expect(adminTable(page, "money-INR")).toContainText("₹3,100");
     // The strip at the top: each tile a figure and the way to its list.
     const tile = (href: string) =>

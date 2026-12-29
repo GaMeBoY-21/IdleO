@@ -230,6 +230,8 @@ class AnotherPersonsThingsTests {
             case "active", "archived", "free", "everyone" -> List.of("true", "false");
             case "offset" -> List.of("0", "1");
             case "year" -> List.of("2026");
+            // A statement's month: only ever of the asker's own payouts.
+            case "month" -> List.of("2026-12");
             case "format" -> List.of("json", "csv");
             case "code" -> List.of("AAAA-AAAA");
             // What a GPU is, and what a price is in: about laptops and the market, naming no person's thing.

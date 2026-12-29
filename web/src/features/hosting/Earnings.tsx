@@ -138,7 +138,7 @@ function Busy({ days }: { days: OwnerEarnings["busy"] | undefined }) {
       {!days ? (
         <BarsSkeleton count={30} />
       ) : days.every((day) => day.rentedMinutes === 0) ? (
-        <p className="text-small text-ink-subtle">Not rented in the last 30 days.</p>
+        <p className="h-16 text-small text-ink-subtle">Not rented in the last 30 days.</p>
       ) : (
         <Bars
           label="Time rented each day, and how busy the GPU was"
@@ -157,7 +157,8 @@ function Busy({ days }: { days: OwnerEarnings["busy"] | undefined }) {
           })}
         />
       )}
-      {days && <p className="text-caption text-ink-subtle">{gpuLine(days)}</p>}
+      {/* Holds its line while the figures load, so nothing below moves. */}
+      <p className="min-h-4.5 text-caption text-ink-subtle">{days && gpuLine(days)}</p>
     </section>
   );
 }

@@ -19,11 +19,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Live RazorpayX keys pay nobody until every approval a payout needs is on record (ADR 0099). */
 @ControlPlaneTest
+@DirtiesContext
 class LivePayoutLockTests {
 
     @Autowired

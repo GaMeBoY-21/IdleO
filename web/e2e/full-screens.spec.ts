@@ -36,7 +36,7 @@ const PAGES: {
   { site: "app", path: "/credit/", name: "credit", ready: "Credit" },
   { site: "host", path: "/", name: "host home", ready: "Demand for your GPU" },
   { site: "host", path: "/laptops/", name: "laptops", ready: "Add a laptop", short: true },
-  { site: "host", path: "/earnings/", name: "earnings", ready: "Rented this week" },
+  { site: "host", path: "/earnings/", name: "earnings", ready: "All time" },
   { site: "host", path: "/payouts/", name: "payouts", ready: "Next payout", short: true },
   { site: "host", path: "/help/", name: "host help", ready: "The Windows app", short: true },
 ];
