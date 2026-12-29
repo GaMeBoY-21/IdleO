@@ -3,7 +3,9 @@
 # scripts/check-all.sh):
 #
 #   1. no Secret under deploy/ is in plain text: each is a SOPS file, every value encrypted, for the age key .sops.yaml
-#      names for its environment (and the check itself is shown to refuse a plain one);
+#      names for its environment (and the check itself is shown to refuse a plain one); and each cluster's control-plane
+#      Secret holds every key the control plane reads from a file on a developer's machine (SOPS leaves the names
+#      readable, so this needs no private key);
 #   2. each cluster's folders (deploy/clusters/<env>) built as Flux builds them (flux build, with the Mac's build
 #      values standing in for local's), and checked by kubeconform;
 #   3. staging and production pin the chart and every image by digest;
@@ -94,7 +96,64 @@ if secrets_check "$work/refused" "$work/refused/deploy" 2>/dev/null; then
   echo "deploy: the Secret check let a plain Secret through" >&2
   exit 1
 fi
-# --fast (scripts/check-changed.sh): no plain Secret, and nothing that needs Docker's tools (the rest is CI's).
+# Every key the control plane reads: application-local.yaml names each one's file under private/dev-ca/, which no cluster
+# has, so each cluster's Secret must give it, under the name Spring binds to the property or one a profile it runs with
+# names. A cluster whose Secrets aren't made yet (staging, until its server) lists none.
+keys_check() {
+  python3 - "$@" <<'PY'
+import os, re, sys, yaml
+root, top = sys.argv[1], sys.argv[2]
+resources = os.path.join(root, "control-plane/src/main/resources")
+def properties(name):
+    found = {}
+    def walk(node, path):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                walk(value, f"{path}.{key}" if path else str(key))
+        elif isinstance(node, str):
+            found[path] = node
+    for document in yaml.safe_load_all(open(os.path.join(resources, name))):
+        walk(document, "")
+    return found
+keys = sorted(path for path, value in properties("application-local.yaml").items()
+              if value.startswith("file:../private/dev-ca/") and value.endswith(".key"))
+if not keys:
+    sys.exit("application-local.yaml names no key file: this check no longer finds the control plane's keys")
+# The profiles each cluster runs with (values-local.yaml, values.yaml), whose placeholders name the variables.
+deployed = ["application.yaml", "application-cluster.yaml", "application-prod.yaml"]
+profiles = {"local": ["application-cluster.yaml"], "staging": deployed, "production": deployed}
+problems = []
+for environment, files in profiles.items():
+    folder = os.path.join(top, "clusters", environment, "secrets", "idleo")
+    listed = (yaml.safe_load(open(os.path.join(folder, "kustomization.yaml"))) or {}).get("resources") or []
+    if not listed and environment == "staging":
+        continue
+    held = set()
+    for name in listed:
+        for document in yaml.safe_load_all(open(os.path.join(folder, name))):
+            if document and document.get("metadata", {}).get("name") == "idleo-control-plane":
+                held |= set(document.get("data") or {}) | set(document.get("stringData") or {})
+    named = [properties(name) for name in files]
+    for key in keys:
+        names = {key.upper().replace("-", "").replace(".", "_")}
+        for found in named:
+            names |= set(re.findall(r"^\$\{(\w+)", found.get(key, "")))
+        if not names & held:
+            problems.append(f"{environment}: idleo-control-plane has no {' or '.join(sorted(names))} ({key})")
+sys.exit("\n".join(problems) if problems else 0)
+PY
+}
+keys_check "$root" "$root/deploy"
+# The check refuses a Secret that lacks one.
+mkdir -p "$work/keyless/deploy"
+cp -R "$root/deploy/clusters" "$work/keyless/deploy/"
+sed -i.bak '/SESSIONS_SECRETS_SEALKEY:/d' "$work/keyless/deploy/clusters/local/secrets/idleo/control-plane.yaml"
+if keys_check "$root" "$work/keyless/deploy" 2>/dev/null; then
+  echo "deploy: the key check let a Secret without the job secrets' key through" >&2
+  exit 1
+fi
+# --fast (scripts/check-changed.sh): no plain Secret, no missing key, and nothing that needs Docker's tools (the rest is
+# CI's).
 [[ -n "${IDLEO_FAST:-}" ]] && exit 0
 
 # 2. Each cluster as Flux builds it, from a copy (flux build writes beside the kustomization), with the Mac's build
