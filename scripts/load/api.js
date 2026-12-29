@@ -80,10 +80,22 @@ export const options = {
   },
 };
 
+// A browser of each person's own, as people have: the server knows one by its User-Agent, and with the same one for
+// everyone its look for shared devices matches the whole table, and reads it whole.
+function browser(token) {
+  let n = 0;
+  for (let i = token.length - 24; i < token.length; i++) n = (n * 31 + token.charCodeAt(i)) >>> 0;
+  return `idleo-load/${n}`;
+}
+
 function call(method, path, name, kind, token, body, extra) {
   const params = {
     tags: { name: tag(name), kind },
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json', ...(extra || {}) },
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}`, 'User-Agent': browser(token) } : {}),
+      'Content-Type': 'application/json',
+      ...(extra || {}),
+    },
     responseType: 'text',
   };
   const answer = http.request(method, `${api}${path}`, body ? JSON.stringify(body) : null, params);

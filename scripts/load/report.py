@@ -125,6 +125,37 @@ def scans(folder, at_least=HOT_SECONDS):
     return found
 
 
+def shape(statement):
+    """A statement with its values taken out. PostgreSQL keeps one a connection had prepared before the counters were reset
+    with its values as written, and any other with $1, $2: the same statement, so it must be known as one."""
+    statement = re.sub(r"/\*.*?\*/", "", statement)
+    statement = re.sub(r"'(?:[^']|'')*'|\$\d+|\b\d+\b", "?", statement)
+    statement = re.sub(r"\?(?:\s*,\s*\?)+", "?", statement)
+    return re.sub(r"\s+\)", ")", statement).strip()
+
+
+def statements(folder):
+    """The shapes of every statement the run explained."""
+    path = folder / "plans.txt"
+    lines = path.read_text().splitlines() if path.exists() else []
+    return {shape(line.split(" | ", 1)[-1]) for line in lines if line.startswith("### ")}
+
+
+def lost_indexes(first, baseline, second):
+    """The hot statements of the candidate that read a whole growing table where the baseline didn't: (table, shape) to
+    header. Whatever it cost the baseline, since a job is often cheaper in its run, which has less data than the last. And
+    in every one of the candidate's runs that had the statement, as a slower figure must be in both: with little data, or
+    little in it, PostgreSQL reads a table whole though its index is there, which says nothing of the code."""
+    def whole(folder, at_least):
+        return {(table, shape(statement)) for table, statement, _ in scans(folder, at_least)}
+
+    before = whole(baseline, 0)
+    runs = [(whole(run, 0), statements(run)) for run in (first, second)]
+    return {(table, shape(statement)): header for run in (first, second) for table, statement, header in scans(run)
+            if (table, shape(statement)) not in before
+            and all((table, shape(statement)) in read or shape(statement) not in ran for read, ran in runs)}
+
+
 def compare(first, baseline, second):
     """Prints each figure of the three runs and whether the candidate made it worse; returns the regressions."""
     runs = [figures(first), figures(baseline), figures(second)]
@@ -147,25 +178,22 @@ def compare(first, baseline, second):
 def main():
     if sys.argv[1] == "--scans":
         found = scans(pathlib.Path(sys.argv[2]))
-        print("\n".join(f"{table}: {header}" for table, _, header in found))
+        print("\n".join(f"{table}: {header[:360]}" for table, _, header in found))
         sys.exit(0 if found else 1)
     if sys.argv[1] == "--compare":
         first, baseline, second = (pathlib.Path(folder) for folder in sys.argv[2:5])
         regressions = compare(first, baseline, second)
         # A whole growing table read by the candidate but not the baseline is a lost index, whatever its time.
-        # Whatever it cost there: a job the baseline runs too is often cheaper in its run, which has less data than the last.
-        before = {(table, statement) for table, statement, _ in scans(baseline, at_least=0)}
-        lost = {(table, statement): header for run in (first, second) for table, statement, header in scans(run)
-                if (table, statement) not in before}
+        lost = lost_indexes(first, baseline, second)
         for (table, _), header in sorted(lost.items()):
-            print(f"\nReads the whole of {table}, which the baseline didn't: {header}")
+            print(f"\nReads the whole of {table}, which the baseline didn't: {header[:360]}")
         if regressions or lost:
             sys.exit(f"\nWorse in both of the candidate's runs, by more than {WORSE_BY:.0%}: {', '.join(regressions) or 'nothing'}; "
                      f"whole growing tables newly read: {len(lost)}")
         print("\nNo regression: nothing is worse in both of the candidate's runs, and no hot statement newly reads a whole growing table.")
         return
     folder = pathlib.Path(sys.argv[1])
-    whole = [f"{table}: {header}" for table, _, header in scans(folder)] or ["None."]
+    whole = [f"{table}: {header[:360]}" for table, _, header in scans(folder)] or ["None."]
     for title, lines in (("The API", api(folder)), ("The agents", agents(folder)), ("The most each pod used, then the whole node and the generators", pods(folder)),
                          ("Hot statements that read a whole growing table (plans.txt)", whole)):
         print(f"\n{title}\n" + "\n".join(f"  {line}" for line in lines))

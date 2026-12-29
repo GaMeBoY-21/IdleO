@@ -23,7 +23,7 @@ begin
   loop
     insert into plans (n, line) values (statement.n, format('### calls=%s mean_ms=%s total_s=%s | %s', statement.calls,
       round(statement.mean_exec_time::numeric, 2), round(statement.total_exec_time::numeric / 1000, 1),
-      left(regexp_replace(statement.query, '\s+', ' ', 'g'), 300)));
+      regexp_replace(statement.query, '\s+', ' ', 'g')));
     begin
       for line in execute 'explain (generic_plan) ' || statement.query loop
         insert into plans (n, line) values (statement.n, line);
