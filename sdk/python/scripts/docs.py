@@ -57,7 +57,8 @@ s.outputs.download("./out")
 ```
 
 You bring the model and the data; we provide the GPU. Each input is a folder or file on your computer (uploaded first, \
-with its paths kept), the id of an upload you made before, or, where a service takes one, an https link. The names of a \
+with its paths kept), the id of an upload you made before, or, where a service takes one, an https link. \
+The names of a \
 service's inputs, presets and parameters are in the services page, or `client.templates.list()`.
 
 Money is whole minor units of your account's currency: `max_spend_paise=200_00` is ₹200 in India, and $200 for an \
