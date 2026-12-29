@@ -1,5 +1,4 @@
 import { startPlanet } from "./planet";
-import { drawStill } from "./still";
 
 /**
  * The home page's planet (ADR 0086, web/DESIGN.md "The website"), a build of its own (vite.motion.config.ts) that
@@ -14,7 +13,9 @@ if (host) {
     nav.connection?.saveData ||
     (nav.hardwareConcurrency || 4) <= 2 ||
     (nav.deviceMemory ?? 8) <= 2;
-  if (still || !startPlanet(host, () => drawStill(host))) {
-    drawStill(host);
+  // Fetched only where it's drawn: a live planet needs none of it.
+  const drawStill = () => void import("./still").then((module) => module.drawStill(host));
+  if (still || !startPlanet(host, drawStill)) {
+    drawStill();
   }
 }

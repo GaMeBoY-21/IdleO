@@ -210,8 +210,14 @@ test.describe("the live planet", () => {
   }, info) => {
     test.skip(!info.project.name.includes("chrome"), "only Chrome can be slowed down");
     const finish = watchConsole(page);
-    await page.addInitScript(() => {
-      const counted = window as unknown as { draws: number };
+    await fakeApi(page, api());
+    // The planet is drawn in a worker: its draws are counted there.
+    const coming = page.waitForEvent("worker");
+    await page.goto("/");
+    const planet = await coming;
+    await live(page);
+    await planet.evaluate(() => {
+      const counted = self as unknown as { draws: number };
       counted.draws = 0;
       const gl = WebGLRenderingContext.prototype as unknown as Record<
         "drawArrays",
@@ -224,9 +230,6 @@ test.describe("the live planet", () => {
         },
       });
     });
-    await fakeApi(page, api());
-    await page.goto("/");
-    await live(page);
     const session = await page.context().newCDPSession(page);
     await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await page.evaluate(() => {
@@ -253,8 +256,9 @@ test.describe("the live planet", () => {
     info.annotations.push({ type: "frames", description: said });
     console.log(said);
     expect(at(0.95), said).toBeLessThanOrEqual(34);
-    const draws = () => page.evaluate(() => (window as unknown as { draws: number }).draws);
+    const draws = () => planet.evaluate(() => (self as unknown as { draws: number }).draws);
     const before = await draws();
+    expect(before, "drawn while it was on the screen").toBeGreaterThan(0);
     await page.waitForTimeout(1000);
     expect((await draws()) - before, "drawn off the screen").toBe(0);
     finish();
@@ -263,7 +267,9 @@ test.describe("the live planet", () => {
   test("survives a window resized, a tab left for a while, and the GPU taken away", async ({ page }) => {
     const finish = watchConsole(page);
     await fakeApi(page, api());
+    const coming = page.waitForEvent("worker");
     await page.goto("/");
+    const planet = await coming;
     await live(page);
     for (const [width, height] of [
       [900, 700],
@@ -289,10 +295,20 @@ test.describe("the live planet", () => {
     await hide(false);
     await page.waitForTimeout(600);
     expect((await seen(page)).lit, "drawn after coming back").toBeGreaterThan(200);
-    await page.evaluate(() => {
-      const canvas = document.querySelector<HTMLCanvasElement>("[data-planet] canvas")!;
-      canvas.getContext("webgl")!.getExtension("WEBGL_lose_context")!.loseContext();
+    // The next frame loses the GPU, and a resize draws one.
+    await planet.evaluate(() => {
+      const gl = WebGLRenderingContext.prototype as unknown as Record<
+        "drawArrays",
+        (...args: number[]) => void
+      >;
+      gl.drawArrays = new Proxy(gl.drawArrays, {
+        apply: (draw, context: WebGLRenderingContext, args) => {
+          Reflect.apply(draw, context, args);
+          context.getExtension("WEBGL_lose_context")?.loseContext();
+        },
+      });
     });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.locator('[data-planet][data-ready="still"] canvas')).toHaveCount(1);
     expect((await seen(page)).lit, "the still frame in its place").toBeGreaterThan(200);
     finish();
