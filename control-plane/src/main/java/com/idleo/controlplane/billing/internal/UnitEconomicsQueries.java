@@ -163,6 +163,7 @@ class UnitEconomicsQueries {
             long refunded = 0;
             long free = 0;
             long bought = 0;
+            long tax = 0;
             var counted = new java.util.HashSet<EarningDetails.Key>();
             for (var entry : entries) {
                 boolean refund = !entry.ref().equals(SessionChargeService.CHARGE_REF);
@@ -187,6 +188,7 @@ class UnitEconomicsQueries {
                     case RENTER_WALLET -> free -= entry.ref().equals(SessionRefundService.REFUND_REF) ? 0 : entry.net();
                     case RENTER_PURCHASED ->
                         bought -= entry.ref().equals(SessionRefundService.REFUND_REF) ? 0 : entry.net();
+                    case TAX_CGST, TAX_SGST, TAX_IGST, GST_ON_UNUSED_CREDIT -> tax += entry.net();
                     default -> {}
                 }
             }
@@ -210,6 +212,7 @@ class UnitEconomicsQueries {
                         refunded,
                         Math.max(0, free),
                         Math.max(0, bought),
+                        tax,
                         usage.getOrDefault(sessionId, CostMeter.Usage.NONE)));
             }
         });

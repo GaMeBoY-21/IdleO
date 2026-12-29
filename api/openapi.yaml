@@ -21499,6 +21499,9 @@ components:
         freeCreditPaise:
           type: integer
           format: int64
+        gstOnFreePaise:
+          type: integer
+          format: int64
         hostsPaise:
           type: integer
           format: int64
@@ -21542,6 +21545,7 @@ components:
       - chargedPaise
       - emailPaise
       - freeCreditPaise
+      - gstOnFreePaise
       - hostsPaise
       - key
       - leftPaise

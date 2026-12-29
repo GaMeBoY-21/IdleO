@@ -91,6 +91,7 @@ class AdminUnitEconomicsController {
             long storagePaise,
             long emailPaise,
             long paymentFeesPaise,
+            long gstOnFreePaise,
             long leftPaise,
             @Nullable Long leftPerSessionPaise,
             @Nullable Long leftPerGpuHourPaise) {
@@ -109,6 +110,7 @@ class AdminUnitEconomicsController {
                     line.storagePaise(),
                     line.emailPaise(),
                     line.paymentFeesPaise(),
+                    line.gstOnFreePaise(),
                     line.leftPaise(),
                     line.leftPerSessionPaise(),
                     line.leftPerGpuHourPaise());
@@ -244,6 +246,7 @@ class AdminUnitEconomicsController {
                 "storage_paise",
                 "email_paise",
                 "payment_fees_paise",
+                "gst_on_free_paise",
                 "left_paise",
                 "left_per_session_paise",
                 "left_per_gpu_hour_paise"));
@@ -289,6 +292,7 @@ class AdminUnitEconomicsController {
                 line.storagePaise(),
                 line.emailPaise(),
                 line.paymentFeesPaise(),
+                line.gstOnFreePaise(),
                 line.leftPaise(),
                 line.leftPerSessionPaise(),
                 line.leftPerGpuHourPaise()));

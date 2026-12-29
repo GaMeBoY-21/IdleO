@@ -5,7 +5,7 @@ Console, Money, Unit economics (ADR 0100). Choose a period; the last 30 days are
 ## Reading it
 
 - **Renters paid** is credit they bought. **Free credit used** is shown beside it and is never income: a session paid with free credit costs us the host's share and everything else, and brings nothing.
-- **Left** is what renters paid, less the hosts' share, storage, email and payment fees. **Costs no session pays** (payouts, UPI and PAN checks, other emails) are taken off below it.
+- **Left** is what renters paid, less the hosts' share, storage, email, payment fees and the GST we owe on free credit (once there's a GSTIN, a session paid with free credit still owes its 18%, and no one paid it to us). **Costs no session pays** (payouts, UPI and PAN checks, other emails) are taken off below it.
 - What we **count** comes from our own records: files kept, emails queued, payouts sent, checks made. What we **assume** is the price of each, at the bottom, with who typed it and when.
 - Payment fees use the rate Razorpay actually kept once settlements are matched; until then, the typed one.
 - A session charged in another currency than rupees is left out, and the page says how many.

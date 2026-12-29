@@ -22,7 +22,7 @@ class UnitEconomicsTests {
     private static UnitEconomics.Session session(
             long charged, long free, long bought, Usage usage, UnitEconomics.Slice... slices) {
         return new UnitEconomics.Session(
-                UUID.randomUUID(), "Fine-tune a model", List.of(slices), charged, 0, free, bought, usage);
+                UUID.randomUUID(), "Fine-tune a model", List.of(slices), charged, 0, free, bought, 0, usage);
     }
 
     /**
@@ -55,6 +55,33 @@ class UnitEconomicsTests {
                 .isEqualTo(paid - 192 - total.storagePaise() - total.emailPaise() - total.paymentFeesPaise());
     }
 
+    /** With a GSTIN, 18% is owed on every session; on the part free credit paid for, no one paid it to us. */
+    @ParameterizedTest(name = "free {0}, bought {1}: GST on free {2}, left {3}")
+    @CsvSource({
+        // free drawn, bought drawn (both with GST), GST we pay, left (before fees: none are typed here)
+        "  0, 236,  0,    8",
+        "236,   0, 36, -228",
+        "118, 118, 18, -110",
+    })
+    void theGstOwedOnFreeCreditIsOurCost(long free, long bought, long gst, long left) {
+        var taxed = new UnitEconomics.Session(
+                UUID.randomUUID(),
+                null,
+                List.of(new UnitEconomics.Slice(FIRST, "RTX", 60, 192)),
+                200,
+                0,
+                free,
+                bought,
+                36,
+                Usage.NONE);
+
+        var total = UnitEconomics.of(List.of(taxed), new UnitEconomics.Prices(0, 0, 0, 0, 0))
+                .total();
+
+        assertThat(total.gstOnFreePaise()).isEqualTo(gst);
+        assertThat(total.leftPaise()).isEqualTo(left);
+    }
+
     @Test
     void aSessionOnTwoLaptopsIsSharedByWhatEachEarnedAndEveryBreakdownAddsUp() {
         var moved = session(
@@ -72,6 +99,7 @@ class UnitEconomicsTests {
                 10,
                 0,
                 52,
+                0,
                 Usage.NONE);
 
         var report = UnitEconomics.of(List.of(moved, other), PRICES);

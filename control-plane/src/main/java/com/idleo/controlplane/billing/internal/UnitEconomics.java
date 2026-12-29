@@ -27,6 +27,7 @@ final class UnitEconomics {
      * @param chargedPaise its price before GST, less everything given back
      * @param refundedPaise what was given back, already taken off {@code chargedPaise}
      * @param freeDrawn the free credit its charges drew, and {@code boughtDrawn} the bought, both with any GST
+     * @param taxPaise the GST booked on it, whichever credit paid
      */
     record Session(
             UUID sessionId,
@@ -36,6 +37,7 @@ final class UnitEconomics {
             long refundedPaise,
             long freeDrawn,
             long boughtDrawn,
+            long taxPaise,
             Usage usage) {}
 
     /** The prices a count is multiplied by, each in the unit its name says. */
@@ -52,7 +54,8 @@ final class UnitEconomics {
      * @param sessions how many it covers, a session on two machines counted under each
      * @param renterPaidPaise the price paid with bought credit: free credit isn't income
      * @param oursPaise the price less the hosts' share
-     * @param leftPaise what renters paid less the hosts' share, storage, email and payment fees
+     * @param gstOnFreePaise the GST we owe on what free credit paid for, which no one paid us
+     * @param leftPaise what renters paid less the hosts' share, storage, email, payment fees and that GST
      */
     record Line(
             String key,
@@ -67,6 +70,7 @@ final class UnitEconomics {
             long storagePaise,
             long emailPaise,
             long paymentFeesPaise,
+            long gstOnFreePaise,
             long leftPaise) {
 
         @Nullable
@@ -91,6 +95,7 @@ final class UnitEconomics {
             long charged,
             long free,
             long refunded,
+            long gstOnFree,
             long storageMicro,
             long emailMicro,
             long feeMicro) {}
@@ -135,6 +140,7 @@ final class UnitEconomics {
         long storage = rounded(sum(parts, Part::storageMicro));
         long email = rounded(sum(parts, Part::emailMicro));
         long fees = rounded(sum(parts, Part::feeMicro));
+        long gstOnFree = sum(parts, Part::gstOnFree);
         return new Line(
                 key,
                 sessions,
@@ -148,13 +154,15 @@ final class UnitEconomics {
                 storage,
                 email,
                 fees,
-                charged - free - hosts - storage - email - fees);
+                gstOnFree,
+                charged - free - hosts - storage - email - fees - gstOnFree);
     }
 
     private static List<Part> parts(Session session, Prices prices) {
         var slices = session.slices();
         long drawn = session.freeDrawn() + session.boughtDrawn();
         long free = drawn <= 0 ? 0 : share(session.chargedPaise(), session.freeDrawn(), drawn);
+        long gstOnFree = drawn <= 0 ? 0 : share(Math.max(0, session.taxPaise()), session.freeDrawn(), drawn);
         var usage = session.usage();
         // byte-days at a price a GB-month: bytes x days x paise / (10^9 x 30), in millionths.
         long storage =
@@ -173,6 +181,7 @@ final class UnitEconomics {
         var storages = split(storage, weights);
         var emails = split(email, weights);
         var fees = split(fee, weights);
+        var taxes = split(gstOnFree, weights);
         var parts = new ArrayList<Part>(slices.size());
         for (int i = 0; i < slices.size(); i++) {
             var slice = slices.get(i);
@@ -182,6 +191,7 @@ final class UnitEconomics {
                     slice.hostPaise() + ours[i],
                     frees[i],
                     refunds[i],
+                    taxes[i],
                     storages[i],
                     emails[i],
                     fees[i]));

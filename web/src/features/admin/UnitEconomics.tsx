@@ -42,7 +42,8 @@ const rupees = (paise: number | null | undefined) =>
 
 const hours = (minutes: number) => (minutes / 60).toFixed(1);
 
-const costs = (line: Line) => line.storagePaise + line.emailPaise + line.paymentFeesPaise;
+const costs = (line: Line) =>
+  line.storagePaise + line.emailPaise + line.paymentFeesPaise + line.gstOnFreePaise;
 
 /**
  * Whether we earn (ADR 0100): what renters paid in a period, the hosts' share, what each session cost us and what's
@@ -166,6 +167,7 @@ function Totals({ report }: { report: Report }) {
                 report.feeSource === "settlements" ? "Payment fees (as settled)" : "Payment fees (assumed)",
                 rupees(total.paymentFeesPaise),
               ],
+              ["GST on free credit", rupees(total.gstOnFreePaise)],
               ["Left", rupees(total.leftPaise)],
               ["Sessions", String(total.sessions)],
               ["GPU-hours", hours(total.minutes)],
