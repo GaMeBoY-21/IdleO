@@ -7,8 +7,8 @@ metadata:
   namespace: idleo
 spec:
   ref:
-    # ghcr.io/gameboy-21/charts/idleo:0.1.0-3182f8f374b871e3ecd3ae858b9b43ed71c34b00
-    digest: sha256:f8aca23d97f63e93263ff8cdb52cee18f33dc4ea4735bfd0ff9375da387db92d
+    # ghcr.io/gameboy-21/charts/idleo:0.1.0-97c0e28586b27befaaf8c582313ad6e3e3e75aac
+    digest: sha256:9c4fe732eae932169f0efb13e972fefd291c67d752d2b190154224d53d763cc5
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -18,8 +18,8 @@ metadata:
 spec:
   values:
     images:
-      tag: "3182f8f374b871e3ecd3ae858b9b43ed71c34b00"
+      tag: "97c0e28586b27befaaf8c582313ad6e3e3e75aac"
       digests:
-        control-plane: sha256:6a87b8ddd098c882e00433175fbf78ddfb499ccd8451c46232800260042356e7
-        web: sha256:1b185889b27292f8ddd4efd37363724815f8d74e3e423f04607d89d797fe30ef
-        scanner: sha256:2b4967417e4d71750171a2cc390e7a4d878cfcef723f7ea3baa000b337f34148
+        control-plane: sha256:fb1cf5cf27b7d3a5ddda0c67483f1c18dca86783a3d7cdfced0615c90d2f02d9
+        web: sha256:75f4c02e5276bbcb2367b1226f887b192b44db9be3e7c6eed6404932c7830dcf
+        scanner: sha256:e636954c587f40aae019d23495120cdd76703a3ab9bcf8417b26b2f2f540914f
