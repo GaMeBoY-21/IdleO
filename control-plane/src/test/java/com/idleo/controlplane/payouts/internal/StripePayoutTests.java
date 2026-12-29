@@ -22,6 +22,7 @@ import com.idleo.controlplane.billing.internal.TestExchangeRates;
 import com.idleo.controlplane.payouts.TaxIdentity;
 import com.idleo.controlplane.payouts.internal.Payees.Owner;
 import com.idleo.controlplane.stripe.FakeStripe;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -62,7 +63,12 @@ class StripePayoutTests {
 
     @BeforeEach
     void openGermany() {
+        // Rates are current for seven days, by date, and earning() moves the clock seven days and five minutes: kept as
+        // of
+        // five minutes from now, they're still current then, even just before midnight.
+        clock.advance(Duration.ofMinutes(5));
         TestExchangeRates.keep(context);
+        clock.reset();
         STRIPE.clock = clock;
         jdbc.update("update markets.markets set renting = true, hosting = true, legal_texts = 'in',"
                 + " payout_provider = 'stripe-connect' where country = 'DE'");
