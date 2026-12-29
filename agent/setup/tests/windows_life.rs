@@ -139,6 +139,10 @@ impl System for Laptop {
         self.real.free_disk_bytes().map(|real| real.max(200_000_000_000))
     }
 
+    fn total_memory_mb(&self) -> Option<u64> {
+        Some(16_200)
+    }
+
     fn on_battery(&self) -> bool {
         self.real.on_battery()
     }
