@@ -53,6 +53,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
         </p>
         <Button
           variant="ghost"
+          data-testid="mark-all-read"
           disabled={unread === 0 || items.length === 0}
           why="Everything here is read already."
           busy={markRead.isPending}

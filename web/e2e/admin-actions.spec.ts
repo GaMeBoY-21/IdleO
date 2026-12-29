@@ -93,6 +93,57 @@ const NOTE = {
   mentions: [],
   version: 1,
 };
+/** A report of a message, still open, about a host an earlier one stopped from sending. */
+const PARTY = { deleted: false, restrictedUntil: null, restrictionVersion: null };
+const REPORT = {
+  id: "01a1a7bf-0000-7000-8000-00000000f004",
+  state: "open",
+  outcome: null,
+  reason: "abuse",
+  details: null,
+  reporter: "renter",
+  reported: admin.OWNER_ID,
+  renter: { ...PARTY, id: admin.RENTER_ID, username: "ravi_k" },
+  host: {
+    ...PARTY,
+    id: admin.OWNER_ID,
+    username: "dev_s",
+    restrictedUntil: new Date(data.NOW.getTime() + 86_400_000).toISOString(),
+    restrictionVersion: 1,
+  },
+  messageId: null,
+  createdAt: data.NOW.toISOString(),
+  resolvedAt: null,
+  version: 1,
+};
+const THREAD = {
+  id: "01a1a7bf-0000-7000-8000-00000000f005",
+  sessions: [],
+  messages: [
+    {
+      id: "01a1a7bf-0000-7000-8000-00000000f006",
+      sender: "host",
+      kind: "text",
+      body: "Words someone reported.",
+      createdAt: data.NOW.toISOString(),
+      reported: true,
+      reactions: [],
+      versions: [],
+      version: 1,
+    },
+  ],
+};
+const REPORT_SCREEN = `/admin/message-reports/?id=${REPORT.id}`;
+const REPORTED = { [`/admin/v1/message-reports/${REPORT.id}`]: { json: REPORT } };
+const HELD_SPEED = {
+  state: "held",
+  gflops: 5200,
+  measuredAt: data.NOW.toISOString(),
+  method: 1,
+  seconds: 30,
+  why: null,
+};
+
 const STEPS = { enforcements: [admin.enforcement], renterStrikes: 1, hostStrikes: 0, nextCursor: null };
 const APPROVAL = admin.approvals.requests[0]!;
 
@@ -557,6 +608,65 @@ const WRITES: Write[] = [
     write: "POST /settlements/fetch",
     screen: "/admin/settlements/",
     does: pressAndConfirm("fetch-a-day-now"),
+  },
+  {
+    write: "POST /hosts/{id}/gpu-speed",
+    screen: HOST,
+    answers: {
+      [`/admin/v1/hosts/${admin.HOST_ID}`]: {
+        json: { ...admin.host, gpus: admin.host.gpus.map((gpu) => ({ ...gpu, speed: HELD_SPEED })) },
+      },
+    },
+    does: pressAndConfirm("show-speed"),
+  },
+  {
+    write: "POST /message-reports/{id}/warn",
+    screen: REPORT_SCREEN,
+    answers: REPORTED,
+    does: pressAndConfirm("warn"),
+  },
+  {
+    write: "POST /message-reports/{id}/restrict",
+    screen: REPORT_SCREEN,
+    answers: REPORTED,
+    does: pressAndConfirm("stop-sending"),
+  },
+  {
+    write: "POST /message-reports/{id}/resolve",
+    screen: REPORT_SCREEN,
+    answers: REPORTED,
+    does: pressAndConfirm("close-report"),
+  },
+  {
+    write: "POST /message-restrictions/{userId}/lift",
+    screen: REPORT_SCREEN,
+    answers: REPORTED,
+    does: pressAndConfirm("lift"),
+  },
+  {
+    write: "POST /message-reports/{id}/thread",
+    screen: REPORT_SCREEN,
+    answers: { ...REPORTED, [`/admin/v1/message-reports/${REPORT.id}/thread`]: { json: THREAD } },
+    does: pressAndConfirm("read-thread"),
+  },
+  {
+    write: "POST /message-reports/{id}/messages/{messageId}/hide",
+    screen: REPORT_SCREEN,
+    answers: { ...REPORTED, [`/admin/v1/message-reports/${REPORT.id}/thread`]: { json: THREAD } },
+    does: async (page) => {
+      await pressAndConfirm("read-thread")(page);
+      await pressAndConfirm("hide-message")(page);
+    },
+  },
+  { write: "POST /users/{id}/usernames/reset", screen: USER, does: pressAndConfirm("reset-username") },
+  {
+    write: "POST /notifications/read",
+    screen: "/admin/",
+    answers: { "/admin/v1/notifications": { json: data.inbox(3) } },
+    does: async (page) => {
+      await page.locator("[data-bell]").filter({ visible: true }).first().click();
+      await press(page, "mark-all-read");
+    },
   },
   {
     write: "POST /tags",

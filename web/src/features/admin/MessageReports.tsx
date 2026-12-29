@@ -180,6 +180,7 @@ function ReportRecord({ id }: { id: string }) {
               {open && (
                 <div className="flex flex-wrap gap-2">
                   <ActionButton
+                    data-testid="warn"
                     permission="messages.moderate"
                     variant="primary"
                     onClick={() => setAction("warn")}
@@ -187,6 +188,7 @@ function ReportRecord({ id }: { id: string }) {
                     Warn
                   </ActionButton>
                   <ActionButton
+                    data-testid="stop-sending"
                     permission="messages.moderate"
                     variant="secondary"
                     onClick={() => setAction("restrict")}
@@ -194,6 +196,7 @@ function ReportRecord({ id }: { id: string }) {
                     Stop them sending
                   </ActionButton>
                   <ActionButton
+                    data-testid="close-report"
                     permission="messages.moderate"
                     variant="secondary"
                     onClick={() => setAction("resolve")}
@@ -308,6 +311,7 @@ function ReportRecord({ id }: { id: string }) {
                           <span className="tabular">until {formatDateTime(reported.restrictedUntil)}</span>
                           {reported.restrictionVersion != null && (
                             <ActionButton
+                              data-testid="lift"
                               permission="messages.moderate"
                               variant="secondary"
                               onClick={() => setAction("lift")}
@@ -330,6 +334,7 @@ function ReportRecord({ id }: { id: string }) {
                   action={
                     thread === null ? (
                       <ActionButton
+                        data-testid="read-thread"
                         permission="messages.read"
                         variant="secondary"
                         onClick={() => setAction("read")}
@@ -505,7 +510,12 @@ function ThreadLines({
             {line.editedAt != null && <span>Edited {formatDateTime(line.editedAt)}</span>}
             {line.deletedAt != null && <span>Deleted {formatDateTime(line.deletedAt)}</span>}
             {onHide && line.kind === "text" && line.hiddenAt == null && (
-              <ActionButton permission="messages.moderate" variant="secondary" onClick={() => onHide(line)}>
+              <ActionButton
+                data-testid="hide-message"
+                permission="messages.moderate"
+                variant="secondary"
+                onClick={() => onHide(line)}
+              >
                 Hide
               </ActionButton>
             )}

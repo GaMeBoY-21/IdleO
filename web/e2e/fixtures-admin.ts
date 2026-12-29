@@ -100,6 +100,7 @@ export const EVERY_PERMISSION = [
   "users.read",
   "users.suspend",
   "users.unsuspend",
+  "usernames.reset",
   "queues.read",
   "queues.claim",
   "queues.assign",

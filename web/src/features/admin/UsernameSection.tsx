@@ -25,7 +25,12 @@ export function UsernameSection({ user }: { user: AdminUser }) {
       title="Username"
       action={
         user.username ? (
-          <ActionButton permission="usernames.reset" variant="secondary" onClick={() => setResetting(true)}>
+          <ActionButton
+            data-testid="reset-username"
+            permission="usernames.reset"
+            variant="secondary"
+            onClick={() => setResetting(true)}
+          >
             Make them choose a new name
           </ActionButton>
         ) : undefined
