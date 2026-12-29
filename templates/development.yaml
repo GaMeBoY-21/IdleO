@@ -171,6 +171,7 @@ templates:
     default_max_runtime: 3h
     max_runtime_cap: 12h
     memory_mb: 12288
+    min_memory_mb: 6000
     cpu_millicores: 6000
     pids_limit: 512
     scratch_mb: 20480

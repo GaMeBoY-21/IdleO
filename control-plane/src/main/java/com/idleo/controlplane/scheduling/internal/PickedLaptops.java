@@ -140,7 +140,8 @@ class PickedLaptops implements PickedGpus {
                                     hostId,
                                     request.maxPrice(),
                                     laptop.get().price(),
-                                    laptop.get().gpuUuid()))) {
+                                    laptop.get().gpuUuid(),
+                                    GpuNeeds.lends(laptop.get().facts())))) {
                 return;
             }
         } catch (DataIntegrityViolationException taken) {

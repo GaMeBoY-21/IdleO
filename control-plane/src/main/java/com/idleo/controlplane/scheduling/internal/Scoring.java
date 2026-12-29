@@ -20,8 +20,28 @@ final class Scoring {
 
     record Scored(Candidate candidate, double score) {}
 
-    /** A host at {@code price} in the renter's currency, {@code hostPrice} in its own. */
-    record Candidate(java.util.UUID hostId, HourlyPrice price, HourlyPrice hostPrice, String gpuUuid) {}
+    /**
+     * A host at {@code price} in the renter's currency, {@code hostPrice} in its own.
+     *
+     * @param lendsMb the most memory it lends one job ({@code GpuNeeds.lends}); null when it hasn't said
+     */
+    record Candidate(
+            java.util.UUID hostId,
+            HourlyPrice price,
+            HourlyPrice hostPrice,
+            String gpuUuid,
+            @org.jspecify.annotations.Nullable Integer lendsMb) {
+
+        /** A host that hasn't said what it lends. */
+        Candidate(java.util.UUID hostId, HourlyPrice price, HourlyPrice hostPrice, String gpuUuid) {
+            this(hostId, price, hostPrice, gpuUuid, null);
+        }
+
+        /** What a job whose template gives at most {@code mostMb} gets here. */
+        int memoryMb(int mostMb) {
+            return lendsMb == null ? mostMb : Math.min(lendsMb, mostMb);
+        }
+    }
 
     /**
      * {@code price} is what the renter would pay and {@code maxPrice} is P_max, their own maximum, in one currency. {@code reliability} and {@code bandwidth} are

@@ -82,7 +82,28 @@ class SessionBookingService implements SessionBookings {
                                         .orElseGet(() -> session.attempt() == 1
                                                 ? null
                                                 : checkpoints.held(session.id()).cudaVersion()),
-                                !session.secrets().isEmpty())));
+                                !session.secrets().isEmpty(),
+                                memoryNeededMb(session))));
+    }
+
+    /**
+     * The least memory a laptop must lend the session: its template's least; on a move, what its first laptop gave it, so
+     * it isn't killed for having less on the next (an attempt from before that was kept had its template's most).
+     */
+    private int memoryNeededMb(SessionStore.Session session) {
+        var template = jobs.template(session).orElseThrow();
+        if (session.attempt() == 1) {
+            return template.minMemoryMb();
+        }
+        return jdbc.sql("""
+                        select coalesce(memory_mb, :most) from sessions.attempts
+                        where session_id = :id order by attempt limit 1
+                        """)
+                .param("most", template.memoryMb())
+                .param("id", session.id())
+                .query(Integer.class)
+                .optional()
+                .orElse(template.minMemoryMb());
     }
 
     /** As the booking locked them, whatever rates do meanwhile: a session matched again converts as it first did. */
@@ -132,13 +153,14 @@ class SessionBookingService implements SessionBookings {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean match(UUID sessionId, int expectedVersion, UUID hostId, HourlyPrice price, HourlyPrice hostPrice) {
+    public boolean match(
+            UUID sessionId, int expectedVersion, UUID hostId, HourlyPrice price, HourlyPrice hostPrice, int memoryMb) {
         return store.transition(
                         sessionId,
                         SessionEvent.MATCH,
                         "matched",
                         expectedVersion,
-                        new SessionStore.HostChange.Assign(hostId, price, hostPrice))
+                        new SessionStore.HostChange.Assign(hostId, price, hostPrice, memoryMb))
                 == SessionStore.Outcome.APPLIED;
     }
 

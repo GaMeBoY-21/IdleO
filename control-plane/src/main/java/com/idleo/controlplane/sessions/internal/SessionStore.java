@@ -263,8 +263,21 @@ class SessionStore {
     sealed interface HostChange {
         record Keep() implements HostChange {}
 
-        /** At {@code price} in the renter's currency, {@code hostPrice} in the host's. */
-        record Assign(UUID hostId, HourlyPrice price, HourlyPrice hostPrice) implements HostChange {}
+        /**
+         * At {@code price} in the renter's currency, {@code hostPrice} in the host's; {@code memoryMb} is what its job gets
+         * of that laptop's memory.
+         */
+        record Assign(
+                UUID hostId,
+                HourlyPrice price,
+                HourlyPrice hostPrice,
+                @Nullable Integer memoryMb) implements HostChange {
+
+            /** Its job gets what its template says. */
+            Assign(UUID hostId, HourlyPrice price, HourlyPrice hostPrice) {
+                this(hostId, price, hostPrice, null);
+            }
+        }
 
         record Clear() implements HostChange {}
     }
@@ -411,6 +424,8 @@ class SessionStore {
                         set state = :to, version = version + 1, state_changed_at = :now,
                             host_id = case :hostAction when 'assign' then cast(:hostId as uuid)
                                                        when 'clear' then null else host_id end,
+                            memory_mb = case :hostAction when 'assign' then cast(:memory as integer)
+                                                         when 'clear' then null else memory_mb end,
                             price_paise_per_min = case :hostAction when 'assign' then cast(:price as integer)
                                                                    when 'clear' then null else price_paise_per_min end,
                             price_per_hour = case :hostAction when 'assign' then cast(:perHour as bigint)
@@ -425,6 +440,7 @@ class SessionStore {
                 .param("now", Timestamp.from(now))
                 .param("hostAction", hostAction)
                 .param("hostId", hostChange instanceof HostChange.Assign assign ? assign.hostId() : null)
+                .param("memory", hostChange instanceof HostChange.Assign assign ? assign.memoryMb() : null)
                 .param(
                         "price",
                         hostChange instanceof HostChange.Assign assign

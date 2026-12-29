@@ -108,6 +108,13 @@ export const FIGURES: Figure[] = [
     score: (gpu) => (gpu.memoryMb == null ? null : Math.round(gpu.memoryMb / 1024)),
   },
   {
+    id: "job-memory",
+    label: "Memory for your job",
+    value: (gpu) => (gpu.jobMemoryMb == null ? null : gigabytes(gpu.jobMemoryMb)),
+    missing: NOT_REPORTED,
+    score: (gpu) => (gpu.jobMemoryMb == null ? null : Math.round(gpu.jobMemoryMb / 1024)),
+  },
+  {
     id: "disk",
     label: "Free disk",
     value: (gpu) => (gpu.freeDiskMb == null ? null : gigabytes(gpu.freeDiskMb)),

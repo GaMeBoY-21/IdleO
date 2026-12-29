@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param vramMb the least GPU memory
  * @param diskMb the free disk for its files, scratch space and own image
- * @param memoryMb the memory its container gets
+ * @param memoryMb the least memory its container needs; it gets what the laptop {@link #lends}, up to its template's most
  * @param cudaNeeded the CUDA version a renter's own image needs (ADR 0042); null when any driver runs it
  * @param secrets the job names secrets (ADR 0088), which only a laptop whose app gives them can run
  */
@@ -22,6 +22,27 @@ public record GpuNeeds(
     /** A job that names no secret. */
     public GpuNeeds(int vramMb, int diskMb, int memoryMb, @Nullable String cudaNeeded) {
         this(vramMb, diskMb, memoryMb, cudaNeeded, false);
+    }
+
+    /** What Linux and the job runner keep for themselves of the Linux side's memory, in MB. */
+    public static final int LINUX_KEEPS_MB = 1024;
+
+    /**
+     * The most memory one job gets on a laptop, in MB, worked out as its app does ({@code Limits::memory_to_offer_mb}): its
+     * owner's share, held to what its Linux side has, less what Linux keeps. An app too old to say what Linux has is taken
+     * to have half, which is what Windows gives it. Null when it has said nothing of its memory: it declines an offer it
+     * can't take.
+     */
+    public static @Nullable Integer lends(SchedulableHosts.Facts facts) {
+        var share = facts.jobMemoryMb() == null ? facts.memoryMb() : facts.jobMemoryMb();
+        if (share == null) {
+            return null;
+        }
+        var linux = facts.linuxMemoryMb();
+        if (linux == null && facts.memoryMb() != null) {
+            linux = facts.memoryMb() / 2;
+        }
+        return linux == null ? share : Integer.valueOf(Math.max(0, Math.min(share, linux - LINUX_KEEPS_MB)));
     }
 
     /** Why a job can't run on a laptop. */
@@ -54,7 +75,7 @@ public record GpuNeeds(
         return new GpuNeeds(
                 checked.vramNeededMb(),
                 checked.diskNeededMb(),
-                checked.template().memoryMb(),
+                checked.template().minMemoryMb(),
                 checked.image() == null ? null : checked.image().cudaNeeded(),
                 !checked.secrets().isEmpty());
     }
@@ -70,8 +91,7 @@ public record GpuNeeds(
             missing.add(Missing.GPU_MEMORY);
         }
         var facts = laptop.facts();
-        // An app that doesn't say how much it lends declines an offer it can't take, as it always has.
-        var lent = facts.jobMemoryMb() == null ? facts.memoryMb() : facts.jobMemoryMb();
+        var lent = lends(facts);
         if (lent != null && lent < memoryMb) {
             missing.add(Missing.MEMORY);
         }

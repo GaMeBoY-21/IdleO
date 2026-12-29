@@ -65,6 +65,8 @@ class GpuList {
      * @param reliability {@code good}, {@code fair}, or {@code new} with too few sessions to say
      * @param rating renters' average, from 1 to 5, once 5 have rated it
      * @param ratings how many ratings that is, rounded down to a multiple of 5
+     * @param memoryMb the laptop's own memory
+     * @param jobMemoryMb the most memory a job gets on it: what it lends, up to the most any job is given
      * @param freeDiskMb what a job can use, beyond what its owner keeps
      * @param cuda the newest CUDA its driver runs
      * @param country where it is, by its two letters, when at least 3 laptops listed are there
@@ -94,6 +96,7 @@ class GpuList {
             @Nullable String cpu,
             @Nullable Integer cpuCores,
             @Nullable Integer memoryMb,
+            @Nullable Integer jobMemoryMb,
             @Nullable Integer freeDiskMb,
             @Nullable String cuda,
             @Nullable String country,
@@ -162,6 +165,8 @@ class GpuList {
         var facts = laptop.facts();
         var price = terms.priceOf(laptop.price());
         var freeDisk = looked.freeDiskMb();
+        var lends = GpuNeeds.lends(facts);
+        int most = jobs.stream().mapToInt(JobNeeds.Job::mostMemoryMb).max().orElse(0);
         return new Listed(
                 new Gpu(
                         laptop.listingId(),
@@ -180,6 +185,7 @@ class GpuList {
                         facts.cpu(),
                         facts.cpuCores(),
                         facts.memoryMb(),
+                        lends == null ? null : Integer.valueOf(Math.min(lends, most)),
                         freeDisk == null ? null : Integer.valueOf(Math.max(0, freeDisk)),
                         facts.cudaVersion(),
                         namesCountry ? laptop.country() : null,

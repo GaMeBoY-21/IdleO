@@ -606,6 +606,7 @@ class GpuListing(BaseModel):
     free_disk_mb: Annotated[int | None, Field(alias="freeDiskMb")] = None
     gpu_memory_mb: Annotated[int, Field(alias="gpuMemoryMb")]
     id: UUID
+    job_memory_mb: Annotated[int | None, Field(alias="jobMemoryMb")] = None
     memory_mb: Annotated[int | None, Field(alias="memoryMb")] = None
     model: str
     price_per_hour: Annotated[int, Field(alias="pricePerHour")]
@@ -982,6 +983,32 @@ class KindChoice(BaseModel):
     kind: str
 
 
+class Reason1(Enum):
+    gpu_memory = "gpu-memory"
+    memory = "memory"
+    disk = "disk"
+    driver = "driver"
+    app = "app"
+
+
+class LaptopJobRuledOut(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    job: str
+    needed_mb: Annotated[int, Field(alias="neededMb")]
+    raise_disk_limit_to_gb: Annotated[int | None, Field(alias="raiseDiskLimitToGb")] = None
+    raise_share_would_do: Annotated[bool, Field(alias="raiseShareWouldDo")]
+    reason: Reason1
+
+
+class LaptopJobs(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    ruled_out: Annotated[list[LaptopJobRuledOut], Field(alias="ruledOut")]
+
+
 class LeaveWaitlistRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1077,6 +1104,14 @@ class MeasuredModel(BaseModel):
     gpu_memory_gb: Annotated[int, Field(alias="gpuMemoryGb")]
     model: str
     speed: int
+
+
+class MemoryRange(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    max: int
+    min: int
 
 
 class MessageOther(BaseModel):
@@ -1722,6 +1757,7 @@ class QuoteResponse(BaseModel):
     gpu_models: Annotated[list[str], Field(alias="gpuModels")]
     hold_paise: Annotated[int, Field(alias="holdPaise")]
     hosts_fit_now: Annotated[int, Field(alias="hostsFitNow")]
+    job_memory_mb: Annotated[MemoryRange | None, Field(alias="jobMemoryMb")] = None
     price_paise_per_min: Annotated[PriceRange | None, Field(alias="pricePaisePerMin")] = None
     price_per_hour: Annotated[HourlyRange | None, Field(alias="pricePerHour")] = None
     vram_needed_mb: Annotated[int, Field(alias="vramNeededMb")]
@@ -1850,7 +1886,7 @@ class Reply(BaseModel):
     message: Annotated[str, Field(max_length=5000, min_length=0)]
 
 
-class Reason1(Enum):
+class Reason2(Enum):
     spam = "spam"
     abuse = "abuse"
     pay_outside = "pay_outside"
@@ -1864,7 +1900,7 @@ class ReportMessagesRequest(BaseModel):
     )
     details: Annotated[str | None, Field(max_length=1000, min_length=0)] = None
     message_id: Annotated[UUID | None, Field(alias="messageId")] = None
-    reason: Reason1
+    reason: Reason2
 
 
 class SavedSecret(BaseModel):

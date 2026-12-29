@@ -243,7 +243,7 @@ class SessionApiTests {
             var session = SessionTestData.requested(store, transactionManager, renter.id(), 10, 20_000);
             if (target != SessionState.REQUESTED) {
                 new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-                    bookings.match(session, 0, UUID.randomUUID(), TestRates.inr(10), TestRates.inr(10));
+                    bookings.match(session, 0, UUID.randomUUID(), TestRates.inr(10), TestRates.inr(10), 12_288);
                     reservations.reserve(renter.id(), session, Paise.of(300));
                     if (target == SessionState.PROVISIONING) {
                         bookings.offerAccepted(session, TestAgent.GPU_A);

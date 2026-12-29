@@ -9114,6 +9114,32 @@ paths:
       tags:
       - hostEarnings
       x-key-scope: billing:read
+  /v1/hosts/{hostId}/jobs:
+    get:
+      operationId: laptopJobsGet
+      parameters:
+      - in: path
+        name: hostId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LaptopJobs"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - laptopJobs
+      x-key-scope: gpu:read
   /v1/hosts/{hostId}/price-band:
     get:
       operationId: priceBandGet
@@ -21602,6 +21628,11 @@ components:
         id:
           type: string
           format: uuid
+        jobMemoryMb:
+          type:
+          - integer
+          - "null"
+          format: int32
         memoryMb:
           type:
           - integer
@@ -22617,6 +22648,43 @@ components:
       - email
       - inApp
       - kind
+    LaptopJobRuledOut:
+      type: object
+      properties:
+        job:
+          type: string
+        neededMb:
+          type: integer
+          format: int32
+        raiseDiskLimitToGb:
+          type:
+          - integer
+          - "null"
+          format: int32
+        raiseShareWouldDo:
+          type: boolean
+        reason:
+          type: string
+          enum:
+          - gpu-memory
+          - memory
+          - disk
+          - driver
+          - app
+      required:
+      - job
+      - neededMb
+      - raiseShareWouldDo
+      - reason
+    LaptopJobs:
+      type: object
+      properties:
+        ruledOut:
+          type: array
+          items:
+            $ref: "#/components/schemas/LaptopJobRuledOut"
+      required:
+      - ruledOut
     LatestRelease:
       type: object
       properties:
@@ -23035,6 +23103,18 @@ components:
       - gpuMemoryGb
       - model
       - speed
+    MemoryRange:
+      type: object
+      properties:
+        max:
+          type: integer
+          format: int32
+        min:
+          type: integer
+          format: int32
+      required:
+      - max
+      - min
     MessageOther:
       type: object
       properties:
@@ -24513,6 +24593,10 @@ components:
         hostsFitNow:
           type: integer
           format: int32
+        jobMemoryMb:
+          oneOf:
+          - $ref: "#/components/schemas/MemoryRange"
+          - type: "null"
         pricePaisePerMin:
           oneOf:
           - $ref: "#/components/schemas/PriceRange"

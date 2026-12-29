@@ -45,6 +45,11 @@ export function PickedGpu({
         {offline ? <span>Not online any more</span> : <FreeState gpu={gpu} />}
         {estimate && <span>{estimate} for this</span>}
       </div>
+      {gpu.jobMemoryMb != null && (
+        <p className="text-small text-ink-subtle tabular">
+          Your job gets up to {gigabytes(gpu.jobMemoryMb)} of memory
+        </p>
+      )}
       <p className="text-small text-ink-subtle tabular max-md:hidden">{cardLine(gpu)}</p>
     </div>
   );

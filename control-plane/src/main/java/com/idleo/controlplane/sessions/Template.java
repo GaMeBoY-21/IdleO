@@ -21,6 +21,8 @@ import org.jspecify.annotations.Nullable;
  * @param defaultBudget the chip chosen at first; null exactly when there are no chips
  * @param vramFromInput how the GPU memory a session needs grows with the renter's uploaded model; null when it
  *     doesn't
+ * @param memoryMb the most memory its container gets
+ * @param minMemoryMb the least it runs in: a laptop that lends less is never offered it
  * @param youGet what the renter gets back, in a few words, for the booking screen's summary; null if it doesn't say
  * @param image the container image, pinned by digest; null for a template that runs the renter's own image
  * @param ownImage the session runs the renter's own image, checked before it was booked (ADR 0042), named by the
@@ -54,7 +56,8 @@ public record Template(
         boolean ownImage,
         List<String> internet,
         boolean restartable,
-        boolean alwaysCheckpoints) {
+        boolean alwaysCheckpoints,
+        int minMemoryMb) {
 
     /** A template whose code we know nothing about: not said to be safe to start again, or to save as it goes. */
     public Template(
@@ -108,7 +111,8 @@ public record Template(
                 ownImage,
                 internet,
                 false,
-                false);
+                false,
+                memoryMb);
     }
 
     /** A template that downloads from nowhere itself. */

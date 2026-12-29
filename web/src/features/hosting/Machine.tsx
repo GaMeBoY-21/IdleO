@@ -30,6 +30,9 @@ import { HOST_PATHS, laptopSessionsPath, pricePath } from "@/sites/host/paths";
 const SelfTestPanel = lazy(() =>
   import("./SelfTestPanel").then((module) => ({ default: module.SelfTestPanel })),
 );
+const RuledOutJobs = lazy(() =>
+  import("./RuledOutJobs").then((module) => ({ default: module.RuledOutJobs })),
+);
 
 /** Figures updated before this were restored from an earlier visit (src/api/persisted-cache.ts). */
 const PAGE_OPENED_AT = Date.now();
@@ -130,6 +133,12 @@ export function Machine() {
       <SelfTestPanel host={machine} />
     </Suspense>
   );
+  // Nothing at all when it can take every job.
+  const ruledOut = painted && (
+    <Suspense fallback={null}>
+      <RuledOutJobs hostId={machine.id} />
+    </Suspense>
+  );
   if (wide) {
     return (
       <HostFlow
@@ -150,6 +159,7 @@ export function Machine() {
               <RightNow host={machine} />
               <GpuLine host={machine} />
             </div>
+            {ruledOut}
             <RatingsCard host={machine} />
             {selfTest}
           </div>
@@ -187,6 +197,7 @@ export function Machine() {
       <PauseControl host={machine} />
       <GpuLine host={machine} />
       <RightNow host={machine} />
+      {ruledOut}
       {message}
       <div className="stack">
         {links}

@@ -53,6 +53,7 @@ class TemplateCatalog {
             "max_runtime_cap",
             "typical_runtime",
             "memory_mb",
+            "min_memory_mb",
             "cpu_millicores",
             "pids_limit",
             "scratch_mb",
@@ -229,7 +230,21 @@ class TemplateCatalog {
                 ownImage,
                 internet(fields, where),
                 flag(fields, "restartable", where),
-                flag(fields, "always_checkpoints", where));
+                flag(fields, "always_checkpoints", where),
+                leastMemory(fields, where));
+    }
+
+    /** The least memory the job runs in: what it says, or all it can be given. */
+    private static int leastMemory(Map<?, ?> fields, String where) {
+        int most = positive(fields, "memory_mb", where);
+        if (!fields.containsKey("min_memory_mb")) {
+            return most;
+        }
+        int least = positive(fields, "min_memory_mb", where);
+        if (least > most) {
+            throw new IllegalStateException(where + ": min_memory_mb is above memory_mb.");
+        }
+        return least;
     }
 
     /** The groups of the default internet list the template's job downloads from, each one the list has. */

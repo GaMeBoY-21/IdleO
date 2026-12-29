@@ -90,6 +90,12 @@ class SessionStarts implements SessionCredentials {
         var price = Objects.requireNonNull(session.price(), "an accepted session has a price");
         var hostPrice = Objects.requireNonNull(session.hostPrice());
         var spec = built.toBuilder();
+        // What its offer said it gets of this laptop's memory.
+        jdbc.sql("select memory_mb from sessions.sessions where id = :id and memory_mb is not null")
+                .param("id", session.id())
+                .query(Integer.class)
+                .optional()
+                .ifPresent(spec::setMemoryMb);
         if (session.attempt() > 1) {
             // A job that moves runs the same image it did (ADR 0095), whatever the catalog names by now, and its
             // disk has room for the checkpoint it carries on from.
@@ -111,14 +117,15 @@ class SessionStarts implements SessionCredentials {
                         insert into sessions.attempts
                             (session_id, attempt, host_id, gpu_uuids, command_id, minute_index_base,
                              resume_from_attempt, resume_from_seq, price_paise_per_min, price_per_hour, currency,
-                             host_price_per_hour, host_currency, fx_quote_id, created_at, image)
+                             host_price_per_hour, host_currency, fx_quote_id, created_at, image, memory_mb)
                         values (:sessionId, :attempt, :hostId, :gpuUuids, :commandId, :base,
                                 :resumeAttempt, :resumeSeq, :perMinute, :perHour, :currency, :hostPerHour, :hostCurrency,
-                                :quoteId, :now, :image)
+                                :quoteId, :now, :image, :memory)
                         """)
                 .param("sessionId", session.id())
                 .param("attempt", session.attempt())
                 .param("image", spec.getImage())
+                .param("memory", spec.getMemoryMb())
                 .param("hostId", hostId)
                 .param("gpuUuids", new String[] {gpuUuid})
                 .param("commandId", commandId)

@@ -30,6 +30,8 @@ public interface SessionBookings {
      * @param cudaNeeded the CUDA version the renter's own image needs ({@code 12.4}, ADR 0042): only a host whose GPU's
      *     driver runs it is offered the session; null when it says none, and for every other session
      * @param secrets the job names secrets (ADR 0088), which only a laptop whose app gives them can run
+     * @param memoryNeededMb the least memory a laptop must lend it: the template's, or, for a job that moves, what its first
+     *     laptop gave it
      */
     record BookingRequest(
             UUID sessionId,
@@ -44,15 +46,50 @@ public interface SessionBookings {
             Money maxSpend,
             RenterTerms terms,
             @org.jspecify.annotations.Nullable String cudaNeeded,
-            boolean secrets) {}
+            boolean secrets,
+            int memoryNeededMb) {
+
+        /** A first booking of a job that runs in no less than its spec's memory. */
+        public BookingRequest(
+                UUID sessionId,
+                UUID renterId,
+                String state,
+                int version,
+                int attempt,
+                SessionSpec spec,
+                int vramNeededMb,
+                int diskNeededMb,
+                HourlyPrice maxPrice,
+                Money maxSpend,
+                RenterTerms terms,
+                @org.jspecify.annotations.Nullable String cudaNeeded,
+                boolean secrets) {
+            this(
+                    sessionId,
+                    renterId,
+                    state,
+                    version,
+                    attempt,
+                    spec,
+                    vramNeededMb,
+                    diskNeededMb,
+                    maxPrice,
+                    maxSpend,
+                    terms,
+                    cudaNeeded,
+                    secrets,
+                    spec.getMemoryMb());
+        }
+    }
 
     Optional<BookingRequest> bookingRequest(UUID sessionId);
 
     /**
      * REQUESTED to MATCHED on {@code hostId}, if the session is still at {@code version}: at {@code price} in the renter's
-     * currency, which is {@code hostPrice} in the host's.
+     * currency, which is {@code hostPrice} in the host's; its job gets {@code memoryMb} of that laptop's memory.
      */
-    boolean match(UUID sessionId, int expectedVersion, UUID hostId, HourlyPrice price, HourlyPrice hostPrice);
+    boolean match(
+            UUID sessionId, int expectedVersion, UUID hostId, HourlyPrice price, HourlyPrice hostPrice, int memoryMb);
 
     /**
      * MATCHED to PROVISIONING: the host's agent accepted the offer to run the session on {@code gpuUuid}. In

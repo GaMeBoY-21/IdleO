@@ -104,6 +104,12 @@ fn describe_quote(quote: &QuoteResponse, cap: i64) -> String {
     if !quote.gpu_models.is_empty() {
         lines.push(format!("They are: {}.", quote.gpu_models.join(", ")));
     }
+    if let Some(memory) = &quote.job_memory_mb {
+        let gb = |mb: i32| (f64::from(mb) / 1024.0).round();
+        let (least, most) = (gb(memory.min), gb(memory.max));
+        let how_much = if (least - most).abs() < 0.5 { format!("{most}") } else { format!("{least} to {most}") };
+        lines.push(format!("Your job would get {how_much} GB of memory there."));
+    }
     lines.push(if quote.enough_credit {
         format!("You have {} available, which is enough.", money(quote.available_paise))
     } else {
@@ -491,6 +497,7 @@ mod tests {
             currency: "INR".to_owned(),
             conversion: None,
             vram_needed_mb: 8_192,
+            job_memory_mb: None,
             gpu_models: vec!["NVIDIA GeForce RTX 4060 Laptop GPU".to_owned()],
         };
         assert_eq!(

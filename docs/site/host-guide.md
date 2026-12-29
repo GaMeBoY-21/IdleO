@@ -12,7 +12,8 @@ A **host** is a person with an NVIDIA gaming laptop or desktop (4 GB of graphics
 - A Windows version that still gets security updates; the app checks yours
 - An NVIDIA GTX 16 series or any RTX card, with 4 GB or more
 - Plugged in, with an internet connection that stays on
-- Free disk: you choose how much to keep for yourself (10 to 500 GB, 20 by default); a renter's files are only put on a laptop with room for them beyond that
+- Free disk: you choose how much to keep for yourself (10 to 500 GB, 20 by default); a renter's files are only put on a laptop with room for them beyond that. Setup also picks how much renters' jobs may use in all, a quarter of what's free (40 to 200 GB), and shows it before installing
+- 16 GB of memory to get code and fine-tuning jobs, which are what renters mostly bring. Windows gives the side jobs run in half your memory, so a laptop with 8 GB can host but is offered very little
 
 ## If your card has 4 or 6 GB
 

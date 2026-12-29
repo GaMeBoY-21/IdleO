@@ -23,9 +23,11 @@ class CatalogNeeds implements JobNeeds {
                 .filter(template -> images.enabled() || !template.ownImage())
                 .map(template -> new Job(
                         template.id(),
+                        template.name(),
                         template.image(),
                         new GpuNeeds(
-                                template.minVramMb(), SessionDisk.neededMb(template, 0), template.memoryMb(), null)))
+                                template.minVramMb(), SessionDisk.neededMb(template, 0), template.minMemoryMb(), null),
+                        template.memoryMb()))
                 .toList();
     }
 }

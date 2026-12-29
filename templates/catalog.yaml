@@ -26,6 +26,8 @@
 #   max_runtime_cap        the most a renter may ask for
 #   typical_runtime        optional: about how long it usually takes, for the booking screen
 #   memory_mb, cpu_millicores, pids_limit, scratch_mb   container limits
+#   min_memory_mb   the least memory the job runs in, when it can do with less than memory_mb: a laptop that lends less is
+#                   never offered it, and a job gets what its laptop lends, up to memory_mb
 #   checkpoint_interval    how often the job checkpoints
 #   restartable            optional: the job may start again from the beginning when its laptop is lost with nothing
 #                          saved (ADR 0095). Only for code that is ours and writes nothing outside; default false
@@ -109,6 +111,7 @@ templates:
     default_max_runtime: 3h
     max_runtime_cap: 12h
     memory_mb: 12288
+    min_memory_mb: 6000
     cpu_millicores: 6000
     pids_limit: 512
     scratch_mb: 40960
@@ -187,6 +190,7 @@ templates:
     max_runtime_cap: 12h
     memory_mb: 12288
     cpu_millicores: 6000
+    min_memory_mb: 6000
     pids_limit: 512
     scratch_mb: 20480
     checkpoint_interval: 5m
@@ -254,6 +258,7 @@ templates:
     max_runtime_cap: 12h
     memory_mb: 12288
     cpu_millicores: 6000
+    min_memory_mb: 6000
     pids_limit: 512
     scratch_mb: 20480
     checkpoint_interval: 5m

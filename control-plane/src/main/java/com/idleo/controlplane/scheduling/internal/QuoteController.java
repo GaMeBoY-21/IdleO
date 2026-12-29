@@ -110,6 +110,8 @@ class QuoteController {
      * @param conversion the rates used, when a host that fits is paid in another currency
      * @param gpuModels the names of the graphics cards of those hosts, each once: any of them may run the job, and a
      *     renter sees which before booking (ADR 0085)
+     * @param jobMemoryMb the memory the job would get on those hosts, the least and the most of them (each gives what it
+     *     lends, up to the template's most); null when none fits
      * @param vramNeededMb the GPU memory the booking would ask for: the renter's, or what the template and the size of
      *     the renter's uploaded model need (ADR 0022)
      */
@@ -125,7 +127,11 @@ class QuoteController {
             @Nullable HourlyRange pricePerHour,
             long ceilingPerHour,
             @Nullable QuoteConversion conversion,
-            List<String> gpuModels) {}
+            List<String> gpuModels,
+            @Nullable MemoryRange jobMemoryMb) {}
+
+    /** The least and the most memory a job would get, in MB. */
+    record MemoryRange(int min, int max) {}
 
     @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping
@@ -175,7 +181,19 @@ class QuoteController {
                         .map(SchedulableHosts.Candidate::gpuModel)
                         .distinct()
                         .sorted()
-                        .toList());
+                        .toList(),
+                memory(fit, checked.template().memoryMb()));
+    }
+
+    /** What the job would get on each of these, when there are any. */
+    private static @Nullable MemoryRange memory(List<SchedulableHosts.Candidate> fit, int mostMb) {
+        var given = fit.stream()
+                .mapToInt(host -> {
+                    var lends = GpuNeeds.lends(host.facts());
+                    return lends == null ? mostMb : Math.min(lends, mostMb);
+                })
+                .summaryStatistics();
+        return fit.isEmpty() ? null : new MemoryRange(given.getMin(), given.getMax());
     }
 
     private static @Nullable QuoteConversion conversion(ExchangeRates.Quote quote, List<HourlyPrice> hosts) {

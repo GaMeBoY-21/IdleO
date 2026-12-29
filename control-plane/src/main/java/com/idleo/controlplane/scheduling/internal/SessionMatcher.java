@@ -275,8 +275,15 @@ class SessionMatcher {
         if (!hosts.lockForBooking(candidate.hostId())) {
             throw new Rollback(Attempt.NEXT);
         }
+        // What this laptop gives the job: what it lends, up to the template's most.
+        int memoryMb = candidate.memoryMb(request.spec().getMemoryMb());
         if (!sessions.match(
-                request.sessionId(), request.version(), candidate.hostId(), candidate.price(), candidate.hostPrice())) {
+                request.sessionId(),
+                request.version(),
+                candidate.hostId(),
+                candidate.price(),
+                candidate.hostPrice(),
+                memoryMb)) {
             throw new Rollback(Attempt.SESSION_MOVED);
         }
         var hold = reservations.holdFor(candidate.price(), request.maxSpend());
@@ -303,7 +310,7 @@ class SessionMatcher {
                 candidate.hostId(),
                 request.sessionId(),
                 "offer",
-                OpenStreamResponse.newBuilder().setOffer(offerMessage(offer.id(), request)),
+                OpenStreamResponse.newBuilder().setOffer(offerMessage(offer.id(), request, memoryMb)),
                 offer.expiresAt(),
                 false);
         log.info(
@@ -316,10 +323,10 @@ class SessionMatcher {
                 properties.maxOffers());
     }
 
-    private Offer.Builder offerMessage(UUID offerId, SessionBookings.BookingRequest request) {
+    private Offer.Builder offerMessage(UUID offerId, SessionBookings.BookingRequest request, int memoryMb) {
         return Offer.newBuilder()
                 .setOfferId(offerId.toString())
-                .setSpec(request.spec())
+                .setSpec(request.spec().toBuilder().setMemoryMb(memoryMb))
                 .setExpiresIn(duration(properties.offerTtl()));
     }
 

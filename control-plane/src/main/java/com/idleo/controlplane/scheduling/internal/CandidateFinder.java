@@ -88,7 +88,7 @@ class CandidateFinder {
                 new GpuNeeds(
                         request.vramNeededMb(),
                         request.diskNeededMb(),
-                        request.spec().getMemoryMb(),
+                        request.memoryNeededMb(),
                         request.cudaNeeded(),
                         request.secrets()),
                 request.terms(),
@@ -203,7 +203,11 @@ class CandidateFinder {
     private static Scoring.Candidate offerable(SessionBookings.BookingRequest request, Looked looked) {
         var candidate = looked.candidate();
         return new Scoring.Candidate(
-                candidate.hostId(), request.terms().priceOf(candidate.price()), candidate.price(), candidate.gpuUuid());
+                candidate.hostId(),
+                request.terms().priceOf(candidate.price()),
+                candidate.price(),
+                candidate.gpuUuid(),
+                GpuNeeds.lends(candidate.facts()));
     }
 
     private static Found ranked(SessionBookings.BookingRequest request, Looks looks) {
