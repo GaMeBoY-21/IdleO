@@ -1878,6 +1878,9 @@ mod tests {
         let mut read_grant = message.credentials.as_ref().unwrap().attempt_grant.clone().unwrap();
         read_grant.prefixes = vec![upload.to_owned()];
         read_grant.permission = StoragePermission::ReadOnly.into();
+        // Storage that answers, without the file: final at once, where storage nobody reaches is waited for (ADR 0097).
+        let storage = jobcore::fakes3::FakeS3::start().await;
+        read_grant.endpoint.clone_from(&storage.endpoint);
         message.credentials.as_mut().unwrap().read_grant = Some(read_grant);
         message.inputs = vec![InputRef {
             prefix: upload.to_owned(),

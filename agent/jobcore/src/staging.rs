@@ -2,14 +2,15 @@
 //! supervisor downloads every uploaded file named in `StartSession.inputs` through the read grant into the attempt's
 //! scratch folder, `input/{slot}/{name}`, keeping each file's path inside its input's folder, and checks each size.
 //! Nothing is billed before minute 0, so a failure here costs the renter nothing: a file that can't be downloaded
-//! after [`TRIES`] tries fails the attempt with `input_unavailable`. It lives in the supervisor, not a runner, so every
-//! runner gets it.
+//! ([`ObjectStore::download`] does the retrying, ADR 0097) fails the attempt with `input_unavailable`. It lives here,
+//! not in a runner, so the agent and the container runner stage the same way.
 //!
 //! Only uploads are staged. A link input is fetched by the job itself, inside its sandbox where private networks
 //! are blocked: the agent runs outside the sandbox and could reach the host's home network, so it never fetches a
 //! renter's link.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,8 +21,6 @@ use tokio::task::JoinSet;
 use crate::logs::LogWriter;
 use crate::storage::{Grant, ObjectStore};
 
-/// How many times a file's download is tried before the attempt fails.
-pub const TRIES: u32 = 3;
 /// How many files download at once: a model folder of many small files shouldn't wait on each one's round trip.
 const PARALLEL: usize = 4;
 /// The longest path a file may have inside its input's folder, in bytes.
@@ -142,7 +141,7 @@ pub async fn stage(
             Some(Ok(Ok(()))) => {}
             Some(Ok(Err(error))) => {
                 running.abort_all();
-                logs.line(format!("an input couldn't be downloaded after {TRIES} tries"));
+                logs.line("an input couldn't be downloaded");
                 return Err(error);
             }
             Some(Err(error)) => {
@@ -166,20 +165,44 @@ async fn file(store: Arc<dyn ObjectStore>, input: InputRef, path: PathBuf) -> Re
     if expected == 0 {
         return tokio::fs::write(&path, b"").await.map_err(|e| format!("an empty input file couldn't be written: {e}"));
     }
-    let mut last = String::new();
-    for tried in 1..=TRIES {
-        match store.download(&key(&input), &path).await {
-            Ok(size) if size == expected => return Ok(()),
-            Ok(size) => last = format!("{}/{} is {size} bytes, not the {expected} expected", input.slot, input.name),
-            Err(error) => last = error.to_string(),
-        }
+    let size = store.download(&key(&input), &path).await.map_err(|error| error.to_string())?;
+    if size != expected {
         let _ = tokio::fs::remove_file(&path).await;
-        tracing::warn!(tried, reason = %last, "staging an input file failed");
-        if tried < TRIES {
-            tokio::time::sleep(Duration::from_secs(u64::from(tried))).await;
+        return Err(format!("{}/{} is {size} bytes, not the {expected} expected", input.slot, input.name));
+    }
+    Ok(())
+}
+
+/// Runs `staging` (the inputs, and the checkpoint to resume from), telling `report` how many bytes `store` has brought:
+/// 0 at once, so it's known that this attempt says how far it has got, then every `every` that they have grown. The
+/// control plane fails a start that stops moving, not one that is slow.
+pub async fn reporting<T>(
+    store: &dyn ObjectStore,
+    every: Duration,
+    mut report: impl FnMut(u64) + Send,
+    staging: impl Future<Output = T> + Send,
+) -> T {
+    let mut told = store.arrived();
+    report(told);
+    tokio::pin!(staging);
+    loop {
+        tokio::select! {
+            done = &mut staging => {
+                let arrived = store.arrived();
+                if arrived > told {
+                    report(arrived);
+                }
+                return done;
+            }
+            () = tokio::time::sleep(every) => {
+                let arrived = store.arrived();
+                if arrived > told {
+                    told = arrived;
+                    report(told);
+                }
+            }
         }
     }
-    Err(last)
 }
 
 #[cfg(test)]
@@ -223,7 +246,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_missing_object_fails_after_every_try() {
+    async fn a_missing_object_fails_the_attempt() {
         let objects = Objects::default();
         let folder = tempfile::tempdir().unwrap();
 

@@ -182,7 +182,7 @@ pub async fn save_unfinished(
     done.left = files.iter().map(|(_, _, inside)| inside.clone()).collect();
     for (_, rel, inside) in files {
         let Ok(file) = tree.open_file(&rel) else { continue };
-        store.put_file(&format!("{attempt_prefix}outputs/{inside}"), file).await?;
+        store.put_file_in_a_hurry(&format!("{attempt_prefix}outputs/{inside}"), file).await?;
         done.saved += 1;
         done.left.retain(|path| *path != inside);
     }
@@ -340,8 +340,11 @@ async fn sha256_of(path: &Path) -> std::io::Result<String> {
 #[cfg(test)]
 mod tests {
     use std::sync::{Arc, Mutex};
+    use std::time::Duration;
 
+    use jobcore::lease_clock::LeaseClock;
     use jobcore::storage::testing::{MemoryStore, Objects};
+    use jobcore::storage::{Grant, S3Store, http_client};
     use sha2::{Digest, Sha256};
 
     use super::*;
@@ -360,6 +363,51 @@ mod tests {
 
     fn sha(body: &[u8]) -> String {
         jobcore::storage::hex(&Sha256::digest(body))
+    }
+
+    /// A checkpoint bigger than one range of a download comes down in several (ADR 0097), and is still held to the hash
+    /// its marker gives.
+    #[tokio::test]
+    async fn a_checkpoint_of_several_ranges_is_restored_and_its_hash_still_checked() {
+        let server = jobcore::fakes3::FakeS3::start().await;
+        let checkpoints = format!("{ATTEMPT}checkpoints/");
+        let folder = format!("{checkpoints}00000003/");
+        let weights: Vec<u8> = (0..500_000_u32).map(|i| u8::try_from(i % 251).unwrap()).collect();
+        let listed = ManifestFile { path: "weights.bin".to_owned(), size: 500_000, sha256: Some(sha(&weights)) };
+        let marker = Manifest { files: vec![listed] }.to_bytes();
+        {
+            let mut state = server.state.lock().unwrap();
+            state.objects.insert(format!("{folder}weights.bin"), weights.clone());
+            state.objects.insert(format!("{folder}_COMPLETE"), marker);
+        }
+        let clock = Arc::new(jobcore::lease_clock::FakeLeaseClock::default());
+        let wire = jobcore::protocol::GrantWire {
+            endpoint: server.endpoint.clone(),
+            bucket: "idleo-test".to_owned(),
+            access_key_id: "TESTKEY".to_owned(),
+            secret_access_key: "test-secret".to_owned(),
+            session_token: "test-token".to_owned(),
+            prefixes: vec![checkpoints.clone()],
+            writable: false,
+            expires_in_secs: 3600,
+        };
+        let grant = Grant::from_message(&wire.to_message(), clock.now()).unwrap();
+        let store = S3Store::new(grant, http_client().unwrap(), clock).unwrap().downloading(
+            100_000,
+            Duration::from_secs(5),
+            Duration::from_secs(10),
+        );
+        let from = ResumeFrom { prefix: checkpoints, seq: 3 };
+        let restored = tempfile::tempdir().unwrap();
+
+        assert_eq!(fetch_checkpoint(&store, &from, restored.path()).await.unwrap(), 500_000);
+
+        assert_eq!(std::fs::read(restored.path().join("weights.bin")).unwrap(), weights);
+        assert!(server.state.lock().unwrap().gets.iter().filter(|(range, _)| range.is_some()).count() >= 5);
+        // The same size, one byte different, in the fourth range.
+        server.state.lock().unwrap().objects.get_mut(&format!("{folder}weights.bin")).unwrap()[350_000] ^= 1;
+        let damaged = fetch_checkpoint(&store, &from, tempfile::tempdir().unwrap().path()).await.unwrap_err();
+        assert!(matches!(damaged, FetchError::Damaged(_)), "{damaged:?}");
     }
 
     #[tokio::test]

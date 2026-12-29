@@ -20,6 +20,8 @@ use crate::enrol::{self, EnrolError, EnrolmentCode};
 use crate::state;
 use crate::tls::Target;
 
+/// How long one request to the control plane may take: the storage client it's sent with has no limit of its own.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 /// How many polls in a row may fail to reach the control plane before the link gives up (a few seconds each).
 const MAX_FAILED_POLLS: u32 = 5;
 /// Longer than the control plane's 10 minutes, so its own "expired" answer is what usually ends a link.
@@ -252,6 +254,7 @@ async fn start(client: &reqwest::Client, base: &str, machine: &Machine) -> Resul
         .post(format!("{base}/v1/host-links"))
         .header("Content-Type", "application/json")
         .body(body)
+        .timeout(REQUEST_TIMEOUT)
         .send()
         .await
         .map_err(|e| LinkError::Network(describe(&e)))?;
@@ -270,6 +273,7 @@ async fn poll(client: &reqwest::Client, base: &str, started: &Started) -> Result
         .post(format!("{base}/v1/host-links/{}/ticket", started.id))
         .header("Content-Type", "application/json")
         .body(body)
+        .timeout(REQUEST_TIMEOUT)
         .send()
         .await
         .map_err(|e| LinkError::Network(describe(&e)))?;

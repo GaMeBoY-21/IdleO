@@ -7,6 +7,11 @@
 //! Requests are signed by `rusty-s3`, which does no I/O and never looks for credentials of its own,
 //! and sent with `reqwest` over our own rustls config: the ring provider, and the operating system's
 //! trust store, since storage presents a public certificate.
+//!
+//! The client has no time limit of its own but for connecting: every request is given the one that suits what it moves.
+//! A download has none on the whole of it ([`ranges`]); a part of a file going up has one that grows with its size.
+
+mod ranges;
 
 use std::fmt;
 use std::future::Future;
@@ -25,13 +30,18 @@ use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 
 use crate::lease_clock::LeaseClock;
+use ranges::Downloads;
+pub use ranges::{GIVE_UP_AFTER, IN_FLIGHT, RANGE_BYTES, SILENCE};
 
 /// How far storage's clock must be from the one a refused request was signed by for the refusal to be about the time.
 const CLOCK_IS_WRONG: i64 = 60;
 /// How long each signed request stays valid.
 const SIGNED_FOR: Duration = Duration::from_mins(15);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a small request may take, start to end; a part of a file going up has this and more, for its size.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+/// The slowest line a part of a file is given the time to go up on.
+const SLOWEST_UPLOAD_BYTES_PER_SECOND: u64 = 32 * 1024;
 /// R2 signs as `auto`; `MinIO`, configured without a region, accepts any.
 const REGION: &str = "auto";
 /// A file is uploaded in parts of this size, so a 2 GiB checkpoint never sits in memory whole. Storage's minimum for
@@ -82,13 +92,21 @@ pub trait ObjectStore: Send + Sync {
     fn get<'a>(&'a self, key: &'a str) -> StorageFuture<'a, Vec<u8>>;
     /// Every key under `prefix`.
     fn list<'a>(&'a self, prefix: &'a str) -> StorageFuture<'a, Vec<String>>;
-    /// Streams the object at `key` into a new file at `path`, never holding it all in memory, and returns how
-    /// many bytes were written. A file already at `path` is replaced.
+    /// Streams the object at `key` into a file at `path`, never holding it all in memory, and returns how many bytes
+    /// were written. The file takes that name only once it's whole; one already there is replaced. A slow line makes it
+    /// slow, never failed: it fails only when nothing arrives ([`GIVE_UP_AFTER`]), or asking again can't help.
     fn download<'a>(&'a self, key: &'a str, path: &'a Path) -> StorageFuture<'a, u64>;
+    /// The bytes downloads through this store have brought so far, to say how far staging has got.
+    fn arrived(&self) -> u64;
     /// Uploads an opened file to `key` a part at a time, never holding more than one part in memory, retrying each
     /// part, and returns the file's size and SHA-256 as read. The caller opens it, so a caller that doesn't trust a path
     /// (the runner reading a folder a job writes) can open it safely.
     fn put_file<'a>(&'a self, key: &'a str, file: std::fs::File) -> StorageFuture<'a, Uploaded>;
+    /// [`ObjectStore::put_file`] with little time left to do it in (ADR 0091): no part is waited for so long that one
+    /// stuck connection uses up what's left.
+    fn put_file_in_a_hurry<'a>(&'a self, key: &'a str, file: std::fs::File) -> StorageFuture<'a, Uploaded> {
+        self.put_file(key, file)
+    }
 }
 
 /// A file as it was uploaded.
@@ -229,8 +247,7 @@ pub fn http_client_resolving(names: &[(&str, std::net::SocketAddr)]) -> Result<r
         .and_then(BuilderVerifierExt::with_platform_verifier)
         .map_err(|e| format!("storage TLS couldn't be set up: {e}"))?
         .with_no_client_auth();
-    let mut builder =
-        reqwest::Client::builder().use_preconfigured_tls(tls).connect_timeout(CONNECT_TIMEOUT).timeout(REQUEST_TIMEOUT);
+    let mut builder = reqwest::Client::builder().use_preconfigured_tls(tls).connect_timeout(CONNECT_TIMEOUT);
     for (name, address) in names {
         builder = builder.resolve(name, *address);
     }
@@ -244,13 +261,20 @@ pub fn http_client_resolving(names: &[(&str, std::net::SocketAddr)]) -> Result<r
 /// how far it is from ours is read from every answer's `Date`, and a request refused because we didn't know yet is signed
 /// again. A grant's own life is on the lease clock and never on either.
 pub struct S3Store {
-    signed: RwLock<Signed>,
-    /// Storage's clock less ours, in seconds.
-    ahead: AtomicI64,
-    http: reqwest::Client,
-    clock: Arc<dyn LeaseClock>,
+    requests: Requests,
+    downloads: Downloads,
     part_bytes: usize,
     retry_delay: Duration,
+}
+
+/// What it takes to send a request, shared with the tasks of a download.
+#[derive(Clone)]
+struct Requests {
+    signed: Arc<RwLock<Signed>>,
+    /// Storage's clock less ours, in seconds.
+    ahead: Arc<AtomicI64>,
+    http: reqwest::Client,
+    clock: Arc<dyn LeaseClock>,
 }
 
 /// A grant and what it signs with.
@@ -280,11 +304,10 @@ impl S3Store {
     /// # Errors
     /// If the grant's endpoint and bucket don't make a bucket URL.
     pub fn new(grant: Grant, http: reqwest::Client, clock: Arc<dyn LeaseClock>) -> Result<Self, String> {
+        let signed = Arc::new(RwLock::new(Signed::new(grant)?));
         Ok(Self {
-            signed: RwLock::new(Signed::new(grant)?),
-            ahead: AtomicI64::new(0),
-            http,
-            clock,
+            requests: Requests { signed, ahead: Arc::new(AtomicI64::new(0)), http, clock },
+            downloads: Downloads::new(),
             part_bytes: PART_BYTES,
             retry_delay: RETRY_DELAY,
         })
@@ -299,12 +322,22 @@ impl S3Store {
         self
     }
 
+    /// Downloads in ranges of `range_bytes`, drops a request that's quiet for `silence`, and gives a download up when
+    /// nothing has arrived for `give_up`, for tests that shouldn't take minutes.
+    #[must_use]
+    pub fn downloading(mut self, range_bytes: u64, silence: Duration, give_up: Duration) -> Self {
+        self.downloads.range_bytes = range_bytes.max(1);
+        self.downloads.silence = silence;
+        self.downloads.give_up = give_up;
+        self
+    }
+
     /// Swaps in fresh credentials for the same scope. Requests already under way finish with the old ones.
     ///
     /// # Errors
     /// If the new grant covers different prefixes or a different permission, or isn't usable.
     pub fn replace(&self, grant: Grant) -> Result<(), String> {
-        let mut signed = self.signed.write().unwrap_or_else(PoisonError::into_inner);
+        let mut signed = self.requests.signed.write().unwrap_or_else(PoisonError::into_inner);
         if grant.prefixes != signed.grant.prefixes || grant.writable != signed.grant.writable {
             return Err("the new grant doesn't cover the same prefixes with the same permission".to_owned());
         }
@@ -312,14 +345,56 @@ impl S3Store {
         Ok(())
     }
 
+    /// [`Requests::send`].
+    async fn send<F>(
+        &self,
+        key: &str,
+        write: bool,
+        within: Duration,
+        make: F,
+    ) -> Result<reqwest::Response, StorageError>
+    where
+        F: Fn(&Signed, &Timestamp) -> reqwest::RequestBuilder,
+    {
+        self.requests.send(key, write, within, make).await
+    }
+}
+
+impl Requests {
     /// The current grant, for one request.
     fn current(&self) -> Signed {
         self.signed.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
+    /// Sends the request `make` makes, giving it `within` from start to end, and takes only a success.
+    async fn send<F>(
+        &self,
+        key: &str,
+        write: bool,
+        within: Duration,
+        make: F,
+    ) -> Result<reqwest::Response, StorageError>
+    where
+        F: Fn(&Signed, &Timestamp) -> reqwest::RequestBuilder,
+    {
+        let response = self.send_any(key, write, Some(within), make).await?;
+        match response.status() {
+            status if status.is_success() => Ok(response),
+            reqwest::StatusCode::NOT_FOUND => Err(StorageError::NotFound(key.to_owned())),
+            status => Err(StorageError::Failed(format!("{status} for {key}"))),
+        }
+    }
+
     /// Sends the request `make` makes from the current grant, signed by storage's clock; `write` is whether it changes
-    /// anything. Refused for its time, it's signed again for the time storage said it is, once.
-    async fn send<F>(&self, key: &str, write: bool, make: F) -> Result<reqwest::Response, StorageError>
+    /// anything. Refused for its time, it's signed again for the time storage said it is, once. Whatever else storage
+    /// answers is the caller's to read. With no `within`, nothing limits how long the answer takes to arrive.
+    async fn send_any<F>(
+        &self,
+        key: &str,
+        write: bool,
+        within: Option<Duration>,
+        make: F,
+    ) -> Result<reqwest::Response, StorageError>
     where
         F: Fn(&Signed, &Timestamp) -> reqwest::RequestBuilder,
     {
@@ -331,22 +406,19 @@ impl S3Store {
             let ahead = self.ahead.load(Ordering::Relaxed);
             let at =
                 Timestamp::now().saturating_add(SignedDuration::from_secs(ahead)).unwrap_or_else(|_| Timestamp::now());
-            let request = make(&signed, &at);
+            let mut request = make(&signed, &at);
+            if let Some(within) = within {
+                request = request.timeout(within);
+            }
             let response = request.send().await.map_err(|e| StorageError::Failed(describe(&e)))?;
             let now_ahead = self.learn_the_time(&response).unwrap_or(ahead);
-            match response.status() {
-                status if status.is_success() => return Ok(response),
-                reqwest::StatusCode::NOT_FOUND => return Err(StorageError::NotFound(key.to_owned())),
-                // S3 answers 403, R2 400 for one that's over.
-                status if status.is_client_error() && again && (now_ahead - ahead).abs() >= CLOCK_IS_WRONG => {
-                    tracing::warn!(
-                        ahead = now_ahead,
-                        "this machine's clock is wrong by storage's; signing by storage's"
-                    );
-                    again = false;
-                }
-                status => return Err(StorageError::Failed(format!("{status} for {key}"))),
+            // S3 answers 403, R2 400 for one that's over.
+            if response.status().is_client_error() && again && (now_ahead - ahead).abs() >= CLOCK_IS_WRONG {
+                tracing::warn!(ahead = now_ahead, "this machine's clock is wrong by storage's; signing by storage's");
+                again = false;
+                continue;
             }
+            return Ok(response);
         }
     }
 
@@ -381,11 +453,12 @@ impl S3Store {
     }
 
     /// One whole object in one request, for a file that's no bigger than a part.
-    async fn put_small(&self, key: &str, body: Vec<u8>) -> Result<(), StorageError> {
+    async fn put_small(&self, key: &str, body: Vec<u8>, at_most: Option<Duration>) -> Result<(), StorageError> {
+        let within = time_to_send(body.len(), at_most);
         self.retrying(|| async {
-            self.send(key, true, |signed, at| {
+            self.send(key, true, within, |signed, at| {
                 let action = signed.bucket.put_object(Some(&signed.credentials), key);
-                self.http.put(action.sign_with_time(SIGNED_FOR, at)).body(body.clone())
+                self.requests.http.put(action.sign_with_time(SIGNED_FOR, at)).body(body.clone())
             })
             .await
             .map(|_| ())
@@ -397,9 +470,9 @@ impl S3Store {
         self.retrying(|| async {
             let start = |signed: &Signed, at: &Timestamp| {
                 let action = signed.bucket.create_multipart_upload(Some(&signed.credentials), key);
-                self.http.post(action.sign_with_time(SIGNED_FOR, at))
+                self.requests.http.post(action.sign_with_time(SIGNED_FOR, at))
             };
-            let response = self.send(key, true, start).await?;
+            let response = self.send(key, true, REQUEST_TIMEOUT, start).await?;
             let text = response.text().await.map_err(|e| StorageError::Failed(describe(&e)))?;
             CreateMultipartUpload::parse_response(&text)
                 .map(|parsed| parsed.upload_id().to_owned())
@@ -408,13 +481,21 @@ impl S3Store {
         .await
     }
 
-    async fn put_part(&self, key: &str, upload_id: &str, number: u16, body: &[u8]) -> Result<String, StorageError> {
+    async fn put_part(
+        &self,
+        key: &str,
+        upload_id: &str,
+        number: u16,
+        body: &[u8],
+        at_most: Option<Duration>,
+    ) -> Result<String, StorageError> {
+        let within = time_to_send(body.len(), at_most);
         self.retrying(|| async {
             let part = |signed: &Signed, at: &Timestamp| {
                 let action = signed.bucket.upload_part(Some(&signed.credentials), key, number, upload_id);
-                self.http.put(action.sign_with_time(SIGNED_FOR, at)).body(body.to_vec())
+                self.requests.http.put(action.sign_with_time(SIGNED_FOR, at)).body(body.to_vec())
             };
-            let response = self.send(key, true, part).await?;
+            let response = self.send(key, true, within, part).await?;
             response
                 .headers()
                 .get(reqwest::header::ETAG)
@@ -427,11 +508,11 @@ impl S3Store {
 
     async fn finish_multipart(&self, key: &str, upload_id: &str, etags: &[String]) -> Result<(), StorageError> {
         self.retrying(|| async {
-            self.send(key, true, |signed, at| {
+            self.send(key, true, REQUEST_TIMEOUT, |signed, at| {
                 let etags = etags.iter().map(String::as_str);
                 let action = signed.bucket.complete_multipart_upload(Some(&signed.credentials), key, upload_id, etags);
                 let url = action.sign_with_time(SIGNED_FOR, at);
-                self.http.post(url).body(action.body())
+                self.requests.http.post(url).body(action.body())
             })
             .await
             .map(|_| ())
@@ -439,11 +520,11 @@ impl S3Store {
         .await
     }
 
-    /// The answer to reading one object.
+    /// The answer to reading one small object.
     async fn read(&self, key: &str) -> Result<reqwest::Response, StorageError> {
-        self.send(key, false, |signed, at| {
+        self.send(key, false, REQUEST_TIMEOUT, |signed, at| {
             let action = signed.bucket.get_object(Some(&signed.credentials), key);
-            self.http.get(action.sign_with_time(SIGNED_FOR, at))
+            self.requests.http.get(action.sign_with_time(SIGNED_FOR, at))
         })
         .await
     }
@@ -452,19 +533,24 @@ impl S3Store {
     async fn abort_multipart(&self, key: &str, upload_id: &str) {
         let abort = |signed: &Signed, at: &Timestamp| {
             let action = signed.bucket.abort_multipart_upload(Some(&signed.credentials), key, upload_id);
-            self.http.delete(action.sign_with_time(SIGNED_FOR, at))
+            self.requests.http.delete(action.sign_with_time(SIGNED_FOR, at))
         };
-        if let Err(error) = self.send(key, true, abort).await {
+        if let Err(error) = self.send(key, true, REQUEST_TIMEOUT, abort).await {
             tracing::debug!(%error, "an unfinished upload couldn't be aborted");
         }
     }
 
-    async fn upload_file(&self, key: &str, file: std::fs::File) -> Result<Uploaded, StorageError> {
+    async fn upload_file(
+        &self,
+        key: &str,
+        file: std::fs::File,
+        at_most: Option<Duration>,
+    ) -> Result<Uploaded, StorageError> {
         let local = |e: std::io::Error| StorageError::Failed(format!("reading the file to upload failed: {e}"));
         {
-            let signed = self.current();
+            let signed = self.requests.current();
             signed.grant.check(key, true)?;
-            signed.grant.live(self.clock.as_ref())?;
+            signed.grant.live(self.requests.clock.as_ref())?;
         }
         let mut file = tokio::fs::File::from_std(file);
         let small = file.metadata().await.map_err(local)?.len() <= self.part_bytes as u64;
@@ -487,7 +573,7 @@ impl S3Store {
                 total += filled as u64;
                 let last = filled < self.part_bytes;
                 match &mut upload {
-                    None if last || small => return self.put_small(key, part).await,
+                    None if last || small => return self.put_small(key, part, at_most).await,
                     None => {
                         let id = self.start_multipart(key).await?;
                         upload = Some((id, Vec::new()));
@@ -498,7 +584,7 @@ impl S3Store {
                 if !part.is_empty() {
                     let number = u16::try_from(etags.len() + 1)
                         .map_err(|_| StorageError::Failed("the file needs more than 65,535 parts".to_owned()))?;
-                    etags.push(self.put_part(key, id, number, &part).await?);
+                    etags.push(self.put_part(key, id, number, &part, at_most).await?);
                 }
                 if last {
                     return self.finish_multipart(key, id, etags).await;
@@ -516,6 +602,13 @@ impl S3Store {
             }
         }
     }
+}
+
+/// How long sending `bytes` may take: a small request's time, and what the slowest line needs for them, but never more
+/// than `at_most`.
+fn time_to_send(bytes: usize, at_most: Option<Duration>) -> Duration {
+    let needs = REQUEST_TIMEOUT + Duration::from_secs(bytes as u64 / SLOWEST_UPLOAD_BYTES_PER_SECOND);
+    at_most.map_or(needs, |most| needs.min(most))
 }
 
 /// A transport error without its URL, which carries a signature and session token: what kind of
@@ -543,9 +636,9 @@ fn describe(error: &reqwest::Error) -> String {
 impl ObjectStore for S3Store {
     fn put<'a>(&'a self, key: &'a str, body: Vec<u8>) -> StorageFuture<'a, ()> {
         Box::pin(async move {
-            self.send(key, true, |signed, at| {
+            self.send(key, true, REQUEST_TIMEOUT, |signed, at| {
                 let action = signed.bucket.put_object(Some(&signed.credentials), key);
-                self.http.put(action.sign_with_time(SIGNED_FOR, at)).body(body.clone())
+                self.requests.http.put(action.sign_with_time(SIGNED_FOR, at)).body(body.clone())
             })
             .await
             .map(|_| ())
@@ -561,23 +654,19 @@ impl ObjectStore for S3Store {
     }
 
     fn put_file<'a>(&'a self, key: &'a str, file: std::fs::File) -> StorageFuture<'a, Uploaded> {
-        Box::pin(self.upload_file(key, file))
+        Box::pin(self.upload_file(key, file, None))
+    }
+
+    fn put_file_in_a_hurry<'a>(&'a self, key: &'a str, file: std::fs::File) -> StorageFuture<'a, Uploaded> {
+        Box::pin(self.upload_file(key, file, Some(REQUEST_TIMEOUT)))
     }
 
     fn download<'a>(&'a self, key: &'a str, path: &'a Path) -> StorageFuture<'a, u64> {
-        Box::pin(async move {
-            use tokio::io::AsyncWriteExt;
-            let mut response = self.read(key).await?;
-            let local = |e: std::io::Error| StorageError::Failed(format!("writing the download failed: {e}"));
-            let mut file = tokio::fs::File::create(path).await.map_err(local)?;
-            let mut written = 0_u64;
-            while let Some(chunk) = response.chunk().await.map_err(|e| StorageError::Failed(describe(&e)))? {
-                file.write_all(&chunk).await.map_err(local)?;
-                written += chunk.len() as u64;
-            }
-            file.flush().await.map_err(local)?;
-            Ok(written)
-        })
+        Box::pin(ranges::download(self.requests.clone(), self.downloads.clone(), key, path, self.retry_delay))
+    }
+
+    fn arrived(&self) -> u64 {
+        self.downloads.arrived()
     }
 
     fn list<'a>(&'a self, prefix: &'a str) -> StorageFuture<'a, Vec<String>> {
@@ -591,9 +680,9 @@ impl ObjectStore for S3Store {
                     if let Some(token) = &token {
                         action.with_continuation_token(token.clone());
                     }
-                    self.http.get(action.sign_with_time(SIGNED_FOR, at))
+                    self.requests.http.get(action.sign_with_time(SIGNED_FOR, at))
                 };
-                let response = self.send(prefix, false, page).await?;
+                let response = self.send(prefix, false, REQUEST_TIMEOUT, page).await?;
                 let text = response.text().await.map_err(|e| StorageError::Failed(describe(&e)))?;
                 let page = ListObjectsV2::parse_response(&text)
                     .map_err(|e| StorageError::Failed(format!("the listing didn't parse: {e}")))?;
@@ -613,7 +702,7 @@ impl ObjectStore for S3Store {
 pub mod testing {
     use std::collections::BTreeMap;
     use std::path::Path;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -629,6 +718,10 @@ pub mod testing {
         objects: Objects,
         /// Writes refused before the next one is let through.
         failing_puts: AtomicU32,
+        /// Bytes downloaded through it.
+        arrived: AtomicU64,
+        /// How long each download takes.
+        download_takes: Duration,
     }
 
     impl MemoryStore {
@@ -647,7 +740,16 @@ pub mod testing {
                 grant: Grant::from_message(&message, Duration::ZERO).expect("a valid test grant"),
                 objects: Arc::clone(objects),
                 failing_puts: AtomicU32::new(0),
+                arrived: AtomicU64::new(0),
+                download_takes: Duration::ZERO,
             }
+        }
+
+        /// Makes each download take `takes`, as on a slow line.
+        #[must_use]
+        pub fn slowly(mut self, takes: Duration) -> Self {
+            self.download_takes = takes;
+            self
         }
 
         /// The grant it checks keys against.
@@ -710,9 +812,17 @@ pub mod testing {
         fn download<'a>(&'a self, key: &'a str, path: &'a Path) -> StorageFuture<'a, u64> {
             Box::pin(async move {
                 let body = self.get(key).await?;
+                if !self.download_takes.is_zero() {
+                    tokio::time::sleep(self.download_takes).await;
+                }
                 tokio::fs::write(path, &body).await.map_err(|e| StorageError::Failed(e.to_string()))?;
+                self.arrived.fetch_add(body.len() as u64, Ordering::SeqCst);
                 Ok(body.len() as u64)
             })
+        }
+
+        fn arrived(&self) -> u64 {
+            self.arrived.load(Ordering::SeqCst)
         }
     }
 }
@@ -959,6 +1069,13 @@ mod tests {
 
         assert!(matches!(refused, Err(StorageError::Failed(_))), "{refused:?}");
         assert_eq!(state.lock().unwrap().requests, 1);
+    }
+
+    #[test]
+    fn a_part_has_the_time_the_slowest_line_needs_and_less_when_there_is_little_left() {
+        assert_eq!(time_to_send(0, None), Duration::from_secs(120));
+        assert_eq!(time_to_send(PART_BYTES, None), Duration::from_secs(120 + 512));
+        assert_eq!(time_to_send(PART_BYTES, Some(REQUEST_TIMEOUT)), Duration::from_secs(120));
     }
 
     #[tokio::test]
