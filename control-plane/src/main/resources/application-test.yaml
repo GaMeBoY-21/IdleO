@@ -143,6 +143,7 @@ sessions:
   uploads:
     part-size: 5MB
   provisioning-timeout: 5s
+  staging-stall-timeout: 3s
   # The notices that go out on a timer are only sent by their own tests: otherwise other tests' people would be told, and
   # emailed, in the middle of a test that counts emails.
   outputs-warning:

@@ -104,6 +104,8 @@ struct Attempt {
     max_runtime: Duration,
     /// A renter's own image's download while PREPARING: bytes so far, and in all (ADR 0042).
     image_pull: (i64, i64),
+    /// Bytes of inputs and checkpoint downloaded while PREPARING; none until staging says it has begun.
+    staged: Option<i64>,
     fence: Fence,
     tasks: Vec<AbortHandle>,
     state: SessionState,
@@ -180,6 +182,7 @@ impl Attempt {
             runtime_cap: None,
             max_runtime: Duration::ZERO,
             image_pull: (0, 0),
+            staged: None,
             fence: Fence::new(),
             tasks: Vec::new(),
             state: SessionState::Preparing,
@@ -242,6 +245,8 @@ pub const OWNER_RETURNED: &str = "owner_returned";
 /// How much sooner than the supervisor's own deadline a runner is to kill a job, so that it's the runner that ends the job and
 /// can say it's saving the outputs before the supervisor would end the attempt.
 const KILL_MARGIN: Duration = Duration::from_secs(10);
+/// How often staging is looked at, to say how far it has got.
+const STAGED_EVERY: Duration = Duration::from_secs(1);
 /// How long a job has to save its progress when the owner comes back or the app is uninstalled.
 pub const OWNER_STOP_GRACE: Duration = Duration::from_secs(120);
 
@@ -352,6 +357,7 @@ impl Supervisor {
                 latest_log_seq: attempt.latest_log_seq,
                 image_done_bytes: attempt.image_pull.0,
                 image_total_bytes: attempt.image_pull.1,
+                staged_bytes: attempt.staged,
             })
             .collect();
         running.sort_by(|a, b| a.session_id.cmp(&b.session_id));
@@ -509,6 +515,7 @@ impl Supervisor {
                 runtime_cap: None,
                 max_runtime,
                 image_pull: (0, 0),
+                staged: None,
                 fence,
                 tasks,
                 state: SessionState::Preparing,
@@ -720,6 +727,7 @@ impl Supervisor {
                     // One still getting ready has all of its time left, and it starts when the job does.
                     max_runtime: if started { Duration::ZERO } else { found.runtime_remaining },
                     image_pull: (0, 0),
+                    staged: None,
                     fence,
                     tasks,
                     state: found.state,
@@ -923,6 +931,7 @@ impl Supervisor {
                     let cap = now + attempt.max_runtime;
                     attempt.runtime_cap = Some(attempt.runtime_cap.map_or(cap, |held| held.max(cap)));
                     attempt.image_pull = (0, 0);
+                    attempt.staged = None;
                 }
                 self.queue_status(tagged.session_id, None, None);
             }
@@ -930,6 +939,11 @@ impl Supervisor {
                 if attempt.state == SessionState::Preparing {
                     let bytes = |n: u64| i64::try_from(n).unwrap_or(i64::MAX);
                     attempt.image_pull = (bytes(done_bytes), bytes(total_bytes));
+                }
+            }
+            Reported::Report(Report::Staged { done_bytes }) => {
+                if attempt.state == SessionState::Preparing {
+                    attempt.staged = Some(i64::try_from(done_bytes).unwrap_or(i64::MAX));
                 }
             }
             Reported::Report(Report::Checkpoint(seq)) => {
@@ -1044,7 +1058,11 @@ fn spawn(
         None => tokio::spawn(runner.run(job, sender)),
         Some((inputs, store)) => tokio::spawn(async move {
             let _ = sender.send(Report::State(SessionState::Preparing));
-            match staging::stage(store, &inputs, &job.folder, &job.logs).await {
+            let said = |done_bytes| {
+                let _ = sender.send(Report::Staged { done_bytes });
+            };
+            let fetch = staging::stage(Arc::clone(&store), &inputs, &job.folder, &job.logs);
+            match staging::reporting(store.as_ref(), STAGED_EVERY, said, fetch).await {
                 Ok(folders) => job.inputs = folders,
                 Err(message) => {
                     let _ =

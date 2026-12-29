@@ -128,6 +128,8 @@ class SessionViews {
      * @param hostsIn where the renter let its host be
      * @param conversion how the host's price became this one, when it's paid in another currency
      * @param imageDownload while PROVISIONING, how far its host has got downloading the renter's own image; null otherwise
+     * @param filesDownload while PROVISIONING, how far its host has got downloading the job's files and the checkpoint it
+     *     carries on from; null before that begins, otherwise, and from a host whose app doesn't say
      * @param internet what its job reaches (ADR 0081), as booked, for Run again to book the same
      * @param picked the GPU its renter picked; null when they left that to us
      * @param ifLost what happens if its laptop goes offline: its job moves to another, or stops
@@ -168,6 +170,7 @@ class SessionViews {
             @Nullable UUID imageId,
             String image,
             @Nullable ImageDownload imageDownload,
+            @Nullable FilesDownload filesDownload,
             String currency,
             @Nullable Long pricePerHour,
             long maxPricePerHour,
@@ -218,6 +221,9 @@ class SessionViews {
 
     /** The renter's own image coming down to its host, before minute 0 (never charged). */
     record ImageDownload(long doneBytes, long totalBytes) {}
+
+    /** The job's files coming down to its host, before minute 0 (never charged). */
+    record FilesDownload(long doneBytes, long totalBytes) {}
 
     SessionResponse of(SessionStore.Session session) {
         return of(List.of(session)).getFirst();
@@ -284,6 +290,7 @@ class SessionViews {
                 session.imageId(),
                 session.imageDigest(),
                 session.state() == SessionState.PROVISIONING && session.imageId() != null ? download(session) : null,
+                session.state() == SessionState.PROVISIONING ? filesDownload(session) : null,
                 session.maxSpend().currencyCode(),
                 session.price() == null ? null : session.price().perHour().minorUnits(),
                 session.maxPrice().perHour().minorUnits(),
@@ -321,6 +328,28 @@ class SessionViews {
                 .param("attempt", session.attempt())
                 .query((rs, n) -> new ImageDownload(rs.getLong(1), rs.getLong(2)))
                 .optional()
+                .orElse(null);
+    }
+
+    private @Nullable FilesDownload filesDownload(SessionStore.Session session) {
+        return jdbc.sql("""
+                        select a.staged_bytes,
+                               (select coalesce(sum(u.size_bytes), 0)
+                                from sessions.session_inputs i
+                                join sessions.uploads u on u.id = i.upload_id
+                                where i.session_id = a.session_id)
+                             + coalesce((select c.size_bytes from sessions.checkpoints c
+                                         where c.session_id = a.session_id and c.attempt = a.resume_from_attempt
+                                           and c.step = a.resume_from_seq), 0) as total_bytes
+                        from sessions.attempts a
+                        where a.session_id = :id and a.attempt = :attempt and a.staged_bytes is not null
+                        """)
+                .param("id", session.id())
+                .param("attempt", session.attempt())
+                // The checkpoint's marker comes down too, so what has arrived can pass the sizes by a little.
+                .query((rs, n) -> new FilesDownload(Math.min(rs.getLong(1), rs.getLong(2)), rs.getLong(2)))
+                .optional()
+                .filter(files -> files.totalBytes() > 0)
                 .orElse(null);
     }
 

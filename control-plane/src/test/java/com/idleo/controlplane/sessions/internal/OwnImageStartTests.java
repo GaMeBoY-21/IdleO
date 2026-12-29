@@ -41,7 +41,7 @@ class OwnImageStartTests {
     JdbcTemplate jdbc;
 
     @Autowired
-    ImagePullProgress pulls;
+    StartProgress pulls;
 
     @LocalGrpcServerPort
     int grpcPort;

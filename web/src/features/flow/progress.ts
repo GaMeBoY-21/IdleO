@@ -4,7 +4,7 @@ import { downloadLine } from "@/lib/images";
 import { formatDuration } from "@/lib/time";
 import { isMoving } from "./headline";
 import type { Stop } from "./Route";
-import { inputsTotal, sessionInputs, type InputFact } from "@/lib/inputs";
+import { copyingLine, inputsTotal, sessionInputs, type InputFact } from "@/lib/inputs";
 
 const FINDING = new Set(["REQUESTED", "MATCHED"]);
 const RUNNING = new Set(["PROVISIONING", "RUNNING", "HOST_LOST", "FINISHING"]);
@@ -79,9 +79,11 @@ export function progressStops(session: Session, extras: ProgressExtras): Stop[] 
       title: session.state === "PROVISIONING" ? "Getting ready" : "Running",
       detail:
         session.state === "PROVISIONING"
-          ? session.imageDownload
-            ? downloadLine(session.imageDownload)
-            : "Fetching your files"
+          ? session.filesDownload
+            ? copyingLine(session.filesDownload)
+            : session.imageDownload
+              ? downloadLine(session.imageDownload)
+              : "Fetching your files"
           : saved > 0
             ? `${saved} checkpoint${saved === 1 ? "" : "s"} ${running ? "so far" : "saved"}`
             : session.startedAt && session.endedAt

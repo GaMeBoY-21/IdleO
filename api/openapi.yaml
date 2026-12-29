@@ -21515,6 +21515,18 @@ components:
       - at
       - detail
       - step
+    FilesDownload:
+      type: object
+      properties:
+        doneBytes:
+          type: integer
+          format: int64
+        totalBytes:
+          type: integer
+          format: int64
+      required:
+      - doneBytes
+      - totalBytes
     FlagPauseRequest:
       type: object
       properties:
@@ -25501,6 +25513,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EventResponse"
+        filesDownload:
+          oneOf:
+          - $ref: "#/components/schemas/FilesDownload"
+          - type: "null"
         gpu:
           oneOf:
           - $ref: "#/components/schemas/SessionGpu"

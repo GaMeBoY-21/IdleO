@@ -5,3 +5,4 @@
 - Your own services in IdleO's Linux space are kept off your home network too, and a finished session's leftovers are cleared, secrets included.
 - A job that failed or was stopped keeps what it had saved, and a job is asked to save before Windows restarts or sleeps.
 - IdleO checks an update's files and signatures again before switching to it.
+- A renter's large files reach your laptop whatever your line's speed, and a dropped connection no longer starts the copy again.

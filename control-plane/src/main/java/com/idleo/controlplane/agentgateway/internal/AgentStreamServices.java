@@ -4,10 +4,10 @@ import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.agentgateway.ImagesToPrefetch;
 import com.idleo.controlplane.agentgateway.OfferReplies;
 import com.idleo.controlplane.agentgateway.SessionCredentials;
-import com.idleo.controlplane.agentgateway.SessionImagePulls;
 import com.idleo.controlplane.agentgateway.SessionLogProgress;
 import com.idleo.controlplane.agentgateway.SessionReconciliation;
 import com.idleo.controlplane.agentgateway.SessionSignals;
+import com.idleo.controlplane.agentgateway.SessionStartProgress;
 import com.idleo.controlplane.agentgateway.SessionStatuses;
 import com.idleo.controlplane.agentgateway.UsageReports;
 import com.idleo.controlplane.hosts.AgentVersions;
@@ -35,7 +35,7 @@ class AgentStreamServices implements DisposableBean {
     private final ObjectProvider<OfferReplies> offerReplies;
     private final ObjectProvider<SessionStatuses> sessionStatuses;
     private final ObjectProvider<SessionLogProgress> logProgress;
-    private final ObjectProvider<SessionImagePulls> imagePulls;
+    private final ObjectProvider<SessionStartProgress> startProgress;
     private final ObjectProvider<SessionReconciliation> reconciliation;
     private final ObjectProvider<SessionCredentials> credentials;
     private final ObjectProvider<UsageReports> usageReports;
@@ -68,7 +68,7 @@ class AgentStreamServices implements DisposableBean {
             ObjectProvider<OfferReplies> offerReplies,
             ObjectProvider<SessionStatuses> sessionStatuses,
             ObjectProvider<SessionLogProgress> logProgress,
-            ObjectProvider<SessionImagePulls> imagePulls,
+            ObjectProvider<SessionStartProgress> startProgress,
             ObjectProvider<SessionReconciliation> reconciliation,
             ObjectProvider<SessionCredentials> credentials,
             ObjectProvider<UsageReports> usageReports,
@@ -94,7 +94,7 @@ class AgentStreamServices implements DisposableBean {
         this.offerReplies = offerReplies;
         this.sessionStatuses = sessionStatuses;
         this.logProgress = logProgress;
-        this.imagePulls = imagePulls;
+        this.startProgress = startProgress;
         this.reconciliation = reconciliation;
         this.credentials = credentials;
         this.usageReports = usageReports;
@@ -151,8 +151,8 @@ class AgentStreamServices implements DisposableBean {
     }
 
     @Nullable
-    SessionImagePulls imagePulls() {
-        return imagePulls.getIfAvailable();
+    SessionStartProgress startProgress() {
+        return startProgress.getIfAvailable();
     }
 
     @Nullable

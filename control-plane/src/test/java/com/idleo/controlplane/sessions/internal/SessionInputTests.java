@@ -6,9 +6,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
+import gpu.agent.v1.Session.RunningSession;
+import gpu.agent.v1.Session.SessionState;
+import gpu.agent.v1.Telemetry.Heartbeat;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
@@ -297,6 +301,61 @@ class SessionInputTests {
         Thread.sleep(Duration.ofSeconds(1));
         JsonNode stillProvisioning = bookings.session(renter, largeSession);
         assertThat(stillProvisioning.get("state").asString()).isEqualTo("PROVISIONING");
+    }
+
+    /** ADR 0097: a slow download isn't a failed start, and one that has stopped is, long before its size would say. */
+    @Test
+    void aStartIsFailedWhenItsDownloadStopsMovingNotWhenItIsSlow() throws Exception {
+        var renter = bookings.renter();
+        var host = bookings.host();
+        var upload = TestUploads.ready(mvc, renter, "large.bin", "l");
+        var sessionId = UUID.fromString(JSON.readTree(
+                        book(renter, "moving", echo(Map.of("greeting", "hi"), Map.of("uploadId", upload)))
+                                .andExpect(status().isCreated())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString())
+                .get("id")
+                .asString());
+        // As if it were 3 GiB, more than the template would take: only how long its start has is under test.
+        jdbc.update("update sessions.uploads set size_bytes = ? where id = ?", 3L << 30, upload);
+        host.reply(bookings.awaitOffer(host).getOfferId(), true, TestBookings.ACCEPT);
+
+        // Twice as long as a host that says nothing would have had but for the input's size, a few bytes at a time.
+        long staged = 0;
+        for (var until = System.nanoTime() + Duration.ofSeconds(10).toNanos(); System.nanoTime() < until; ) {
+            staged(host, sessionId, ++staged * (1L << 20));
+            Thread.sleep(500);
+        }
+        var slow = bookings.session(renter, sessionId);
+        assertThat(slow.get("state").asString()).isEqualTo("PROVISIONING");
+        assertThat(slow.at("/filesDownload/totalBytes").asLong()).isEqualTo(3L << 30);
+        assertThat(slow.at("/filesDownload/doneBytes").asLong()).isBetween(10L << 20, staged << 20);
+
+        // The same figure again and again is not moving.
+        var stopped = System.nanoTime();
+        while (!bookings.session(renter, sessionId).get("state").asString().equals("FAILED")) {
+            assertThat(Duration.ofNanos(System.nanoTime() - stopped)).isLessThan(TestBookings.WAIT);
+            staged(host, sessionId, staged << 20);
+            Thread.sleep(200);
+        }
+        var failed = bookings.session(renter, sessionId);
+        var events = failed.get("events");
+        assertThat(events.get(events.size() - 1).get("reason").asString()).isEqualTo("start_timeout");
+        assertThat(failed.get("accruedPaise").asLong()).isZero();
+        assertThat(failed.at("/filesDownload").isNull()).isTrue();
+    }
+
+    private static void staged(TestHosts.ConnectedHost host, UUID session, long bytes) {
+        host.stream()
+                .send(TestAgent.request()
+                        .setHeartbeat(Heartbeat.newBuilder()
+                                .addSessions(RunningSession.newBuilder()
+                                        .setSessionId(session.toString())
+                                        .setAttempt(1)
+                                        .setState(SessionState.SESSION_STATE_PREPARING)
+                                        .setStagedBytes(bytes)))
+                        .build());
     }
 
     private static Map<String, Object> fineTune(Map<String, Object> extra) {

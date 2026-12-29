@@ -1,7 +1,13 @@
 import type { components } from "@/api/schema.gen";
 import { formatBytes } from "./bytes";
+import { sizeOf } from "./images";
 
 type Session = components["schemas"]["SessionResponse"];
+
+/** A job's files coming down to its laptop, before minute 0: "Copying your files to the laptop · 3.1 of 14 GB". */
+export function copyingLine(files: { doneBytes: number; totalBytes: number }): string {
+  return `Copying your files to the laptop · ${sizeOf(files.doneBytes, files.totalBytes, formatBytes)}`;
+}
 
 /** One of a session's inputs, as the session holds it: an upload of the renter's, or a link. */
 export interface GivenInput {

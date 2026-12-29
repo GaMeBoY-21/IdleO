@@ -340,10 +340,11 @@ async fn a_job_past_its_maximum_runtime_is_killed_and_ends_timed_out() {
     assert_eq!(container.signals(), ["KILL"]);
 }
 
-/// Getting a job ready is nobody's time (ADR 0097): its maximum runtime starts when it does.
+/// Getting a job ready is nobody's time (ADR 0097): its maximum runtime starts when it does, and how far its files have
+/// come down is said meanwhile.
 #[tokio::test]
 async fn a_jobs_time_doesnt_include_staging_its_files() {
-    let rig = rig();
+    let mut rig = rig();
     let upload = "uploads/0190f3a2-0000-7000-8000-00000000000a/files/";
     rig.storage.put(&format!("{upload}data.bin"), b"abcd");
     *rig.storage.download_takes.lock().unwrap() = Duration::from_millis(1500);
@@ -365,6 +366,15 @@ async fn a_jobs_time_doesnt_include_staging_its_files() {
 
     assert_eq!(failed_code(&ended), code::TIMED_OUT);
     assert_eq!(container.signals(), ["KILL"]);
+    let staged: Vec<u64> = rig
+        .events()
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Staged { done_bytes } => Some(done_bytes),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(staged, [0, 4]);
 }
 
 #[tokio::test]

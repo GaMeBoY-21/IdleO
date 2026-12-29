@@ -709,29 +709,43 @@ impl Registry {
         timings.scratch = mark.elapsed();
         let mark = std::time::Instant::now();
 
+        // What the job needs on its disk. None of it is charged or counted against its maximum runtime, and it may take as
+        // long as it keeps arriving (ADR 0097).
         let mut slots = Vec::new();
-        if let (false, Some(store)) = (input_refs.is_empty(), read_store) {
-            match step!(staging::stage(Arc::clone(store), &input_refs, &scratch.root, log)) {
-                Ok(folders) => slots = folders.into_keys().collect(),
-                Err(why) => return failed("input_unavailable", why),
-            }
-        }
-        timings.staging = mark.elapsed();
-        let mark = std::time::Instant::now();
         let mut resume = None;
-        if let (Some(from), Some(store)) = (&start.resume_from, read_store) {
-            match step!(uploads::fetch_checkpoint(store.as_ref(), from, &scratch.resume)) {
-                Ok(bytes) => {
-                    log.line(format!("resuming from checkpoint {} ({bytes} bytes)", from.seq));
-                    resume = Some(scratch.resume.clone());
+        if let Some(store) = read_store {
+            let fetch = async {
+                if !input_refs.is_empty() {
+                    match staging::stage(Arc::clone(store), &input_refs, &scratch.root, log).await {
+                        Ok(folders) => slots = folders.into_keys().collect(),
+                        Err(why) => return Err(failed("input_unavailable", why)),
+                    }
                 }
-                Err(uploads::FetchError::Damaged(why)) => {
-                    log.line("the checkpoint is damaged in storage: IdleO carries on from the one before it");
-                    return failed("resume_checkpoint_damaged", why);
+                timings.staging = mark.elapsed();
+                if let Some(from) = &start.resume_from {
+                    match uploads::fetch_checkpoint(store.as_ref(), from, &scratch.resume).await {
+                        Ok(bytes) => {
+                            log.line(format!("resuming from checkpoint {} ({bytes} bytes)", from.seq));
+                            resume = Some(scratch.resume.clone());
+                        }
+                        Err(uploads::FetchError::Damaged(why)) => {
+                            log.line("the checkpoint is damaged in storage: IdleO carries on from the one before it");
+                            return Err(failed("resume_checkpoint_damaged", why));
+                        }
+                        Err(uploads::FetchError::Unreachable(why)) => {
+                            return Err(failed("resume_checkpoint_missing", why));
+                        }
+                    }
                 }
-                Err(uploads::FetchError::Unreachable(why)) => return failed("resume_checkpoint_missing", why),
+                Ok(())
+            };
+            let report = |done_bytes| emitter.send(Event::Staged { done_bytes });
+            if let Err(ended) = step!(staging::reporting(store.as_ref(), self.tick, report, fetch)) {
+                return ended;
             }
         }
+        timings.resume = mark.elapsed().saturating_sub(timings.staging);
+        let mark = std::time::Instant::now();
 
         let plan = Plan {
             // The whole id: the first characters of a UUIDv7 are its time, the same for sessions made in one moment.
@@ -751,8 +765,6 @@ impl Registry {
             entrypoint: None,
             secrets: start.secrets.clone(),
         };
-        timings.resume = mark.elapsed();
-        let mark = std::time::Instant::now();
         // Not cut short by a stop or a lapse: a start dropped halfway would leave a container nothing holds, so nothing removes
         // it. The start is bounded by its own commands' time limits; the interrupt is honoured as soon as the container is held.
         let container = match self.machine.start_container(plan).await {

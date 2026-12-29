@@ -89,6 +89,12 @@ pub enum Report {
         /// Bytes in all; 0 when not known.
         total_bytes: u64,
     },
+    /// How far the inputs and the checkpoint to resume from have come down, before the job starts: it goes in the next
+    /// heartbeats.
+    Staged {
+        /// Bytes so far.
+        done_bytes: u64,
+    },
     /// The job exited 0 and its outputs, with their marker, are uploaded.
     Succeeded,
     /// Asked to stop, the job wrote its last checkpoint (if it could) and stopped.

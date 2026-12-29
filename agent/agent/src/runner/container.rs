@@ -468,6 +468,9 @@ impl Told {
             Event::Behavior { net_out_bytes, net_in_bytes, printed_lines, conn_drops } => {
                 let _ = reports.send(Report::Behavior { net_out_bytes, net_in_bytes, printed_lines, conn_drops });
             }
+            Event::Staged { done_bytes } => {
+                let _ = reports.send(Report::Staged { done_bytes });
+            }
             // The attempt's own image coming down (ADR 0042); a pre-download has no session and never reaches here.
             Event::Pull { done_bytes, total_bytes, .. } => {
                 let _ = reports.send(Report::ImagePull { done_bytes, total_bytes });

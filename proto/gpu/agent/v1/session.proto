@@ -82,15 +82,16 @@ message SessionSpec {
   // Maximum number of processes inside the container.
   // Zero is invalid; the receiver rejects the message.
   int32 pids_limit = 8;
-  // Size of the fixed-size scratch disk mounted at /work, in MB. The staged
-  // inputs (StartSession.inputs) come on top: the disk holds them and
-  // scratch_mb more.
+  // Size of the fixed-size scratch disk mounted at /work, in MB. It includes
+  // room for the staged inputs (StartSession.inputs), which are on the same
+  // disk: the control plane adds their sizes to the template's scratch space.
   // Zero is invalid; the receiver rejects the message.
   int32 scratch_mb = 9;
   // How often the job should checkpoint.
   // Absent or zero is invalid; the receiver rejects the message.
   google.protobuf.Duration checkpoint_interval = 10;
-  // Hard cap on how long this attempt may run, whatever the lease says.
+  // Hard cap on how long this attempt's job may run, whatever the lease says,
+  // counted from RUNNING; before that only the lease bounds the attempt.
   // Absent or zero is invalid; the receiver rejects the message.
   google.protobuf.Duration max_runtime = 11;
   // Replaces the image's entrypoint when not empty: for a renter's own image
@@ -284,6 +285,12 @@ message RunningSession {
   int64 image_done_bytes = 5;
   // The image's size, the download's total; zero when not known.
   int64 image_total_bytes = 6;
+  // While PREPARING downloads the attempt's inputs and the checkpoint it
+  // carries on from: bytes so far. Present (0 at first) once that has begun,
+  // from an agent that reports it; the control plane then fails the start when
+  // neither this nor image_done_bytes has moved for a while, instead of by the
+  // inputs' size. Absent from an agent that doesn't, and while RUNNING.
+  optional int64 staged_bytes = 7;
 }
 
 // A short error: a code plus a one-line message. Never container logs or

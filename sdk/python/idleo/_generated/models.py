@@ -559,6 +559,14 @@ class ExportList(BaseModel):
     exports: list[Export]
 
 
+class FilesDownload(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    done_bytes: Annotated[int, Field(alias="doneBytes")]
+    total_bytes: Annotated[int, Field(alias="totalBytes")]
+
+
 class Forfeit(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2110,6 +2118,7 @@ class SessionResponse(BaseModel):
     ended_at: Annotated[AwareDatetime | None, Field(alias="endedAt")] = None
     error_code: Annotated[str | None, Field(alias="errorCode")] = None
     events: list[EventResponse]
+    files_download: Annotated[FilesDownload | None, Field(alias="filesDownload")] = None
     gpu: SessionGpu | None = None
     host_id: Annotated[UUID | None, Field(alias="hostId")] = None
     hosts_in: Annotated[HostsIn, Field(alias="hostsIn")]

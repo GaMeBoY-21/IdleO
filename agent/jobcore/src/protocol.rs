@@ -667,6 +667,12 @@ pub enum Event {
         /// New connections the fair-use limit dropped in the minute.
         conn_drops: u64,
     },
+    /// How far an attempt has got downloading its inputs and the checkpoint it carries on from: 0 as it begins, then
+    /// whenever more has arrived. An agent from before this ignores it.
+    Staged {
+        /// Bytes downloaded so far.
+        done_bytes: u64,
+    },
     /// Progress of a pull: of a [`Request::Pull`], with no session (`session` empty), or of a renter's own image at its
     /// attempt's start, with the session.
     Pull {

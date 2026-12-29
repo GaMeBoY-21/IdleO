@@ -633,8 +633,11 @@ sessions:
   outputs-warning:
     before: 3d
     every: 10m
-  # An uploaded input is staged before the job starts (ADR 0019), so the
-  # timeout grows by its size at this rate: home internet, about 4 MB/s.
+  # An uploaded input is staged before the job starts (ADR 0019). A host that
+  # says how far it has got fails the start only when nothing has moved for
+  # this long, however slow its line (ADR 0097); for one that doesn't, the
+  # timeout grows by the inputs' size at this rate: home internet, about 4 MB/s.
+  staging-stall-timeout: 5m
   input-staging-rate: 4MB
   provisioning-sweep-interval: 1s
   # Leases (ADR 0016): every running attempt holds one, 2 minutes for batch

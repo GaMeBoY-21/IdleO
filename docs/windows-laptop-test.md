@@ -227,6 +227,16 @@ cli/target/release/idleo run run-your-code --input code=$HOME/idleo-4gb/code --i
 
 After the day, look at the laptop's page: nothing should be under **Jobs it can't take** that wasn't there before the jobs. The Linux space's disk only grows (`%LOCALAPPDATA%\IdleO\wsl`): **write down** its size.
 
+## A large file (ADR 0097)
+
+The Mac proves the downloader against its own storage behind a slow proxy. Only a laptop on a home line shows it over Wi-Fi, through WSL's network and onto the real encrypted disk. **Run your code**: upload `agent/images/pytorch/tests/project/` as the code and one file of at least 5 GB as the data (`head -c 5000000000 /dev/urandom > big.bin`; note its `shasum -a 256 big.bin`), Command `sha256sum "$SESSION_INPUT_DATA_DIR"/big.bin`, maximum runtime 30 minutes.
+
+| Do | You should see | If it differs |
+| --- | --- | --- |
+| Book it and leave the laptop alone | The session's page says "Copying your files to the laptop · N of 5.0 GB" (4.7 GB as the page counts it) and N keeps growing. The log prints your file's SHA-256. **Pass:** the hashes match, and the copy wasn't cut off, however long it took. **Write down** its minutes and the line's speed. | `input_unavailable` or `start_timeout`: keep the session's id, send diagnostics. |
+| Again, and halfway turn the laptop's Wi-Fi off for one minute, then on | N stops, then carries on from where it was, not from 0, and the job runs. **Pass:** one attempt, and the hash matches. | It started again from 0, or the session ended: write down what N was, send diagnostics. |
+| Again, and leave the laptop past its usual sleep time while it copies | It stays awake until the job ends. **Pass:** it didn't sleep during the copy. | It slept: write down Settings → System → Power, send diagnostics. |
+
 ## With a second laptop: a job carries on (ADR 0095)
 
 Only two real laptops show this. Link both to your second account, on the same GPU class. **Run your code**: upload `sdk/python/examples/`, Command `STEP_SECONDS=1 python checkpoint_pytorch.py`. `tests/resume.py` proves the losses match on a CPU; a GPU's arithmetic isn't exact, so here **write down** how far the losses differ from a run left alone.

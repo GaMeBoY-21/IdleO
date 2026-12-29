@@ -11,13 +11,13 @@ export function imageSize(bytes: number): string {
   return `${Math.max(1, Math.ceil(bytes / 1e6))} MB`;
 }
 
-/** "3.1 of 8.4 GB", or "312 MB of 8.4 GB" when the two aren't in the same unit. */
-export function sizeOf(done: number, total: number): string {
-  const [doneText, doneUnit] = imageSize(done).split(" ");
-  const totalText = imageSize(total);
+/** "3.1 of 8.4 GB", or "312 MB of 8.4 GB" when the two aren't in the same unit; sizes as `format` writes them. */
+export function sizeOf(done: number, total: number, format = imageSize): string {
+  const [doneText, doneUnit] = format(done).split(" ");
+  const totalText = format(total);
   return totalText.endsWith(` ${doneUnit}`)
     ? `${doneText} of ${totalText}`
-    : `${imageSize(done)} of ${totalText}`;
+    : `${format(done)} of ${totalText}`;
 }
 
 /** What an image's check is doing, in a line: "Downloading your image · 3.1 of 8.4 GB". */

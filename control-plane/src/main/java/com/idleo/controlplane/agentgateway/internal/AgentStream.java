@@ -620,7 +620,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
         }
         recordSeenAtMostOncePerMinute();
         reportLogProgress(heartbeat);
-        reportImagePulls(heartbeat);
+        reportStartProgress(heartbeat);
         services.metrics().heartbeatHandled(arrived);
     }
 
@@ -647,26 +647,36 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
         }
     }
 
-    /** How far each attempt downloading the renter's own image has got (ADR 0042); a failure waits for the next heartbeat. */
-    private void reportImagePulls(Heartbeat heartbeat) {
-        var pulls = services.imagePulls();
-        if (pulls == null) {
+    /**
+     * How far each attempt getting ready has got: its own image (ADR 0042), then its files (ADR 0097). A failure waits
+     * for the next heartbeat.
+     */
+    private void reportStartProgress(Heartbeat heartbeat) {
+        var progress = services.startProgress();
+        if (progress == null) {
             return;
         }
         for (var running : heartbeat.getSessionsList()) {
-            if (running.getImageTotalBytes() <= 0 && running.getImageDoneBytes() <= 0) {
+            boolean pulling = running.getImageTotalBytes() > 0 || running.getImageDoneBytes() > 0;
+            if (!pulling && !running.hasStagedBytes()) {
                 continue;
             }
             try {
-                pulls.onImagePull(
-                        hostId,
-                        UUID.fromString(running.getSessionId()),
-                        running.getAttempt(),
-                        Math.max(0, running.getImageDoneBytes()),
-                        Math.max(0, running.getImageTotalBytes()));
+                var sessionId = UUID.fromString(running.getSessionId());
+                if (pulling) {
+                    progress.onImagePull(
+                            hostId,
+                            sessionId,
+                            running.getAttempt(),
+                            Math.max(0, running.getImageDoneBytes()),
+                            Math.max(0, running.getImageTotalBytes()));
+                }
+                if (running.hasStagedBytes()) {
+                    progress.onStaged(hostId, sessionId, running.getAttempt(), Math.max(0, running.getStagedBytes()));
+                }
             } catch (RuntimeException e) {
                 log.warn(
-                        "Couldn't record image download progress for session {}; the next heartbeat carries it",
+                        "Couldn't record the progress of session {}'s start; the next heartbeat carries it",
                         running.getSessionId(),
                         e);
             }
