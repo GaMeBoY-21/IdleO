@@ -387,14 +387,14 @@ class CreditFlowTests {
     void aHostThatGoesOnWorkingAfterAStopIsPaidNothingPastTheLeaseItAlreadyHad() throws Exception {
         var running = running(50_000, 10_000);
         runMinute(running, 0);
-        var coveredUntil = "select max(covered_until) from sessions.lease_coverage where session_id = ?";
-        var atTheStop = jdbc.queryForObject(coveredUntil, java.sql.Timestamp.class, running.id());
-
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
                                 "/v1/sessions/" + running.id() + "/stop")
                         .header("Authorization", running.booked().renter().bearer()))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
                         .isOk());
+        // Read once the stop is in: a scheduled renewal just before it is the lease's to keep, and none can follow it.
+        var coveredUntil = "select max(covered_until) from sessions.lease_coverage where session_id = ?";
+        var atTheStop = jdbc.queryForObject(coveredUntil, java.sql.Timestamp.class, running.id());
         renew(running);
         assertThat(jdbc.queryForObject(coveredUntil, java.sql.Timestamp.class, running.id()))
                 .as("the lease is never renewed after a stop")
