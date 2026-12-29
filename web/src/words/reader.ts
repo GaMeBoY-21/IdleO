@@ -12,8 +12,17 @@ let spoken = "en";
 export function readIn(region: Region): void {
   const name = [region.language, region.language.split("-")[0]!].find((tag) => tag in languages) ?? "en";
   const draw = () => {
-    document.documentElement.lang = spoken === "en" ? `en-${region.country}` : spoken;
-    document.documentElement.dir = /^(ar|fa|he|ur)\b/.test(spoken) ? "rtl" : "ltr";
+    // Written only when they change: this runs for every word from the account's query, and writing either, even as it
+    // was, has the browser restyle the whole page (a long table then drops frames as it scrolls).
+    const root = document.documentElement;
+    const lang = spoken === "en" ? `en-${region.country}` : spoken;
+    const dir = /^(ar|fa|he|ur)\b/.test(spoken) ? "rtl" : "ltr";
+    if (root.lang !== lang) {
+      root.lang = lang;
+    }
+    if (root.dir !== dir) {
+      root.dir = dir;
+    }
     setRegion(region);
   };
   if (name === spoken) {

@@ -901,34 +901,37 @@ td .btn-text {
 /* A record on a laptop (web/DESIGN.md "Workspace"): its facts down one side, label and value on a line, in view while what
    they're about scrolls beside them. */
 @media (min-width: 75rem) {
+  /* Only the box itself is found with :has, and its children by what comes first in it. A "> *" behind a :has has Chrome
+     restyle the whole page whenever anything any :has watches is added, such as each row a long table draws while it
+     scrolls. */
   .record > .query:has(> .facts:first-child) {
     display: grid;
     grid-template-columns: 18rem minmax(0, 1fr);
     align-items: start;
     column-gap: 2.5rem;
     row-gap: 0;
-    > * {
+  }
+  .record > .query > .facts:first-child {
+    @apply sticky mt-0 mb-0 min-w-0 gap-0 border-0 py-0;
+    inset-block-start: calc(var(--spacing-header) + 1rem);
+    grid-column: 1;
+    grid-row: 1 / span 40;
+    grid-template-columns: minmax(0, 1fr);
+    > div {
+      @apply flex-row items-start gap-4 border-b border-hairline py-2;
+    }
+    dt {
+      @apply shrink-0 basis-24 leading-6;
+    }
+    dd {
+      @apply flex-1;
+    }
+    ~ * {
       @apply mt-0 mb-8 min-w-0;
       grid-column: 2;
     }
-    > :is(button, a, span) {
+    ~ :is(button, a, span) {
       justify-self: start;
-    }
-    > .facts {
-      @apply sticky mb-0 gap-0 border-0 py-0;
-      inset-block-start: calc(var(--spacing-header) + 1rem);
-      grid-column: 1;
-      grid-row: 1 / span 40;
-      grid-template-columns: minmax(0, 1fr);
-      > div {
-        @apply flex-row items-start gap-4 border-b border-hairline py-2;
-      }
-      dt {
-        @apply shrink-0 basis-24 leading-6;
-      }
-      dd {
-        @apply flex-1;
-      }
     }
   }
 }
