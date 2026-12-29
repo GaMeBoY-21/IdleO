@@ -1,4 +1,4 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { observeElementOffset, useVirtualizer } from "@tanstack/react-virtual";
 import { Columns3, Rows4 } from "lucide-react";
 import { NUMERIC } from "@/components/ui/DataTable";
 import {
@@ -19,6 +19,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { Money } from "@/components/ui/Money";
 import { cn } from "@/lib/cn";
 import { useBulkActions, BulkBar } from "./Bulk";
@@ -228,12 +229,17 @@ export function Table({
     estimateSize: () => (compact ? 36 : 56),
     overscan: 6,
     enabled: windowed,
-    onChange: (instance) => {
-      const offset = instance.scrollOffset ?? 0;
-      const moved = Math.abs(offset - lastOffset.current);
-      lastOffset.current = offset;
-      setFlicking(instance.isScrolling && moved > FLICK_PX);
-    },
+    // Decided before the virtualizer draws this offset, which it does at once: told afterwards, a flick's first frame
+    // built a screen of real rows only to drop it, the longest frame of the flick.
+    observeElementOffset: (instance, draw) =>
+      observeElementOffset(instance, (offset, isScrolling) => {
+        const moved = Math.abs(offset - lastOffset.current);
+        lastOffset.current = offset;
+        flushSync(() => {
+          setFlicking(isScrolling && moved > FLICK_PX);
+          draw(offset, isScrolling);
+        });
+      }),
   });
 
   const actions = useBulkActions(list);
