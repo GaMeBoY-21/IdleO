@@ -11,6 +11,8 @@ import { gigabytes, gpuName } from "@/lib/gpu";
 import { gpusHref, rentHref, type ToRun } from "@/lib/gpu-links";
 import { useLaptop } from "@/lib/media";
 import { useTitle } from "@/lib/title";
+import { BeforeYouSend } from "./BeforeYouSend";
+import { FlowGroup } from "./FlowGroup";
 import { RentLayout } from "./RentLayout";
 import { OtherGpus } from "./OtherGpus";
 import { PickedGpu } from "./PickedGpu";
@@ -141,9 +143,14 @@ export function Rent() {
       right={<Beside gpu={picked} toRun={toRun} />}
       left={
         <>
-          {/* What the form will show first, already here: the form's code arrives after (its own chunk). */}
+          {/* What the form will show first, already here as it draws it: the form's code arrives after (its own chunk).
+              The words about who could look at the job are the largest on a phone, so they paint with the frame and
+              not a whole chunk later. */}
           <RentHeader title={title} toRun={toRun} />
-          {change}
+          <FlowGroup id="step-what" number={1} title="What to run" done={false}>
+            {change}
+            <BeforeYouSend />
+          </FlowGroup>
           <StepsSkeleton count={template.inputs.length + template.questions.length} />
         </>
       }
