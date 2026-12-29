@@ -990,7 +990,7 @@ scenario_web() {
   note "web journeys: $(grep -Eo '[0-9]+ passed' "$out/web-journey.log" | tail -1) (Home, the fine-tune from Home with a folder upload, Run again, a resumed upload, the small-disk host, not enough credit, cancelled upload, stream drop, stop on a phone): PASS"
   host="$(json_get .fineTune.hostId <"$out/web-journey.json")"
   free_disk="$(presence "$host" free_disk_mb | tr -d '\r')"
-  note "web fine-tune: $(python3 -c 'import json,sys; n=json.load(open(sys.argv[1]))["fineTune"]; print("model folder %s (%d bytes), uploaded in %ss; GPU memory asked %d MB; host %s with %s MB free disk; Request a GPU to RUNNING %ss (server %ss); ceiling %d paise/min (highest fitting %s), hold quoted %d and held %d paise; adapter %d bytes; charged %d paise" % (", ".join("%s %d" % f for f in n["modelFiles"].items()), n["modelBytes"], n["uploadSeconds"], n["vramNeededMb"], n["hostId"], sys.argv[2], n["requestToRunningSeconds"], n["serverRunningAfterSeconds"], n["ceilingPaisePerMin"], n["highestFittingPaisePerMin"], n["quotedHoldPaise"], n["heldPaise"], n["adapterBytes"], n["chargedPaise"]))' "$out/web-journey.json" "$free_disk")"
+  note "web fine-tune: $(python3 -c 'import json,sys; n=json.load(open(sys.argv[1]))["fineTune"]; print("model folder %s (%d bytes), uploaded in %ss; GPU memory asked %d MB; host %s with %s MB free disk; Request a GPU to RUNNING %ss (server %ss); at %d paise an hour, hold quoted %d and held %d paise; adapter %d bytes; charged %d paise" % (", ".join("%s %d" % f for f in n["modelFiles"].items()), n["modelBytes"], n["uploadSeconds"], n["vramNeededMb"], n["hostId"], sys.argv[2], n["requestToRunningSeconds"], n["serverRunningAfterSeconds"], n["pricePerHour"], n["quotedHoldPaise"], n["heldPaise"], n["adapterBytes"], n["chargedPaise"]))' "$out/web-journey.json" "$free_disk")"
   note "web resumed upload: $(python3 -c 'import json,sys; n=json.load(open(sys.argv[1]))["resumedUpload"]; print("%d bytes in %d parts; %d taken before the reload, then only the %d others sent (the first of them part %d); %ss in all" % (n["sizeBytes"], n["parts"], n["takenBeforeTheReload"], n["sentAfterTheReload"], n["resumedFromPart"], n["totalSeconds"]))' "$out/web-journey.json")"
 }
 
@@ -1715,9 +1715,13 @@ scenario_cli() {
   "$idleo" credit | grep -q "Available  ₹500.00" || fail "idleo credit doesn't say ₹500.00: $("$idleo" credit)"
   "$idleo" templates | grep -q "fine-tune-simulated" || fail "idleo templates doesn't list the fine-tune"
   "$idleo" templates show fine-tune-simulated | grep -q -- "--input NAME=PATH" || fail "idleo templates show doesn't say how to give inputs"
-  for gb in "4 GB" "6 GB" "8 GB" "12 GB" "16 GB" "24 GB"; do
-    "$idleo" gpus | grep -q "^$gb" || fail "idleo gpus lacks the $gb class"
-  done
+  # The GPUs online, one line each with what `run --gpu` needs (ADR 0087).
+  local listed; listed="$("$idleo" gpus)" || fail "idleo gpus failed"
+  grep -qE "^GPU +MEMORY +PRICE .* ID\s*$" <<<"$listed" || fail "idleo gpus lacks its columns: $listed"
+  grep -qE " GB .*/h.*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" <<<"$listed" ||
+    fail "idleo gpus lists no GPU with its memory, price and id: $listed"
+  grep -q "Rent one: idleo run TEMPLATE --gpu ID --gpu-price PRICE" <<<"$listed" ||
+    fail "idleo gpus doesn't say how to rent one: $listed"
   [[ "$("$idleo" run no-such-template 2>/dev/null; echo $?)" == 2 ]] || fail "idleo run with an unknown template didn't exit 2"
 
   # run: a model folder (three files, 12 MiB of weights) and 40 examples, uploaded, booked, followed to the end.
