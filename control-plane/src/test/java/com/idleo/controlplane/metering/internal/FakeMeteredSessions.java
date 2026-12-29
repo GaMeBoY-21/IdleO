@@ -45,6 +45,15 @@ final class FakeMeteredSessions implements MeteredSessions {
     }
 
     @Override
+    public Map<UUID, Map<Integer, UUID>> hostsByAttempt(java.util.Collection<UUID> sessionIds) {
+        var hosts = new HashMap<UUID, Map<Integer, UUID>>();
+        sessionIds.forEach(id -> attempts(id)
+                .forEach(attempt ->
+                        hosts.computeIfAbsent(id, any -> new HashMap<>()).put(attempt.attempt(), attempt.hostId())));
+        return hosts;
+    }
+
+    @Override
     public Map<UUID, Map<Integer, HourlyPrice>> prices(java.util.Collection<UUID> sessionIds) {
         var prices = new HashMap<UUID, Map<Integer, HourlyPrice>>();
         sessionIds.forEach(id -> attempts(id)

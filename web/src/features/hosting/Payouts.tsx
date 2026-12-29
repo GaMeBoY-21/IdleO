@@ -19,7 +19,7 @@ import { Select } from "@/components/ui/Inputs";
 import { useNow } from "@/lib/clock";
 import { cn } from "@/lib/cn";
 import { blockedWords, nextPayoutDay, payoutStatus } from "@/lib/payouts";
-import { region } from "@/lib/region";
+import { dateFormat, region } from "@/lib/region";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { HOST_PATHS } from "@/sites/host/paths";
 import { usePayoutsLater } from "./payouts-later";
@@ -273,41 +273,57 @@ export function PayoutRow({ payout }: { payout: PayoutView }) {
   );
 }
 
+const monthName = dateFormat({ month: "long", year: "numeric", timeZone: "UTC" });
+
 /**
- * The year's statement: gross paid out, tax deducted, net paid, as PDF or CSV. Drawn whole before the years arrive,
+ * A year's or a month's statement: gross paid out, tax deducted, net paid, as PDF or CSV. Drawn whole before they arrive,
  * its controls waiting, so nothing moves when they do.
  */
-export function Statement({ years }: { years: string[] | null }) {
+export function Statement({ years, months }: { years: string[] | null; months: string[] }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   // Until the years arrive, this financial year (the first the server lists), so the menu is as wide as it will be.
   const now = useNow("half-minute");
-  const year = chosen ?? years?.[0] ?? financialYear(now);
+  const year = years?.[0] ?? financialYear(now);
+  // A year and a month can be written alike ("2026-12"), so each choice says which it is.
+  const period = chosen ?? `year:${year}`;
   const download = (format: "pdf" | "csv") => {
+    const [kind, name = year] = period.split(":");
     setFailed(false);
-    downloadStatement(year, format).catch(() => setFailed(true));
+    downloadStatement(kind === "month" ? { month: name } : { year: name }, format).catch(() =>
+      setFailed(true),
+    );
   };
   return (
     <section aria-labelledby="statement-title" aria-busy={years === null} className="flex flex-col gap-2">
-      <SectionHeader id="statement-title">Yearly statement</SectionHeader>
+      <SectionHeader id="statement-title">Statement</SectionHeader>
       <p className="text-small text-ink-subtle">
-        What you were paid in a financial year (April to March), the tax deducted and the net: for your tax
-        return.
+        What you were paid in a financial year (April to March) or a month, the tax deducted and the net.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <Select
-          label="Year"
+          label="Period"
+          name="period"
           className="flex-1"
-          value={year}
+          value={period}
           disabled={years === null}
           title={years === null ? "Waiting for the years you were paid in." : undefined}
           onChange={(event) => setChosen(event.target.value)}
         >
-          {(years ?? [year]).map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
+          <optgroup label="Financial year">
+            {(years ?? [year]).map((option) => (
+              <option key={option} value={`year:${option}`}>
+                {option}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Month">
+            {months.map((month) => (
+              <option key={month} value={`month:${month}`}>
+                {monthName(new Date(`${month}-01T00:00:00Z`))}
+              </option>
+            ))}
+          </optgroup>
         </Select>
         <Button
           variant="secondary"
@@ -345,5 +361,7 @@ export function financialYear(at: number): string {
 /** The statement, with the years the summary names once it has arrived. */
 export function StatementTile({ enabled }: { enabled: boolean }) {
   const summary = usePayoutSummary(enabled);
-  return <Statement years={summary.data?.statementYears ?? null} />;
+  return (
+    <Statement years={summary.data?.statementYears ?? null} months={summary.data?.statementMonths ?? []} />
+  );
 }

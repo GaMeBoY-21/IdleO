@@ -45,6 +45,10 @@ class HostSessionsController {
      * @param minutes how long it ran on this host, a started minute counting whole
      * @param earnedPaise what the session paid this host, less what was given back, from the ledger
      * @param givenBackPaise what was taken back for lost time
+     * @param chargedPaise what the renter was charged, before tax, for this host's minutes, less lost time; null where
+     *     nothing is charged yet or the renter pays in another currency
+     * @param feePaise our part of that
+     * @param refundedAfterPaise taken back from the host for a refund after a report
      * @param outcome {@code running}, {@code completed}, {@code stopped} (the renter stopped it), {@code failed} or
      *     {@code lost} (the host went away; its minutes after the last checkpoint are given back)
      * @param internet what the job could reach (ADR 0081): {@code package-sites}, the package and model sites (and its
@@ -59,6 +63,9 @@ class HostSessionsController {
             int minutes,
             long earnedPaise,
             long givenBackPaise,
+            @Nullable Long chargedPaise,
+            @Nullable Long feePaise,
+            long refundedAfterPaise,
             String outcome,
 
             @Schema(allowableValues = {"package-sites", "none"})
@@ -93,6 +100,9 @@ class HostSessionsController {
                                     row.minutes(),
                                     row.earned().netPaise(),
                                     row.earned().givenBackPaise(),
+                                    row.split() == null ? null : row.split().chargedPaise(),
+                                    row.split() == null ? null : row.split().feePaise(),
+                                    row.split() == null ? 0 : row.split().refundedAfterPaise(),
                                     row.outcome().name().toLowerCase(java.util.Locale.ROOT),
                                     row.internet().forHost());
                         })

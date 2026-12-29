@@ -33,7 +33,7 @@ export function HostSessions() {
       back={back}
       backLabel="Laptop"
       title="Sessions it ran"
-      lede={`What ran on ${host.data?.name ?? "this laptop"}, and what each earned. Renters are never named.`}
+      lede={`What ran on ${host.data?.name ?? "this laptop"}: what each was charged, our fee and yours. Renters are never named.`}
     >
       {since !== null && <StaleNotice updatedAt={since} />}
       {id === null ? (
@@ -100,7 +100,7 @@ const COLUMNS: readonly Column[] = [
   { label: "Ran for", width: cn("w-24", WIDE) },
   { label: "How it ended", width: cn("w-1/5", WIDE) },
   { label: "Internet", width: cn("w-1/5", WIDE) },
-  { label: "Earned", width: "w-20 md:w-24", numeric: true },
+  { label: "Yours", width: "w-28 md:w-40", numeric: true },
   { label: "Message", width: "w-16 md:w-20", numeric: true },
 ];
 
@@ -137,6 +137,7 @@ function SessionRow({ session }: { session: HostSession }) {
         {session.earnedPaise > 0 && <span aria-hidden="true">+</span>}
         <Money paise={session.earnedPaise} />
         {running && <span className="sr-only"> so far</span>}
+        <Split session={session} />
       </DataCell>
       <DataCell numeric>
         <Link
@@ -150,5 +151,27 @@ function SessionRow({ session }: { session: HostSession }) {
         </Link>
       </DataCell>
     </DataRow>
+  );
+}
+
+/** What the renter was charged for this laptop's minutes, before tax, our fee of it, and what was refunded since. */
+function Split({ session }: { session: HostSession }) {
+  if (session.chargedPaise === null || session.chargedPaise === undefined) {
+    return null;
+  }
+  return (
+    <span className="block text-caption font-normal text-ink-subtle" data-testid="split">
+      <span className="block">
+        Charged <Money paise={session.chargedPaise} />
+      </span>
+      <span className="block">
+        Our fee <Money paise={session.feePaise ?? 0} />
+      </span>
+      {session.refundedAfterPaise > 0 && (
+        <span className="block">
+          Refunded since <Money paise={session.refundedAfterPaise} />
+        </span>
+      )}
+    </span>
   );
 }

@@ -1,5 +1,8 @@
 package com.idleo.controlplane.billing;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
@@ -24,4 +27,24 @@ public interface EarningDetails {
 
     /** The detail of each of these settlement and refund transactions; one without any isn't in the map. */
     Map<Key, Detail> of(Collection<Key> keys);
+
+    /**
+     * What the renter of each of these sessions was charged, before tax, for the minutes on this host, less what was
+     * given back to them for lost time. A session charged in another currency than the host's isn't in the map.
+     */
+    Map<UUID, Long> charged(UUID hostId, Collection<UUID> sessionIds);
+
+    /** The minutes these hosts were paid for since each moment, and in all, less the minutes given back. */
+    record Minutes(long today, long week, long month, long all) {}
+
+    Minutes minutes(Collection<UUID> hostIds, Instant today, Instant week, Instant month);
+
+    /**
+     * @param minutes minutes on these hosts that were charged and not given back
+     * @param avgGpuPct the GPU's average use in them, as the laptop reported it; null where no minute said
+     */
+    record Busy(long minutes, @Nullable Integer avgGpuPct) {}
+
+    /** Each day of {@code zone} from {@code from} that had any such minute. */
+    Map<LocalDate, Busy> busy(Collection<UUID> hostIds, Instant from, ZoneId zone);
 }

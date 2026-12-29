@@ -3,7 +3,7 @@ import { useEarnings, useHosts, type EarningsEntry, type OwnerEarnings } from "@
 import { StatGrid, StatTile } from "@/components/ui/KeyValues";
 import { SectionHeader } from "@/components/ui/Headers";
 import { Page } from "@/components/shell/AppShell";
-import { BarsSkeleton } from "@/components/ui/Bars";
+import { Bars, BarsSkeleton } from "@/components/ui/Bars";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { DataCell, DataRow, DataTable, type Column } from "@/components/ui/DataTable";
 import { Money } from "@/components/ui/Money";
@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui
 import { RelativeTime } from "@/components/ui/Time";
 import { cn } from "@/lib/cn";
 import { formatMinutes } from "@/lib/hosting";
-import { region } from "@/lib/region";
+import { dateFormat, region } from "@/lib/region";
 import { useTitle } from "@/lib/title";
 import { WeeksBars } from "./WeekBars";
 import { usePayoutsLater } from "./payouts-later";
@@ -33,9 +33,10 @@ function PayoutNote() {
 }
 
 /**
- * Earnings across every laptop (web/DESIGN.md "Overview"): the total, this week, the time rented and the last 8 weeks in
- * one strip, then every credit and every lost-time giveback, newest first, a page at a time, as one table, with each
- * laptop's share beside it when there are several. All of it is the ledger's.
+ * Earnings across every laptop (web/DESIGN.md "Overview"): today, this week, this month and all time, each with the
+ * hours rented, and the last 8 weeks in one strip; how busy the GPU was over the last 30 days; then every credit and
+ * every lost-time giveback, newest first, a page at a time, as one table, with each laptop's share beside it when there
+ * are several. The money is all the ledger's.
  */
 export function Earnings() {
   useTitle("Earnings");
@@ -77,6 +78,7 @@ export function Earnings() {
             <Totals owner={owner} />
             <PayoutNote />
           </div>
+          <Busy days={owner?.busy} />
           <div className={cn("grid grid-cols-1 items-start gap-8 xl:gap-10", several && "xl:cols-ended")}>
             <History entries={entries} next={next} />
             {owner && several && <EachLaptop machines={owner.machines} />}
@@ -89,8 +91,14 @@ export function Earnings() {
 
 const waiting = <SkeletonLine size="title" width="w-24" />;
 
-/** The totals, this week, the hours rented and the last 8 weeks as bars; the same strip while they load. */
+/** Earned and rented today, this week, this month and in all, and the last 8 weeks as bars; the same while they load. */
 function Totals({ owner }: { owner: OwnerEarnings | undefined }) {
+  const periods = [
+    { id: "today", label: "Today", paise: owner?.todayPaise, minutes: owner?.rented.today },
+    { id: "week", label: "This week", paise: owner?.weekPaise, minutes: owner?.rented.week },
+    { id: "month", label: "This month", paise: owner?.monthPaise, minutes: owner?.rented.month },
+    { id: "all", label: "All time", paise: owner?.totalPaise, minutes: owner?.rented.all },
+  ];
   return (
     <section
       aria-label={owner ? "Totals" : "Loading your earnings"}
@@ -98,15 +106,18 @@ function Totals({ owner }: { owner: OwnerEarnings | undefined }) {
       data-testid="totals"
     >
       <StatGrid>
-        <StatTile large label="All laptops, in total" className="basis-1/5">
-          {owner ? <Money paise={owner.totalPaise} /> : waiting}
-        </StatTile>
-        <StatTile large label="This week">
-          {owner ? <Money paise={owner.weekPaise} /> : waiting}
-        </StatTile>
-        <StatTile large label="Rented this week">
-          {owner ? formatMinutes(owner.minutesRentedThisWeek) : waiting}
-        </StatTile>
+        {periods.map(({ id, label, paise, minutes }) => (
+          <StatTile
+            large
+            key={id}
+            label={label}
+            note={minutes === undefined ? "" : `${formatMinutes(minutes)} rented`}
+          >
+            <span data-testid={`earned-${id}`}>
+              {paise === undefined ? waiting : <Money paise={paise} />}
+            </span>
+          </StatTile>
+        ))}
         <StatTile className="figure-wide" label={<span id="weeks-title">The last 8 weeks</span>}>
           <div role="group" aria-labelledby="weeks-title">
             {owner ? <WeeksBars weeks={owner.weeks} /> : <BarsSkeleton count={8} />}
@@ -115,6 +126,53 @@ function Totals({ owner }: { owner: OwnerEarnings | undefined }) {
       </StatGrid>
     </section>
   );
+}
+
+const dayAndMonth = dateFormat({ day: "numeric", month: "short", timeZone: "UTC" });
+
+/** How busy the GPU was: the hours rented each day, and how hard it worked in them. */
+function Busy({ days }: { days: OwnerEarnings["busy"] | undefined }) {
+  return (
+    <section aria-labelledby="busy-title" className="flex flex-col gap-2" data-testid="busy">
+      <SectionHeader id="busy-title">Rented each day, the last 30 days</SectionHeader>
+      {!days ? (
+        <BarsSkeleton count={30} />
+      ) : days.every((day) => day.rentedMinutes === 0) ? (
+        <p className="text-small text-ink-subtle">Not rented in the last 30 days.</p>
+      ) : (
+        <Bars
+          label="Time rented each day, and how busy the GPU was"
+          bars={days.map((day, index) => {
+            const name = dayAndMonth(new Date(`${day.date}T00:00:00Z`));
+            return {
+              key: day.date,
+              value: day.rentedMinutes,
+              // A date a week, so 30 bars stay readable.
+              label: (days.length - 1 - index) % 7 === 0 ? name : "",
+              spoken:
+                day.gpuPct === null || day.gpuPct === undefined
+                  ? `${name}, ${formatMinutes(day.rentedMinutes)} rented`
+                  : `${name}, ${formatMinutes(day.rentedMinutes)} rented, the GPU ${day.gpuPct}% busy`,
+            };
+          })}
+        />
+      )}
+      {days && <p className="text-caption text-ink-subtle">{gpuLine(days)}</p>}
+    </section>
+  );
+}
+
+/** The GPU's use across the rented minutes of those days, where the laptop said. */
+function gpuLine(days: OwnerEarnings["busy"]): string {
+  let minutes = 0;
+  let percent = 0;
+  for (const day of days) {
+    if (day.gpuPct !== null && day.gpuPct !== undefined) {
+      minutes += day.rentedMinutes;
+      percent += day.rentedMinutes * day.gpuPct;
+    }
+  }
+  return minutes === 0 ? "" : `While rented, the GPU was ${Math.round(percent / minutes)}% busy on average.`;
 }
 
 /** What each laptop has earned in all, one that was removed too. */

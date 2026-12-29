@@ -22,6 +22,7 @@ export const RUNBOOKS: Record<string, { file: string; title: string }> = {
   "/admin/adjustments/": { file: "reopening-a-period.md", title: "Reopening a period" },
   "/admin/months/": { file: "month-close.md", title: "Closing a month" },
   "/admin/money-reports/": { file: "month-close.md", title: "Closing a month" },
+  "/admin/unit-economics/": { file: "unit-economics.md", title: "Do we earn anything?" },
   "/admin/settlements/": { file: "settlement-mismatch.md", title: "A settlement mismatch" },
   "/admin/payments/": { file: "payments.md", title: "Payments" },
   "/admin/refunds/": { file: "payments.md", title: "Payments" },

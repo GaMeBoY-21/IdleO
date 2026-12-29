@@ -81,6 +81,7 @@ export const summary: PayoutSummary = {
   yearGrossPaise: sum(counted.map((item) => item.grossPaise)),
   yearTdsPaise: sum(counted.map((item) => item.tdsPaise)),
   statementYears: ["2026-27", "2025-26"],
+  statementMonths: ["2026-12", "2026-11"],
 };
 
 export const summaryNoPan: PayoutSummary = { ...summary, blockedBy: "no-pan", inFlightPaise: 0 };

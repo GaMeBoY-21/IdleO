@@ -87,6 +87,8 @@ interface Settled {
   entries: EarningsEntry[];
   givenBackPaise: number;
   earnedPaise: number;
+  /** What the renter was charged for the settled minutes, less those given back. */
+  chargedPaise: number;
 }
 
 let entryNumber = 0xc000;
@@ -137,6 +139,7 @@ const settled: Settled[] = runs.map((run, index) => {
     entries,
     givenBackPaise,
     earnedPaise: credited - givenBackPaise,
+    chargedPaise: (settledMinutes - (run.givenBackMinutes ?? 0)) * run.machine.price,
   };
 });
 
@@ -421,6 +424,9 @@ export function hostSessionsPage(machineId: string): { sessions: HostSession[]; 
         minutes: s.run.minutes,
         earnedPaise: s.earnedPaise,
         givenBackPaise: s.givenBackPaise,
+        chargedPaise: s.chargedPaise,
+        feePaise: s.chargedPaise - s.earnedPaise,
+        refundedAfterPaise: 0,
         outcome: s.run.outcome,
         internet: "package-sites" as const,
       })),
@@ -441,16 +447,36 @@ const net = (entries: EarningsEntry[]) => entries.reduce((sum, e) => sum + e.amo
 export const WEEK_STARTS_AT = "2026-10-04T18:30:00.000Z";
 
 const weekEntries = earningsEntries.filter((e) => e.createdAt >= WEEK_STARTS_AT);
+const rented = (entries: EarningsEntry[]) =>
+  entries.reduce((sum, e) => sum + (e.amountPaise > 0 ? e.minutes : -e.minutes), 0);
+const today = istDate(NOW.getTime());
+const todayEntries = earningsEntries.filter((e) => istDate(Date.parse(e.createdAt)) === today);
+const monthEntries = earningsEntries.filter(
+  (e) => istDate(Date.parse(e.createdAt)).slice(0, 7) === today.slice(0, 7),
+);
 
 /** GET /v1/earnings: every figure a sum of the entries above. */
 export const earnings: OwnerEarnings = {
   totalPaise: net(earningsEntries),
   weekStartsAt: WEEK_STARTS_AT,
   weekPaise: net(weekEntries),
-  minutesRentedThisWeek: weekEntries.reduce(
-    (sum, e) => sum + (e.amountPaise > 0 ? e.minutes : -e.minutes),
-    0,
-  ),
+  minutesRentedThisWeek: rented(weekEntries),
+  todayPaise: net(todayEntries),
+  monthPaise: net(monthEntries),
+  rented: {
+    today: rented(todayEntries),
+    week: rented(weekEntries),
+    month: rented(monthEntries),
+    all: rented(earningsEntries),
+  },
+  busy: Array.from({ length: 30 }, (_, index) => {
+    const date = istDate(NOW.getTime() - (29 - index) * DAY);
+    const minutes = Math.max(
+      0,
+      rented(earningsEntries.filter((e) => istDate(Date.parse(e.createdAt)) === date)),
+    );
+    return { date, rentedMinutes: minutes, gpuPct: minutes === 0 ? null : 80 };
+  }),
   days: Array.from({ length: 7 }, (_, index) => {
     const date = istDate(NOW.getTime() - (6 - index) * DAY);
     return {
@@ -486,6 +512,10 @@ export const noEarnings: OwnerEarnings = {
   weekStartsAt: WEEK_STARTS_AT,
   weekPaise: 0,
   minutesRentedThisWeek: 0,
+  todayPaise: 0,
+  monthPaise: 0,
+  rented: { today: 0, week: 0, month: 0, all: 0 },
+  busy: earnings.busy.map((day) => ({ date: day.date, rentedMinutes: 0, gpuPct: null })),
   days: earnings.days.map((day) => ({ ...day, earnedPaise: 0 })),
   machines: [],
   history: { entries: [], nextCursor: null },
@@ -531,7 +561,12 @@ export function withReportRefund(): OwnerEarnings {
     ...earnings,
     totalPaise: net(entries),
     weekPaise: net(inWeek),
-    minutesRentedThisWeek: inWeek.reduce((sum, e) => sum + (e.amountPaise > 0 ? e.minutes : -e.minutes), 0),
+    minutesRentedThisWeek: rented(inWeek),
+    // The refund came off today's, this month's and the week's alike.
+    todayPaise: net(entries.filter((entry) => istDate(Date.parse(entry.createdAt)) === today)),
+    monthPaise: net(
+      entries.filter((entry) => istDate(Date.parse(entry.createdAt)).slice(0, 7) === today.slice(0, 7)),
+    ),
     days: earnings.days.map((day) => ({
       ...day,
       earnedPaise: net(entries.filter((entry) => istDate(Date.parse(entry.createdAt)) === day.date)),

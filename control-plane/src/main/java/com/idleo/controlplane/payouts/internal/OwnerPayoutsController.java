@@ -25,6 +25,7 @@ import jakarta.validation.constraints.Size;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +55,8 @@ import org.springframework.web.bind.annotation.RestController;
  *       and this financial year's gross and tax deducted.
  *   <li>{@code GET /v1/payouts?cursor=…&limit=…}: their payouts, newest first, each with its status and, for one that
  *       came back, why.
- *   <li>{@code GET /v1/payouts/statement?year=2026-27&format=pdf|csv}: the year's statement.
+ *   <li>{@code GET /v1/payouts/statement?year=2026-27&format=pdf|csv}: the year's statement, or {@code ?month=2026-12}
+ *       for a month's.
  *   <li>{@code POST /v1/payouts/forfeit}: gives up every unpaid earning in writing, to delete the account without a
  *       payout method; only after a sign-in in the last 10 minutes, never while a payout is on its way.
  * </ul>
@@ -149,6 +151,7 @@ class OwnerPayoutsController {
      * @param yearGrossPaise paid out this financial year before tax
      * @param yearTdsPaise tax deducted at source this financial year
      * @param statementYears the years a statement can be downloaded for, newest first
+     * @param statementMonths the months one can, {@code 2026-12}, newest first
      */
     record PayoutSummary(
             long pendingPaise,
@@ -165,7 +168,8 @@ class OwnerPayoutsController {
             String financialYear,
             long yearGrossPaise,
             long yearTdsPaise,
-            List<String> statementYears) {}
+            List<String> statementYears,
+            List<String> statementMonths) {}
 
     /**
      * One payout.
@@ -241,7 +245,8 @@ class OwnerPayoutsController {
                 year.name(),
                 totals[0],
                 totals[1],
-                statements.years(user.id(), now));
+                statements.years(user.id(), now),
+                statements.months(user.id(), now));
     }
 
     private @Nullable String blockedBy(UUID userId, PayoutMethods.@Nullable Method inUse, Instant now) {
@@ -324,7 +329,7 @@ class OwnerPayoutsController {
             produces = {MediaType.APPLICATION_PDF_VALUE, "text/csv"})
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
-            description = "The year's statement, as a PDF or CSV",
+            description = "The year's or the month's statement, as a PDF or CSV",
             content = {
                 @io.swagger.v3.oas.annotations.media.Content(
                         mediaType = MediaType.APPLICATION_PDF_VALUE,
@@ -335,21 +340,35 @@ class OwnerPayoutsController {
             })
     ResponseEntity<byte[]> statement(
             @AuthenticationPrincipal CurrentUser user,
-            @RequestParam String year,
+            @RequestParam(required = false) @Nullable String year,
+            @RequestParam(required = false) @Nullable String month,
             @RequestParam(defaultValue = "pdf") String format) {
-        FinancialYear financialYear;
-        try {
-            financialYear = FinancialYear.parse(year);
-        } catch (IllegalArgumentException e) {
-            throw ApiProblem.invalid("year", e.getMessage() + ".");
+        if ((year == null) == (month == null)) {
+            throw ApiProblem.invalid("year", "Give a year or a month, one of the two.");
         }
-        var statement = statements.of(user.id(), financialYear);
-        var name = "idleo-payouts-" + financialYear.name();
+        var period = year != null ? yearOf(year) : monthOf(java.util.Objects.requireNonNull(month));
+        var statement = statements.of(user.id(), period);
+        var name = "idleo-payouts-" + period.name();
         return switch (format) {
             case "pdf" -> file(statements.pdf(statement), MediaType.APPLICATION_PDF, name + ".pdf");
             case "csv" -> file(statements.csv(statement), new MediaType("text", "csv"), name + ".csv");
             default -> throw ApiProblem.invalid("format", "must be pdf or csv.");
         };
+    }
+
+    private static Statements.Period yearOf(String year) {
+        try {
+            return Statements.Period.of(FinancialYear.parse(year));
+        } catch (IllegalArgumentException e) {
+            throw ApiProblem.invalid("year", e.getMessage() + ".");
+        }
+    }
+
+    private static Statements.Period monthOf(String month) {
+        if (!month.matches("20[0-9]{2}-(0[1-9]|1[0-2])")) {
+            throw ApiProblem.invalid("month", "a month is written 2026-12.");
+        }
+        return Statements.Period.of(YearMonth.parse(month));
     }
 
     static ResponseEntity<byte[]> file(byte[] body, MediaType type, String filename) {

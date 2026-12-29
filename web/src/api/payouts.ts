@@ -124,10 +124,14 @@ export function useForfeit() {
   });
 }
 
-/** Saves the year's statement, fetched with the host's token when they choose it, never before. */
-export async function downloadStatement(year: string, format: "pdf" | "csv"): Promise<void> {
+/** Saves a year's or a month's statement, fetched with the host's token when they choose it, never before. */
+export async function downloadStatement(
+  period: { year: string } | { month: string },
+  format: "pdf" | "csv",
+): Promise<void> {
+  const [kind, name] = "month" in period ? ["month", period.month] : ["year", period.year];
   const response = await apiFetch(
-    new Request(`${config.apiUrl}/v1/payouts/statement?year=${encodeURIComponent(year)}&format=${format}`),
+    new Request(`${config.apiUrl}/v1/payouts/statement?${kind}=${encodeURIComponent(name)}&format=${format}`),
   );
   if (!response.ok) {
     throw ApiError.of(response.status, await response.json().catch(() => undefined));
@@ -136,7 +140,7 @@ export async function downloadStatement(year: string, format: "pdf" | "csv"): Pr
   try {
     const link = document.createElement("a");
     link.href = url;
-    link.download = `idleo-payouts-${year}.${format}`;
+    link.download = `idleo-payouts-${name}.${format}`;
     link.click();
   } finally {
     URL.revokeObjectURL(url);

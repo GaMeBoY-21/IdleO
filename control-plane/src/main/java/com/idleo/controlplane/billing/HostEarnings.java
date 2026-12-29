@@ -32,6 +32,22 @@ public interface HostEarnings {
     /** What each of these sessions paid the host; a session that paid it nothing yet isn't in the map. */
     Map<UUID, Earned> bySession(UUID hostId, Collection<UUID> sessionIds);
 
+    /**
+     * What one session was to the renter and to us, on this host: {@code chargedPaise - feePaise -
+     * refundedAfterPaise} is what the session earned the host.
+     *
+     * @param chargedPaise charged before tax for this host's minutes, less what was given back for lost time
+     * @param feePaise our part of that
+     * @param refundedAfterPaise taken back from the host since, for a refund after a report
+     */
+    record Split(long chargedPaise, long feePaise, long refundedAfterPaise) {}
+
+    /**
+     * The split of each of these sessions on the host; one that charged nothing yet, or in another currency than the
+     * host's, isn't in the map.
+     */
+    Map<UUID, Split> splits(UUID hostId, Collection<UUID> sessionIds);
+
     /** What the host earns in, and so what every amount here is in: its owner's currency (ADR 0066). */
     String currencyOf(UUID hostId);
 

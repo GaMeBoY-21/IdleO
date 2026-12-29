@@ -11430,7 +11430,12 @@ paths:
       parameters:
       - in: query
         name: year
-        required: true
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: month
+        required: false
         schema:
           type: string
       - in: query
@@ -11448,7 +11453,7 @@ paths:
             text/csv:
               schema:
                 type: string
-          description: "The year's statement, as a PDF or CSV"
+          description: "The year's or the month's statement, as a PDF or CSV"
         default:
           content:
             application/problem+json:
@@ -21363,6 +21368,23 @@ components:
       - balancePaise
       - history
       - hostId
+    EarningsBusyDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        gpuPct:
+          type:
+          - integer
+          - "null"
+          format: int32
+        rentedMinutes:
+          type: integer
+          format: int64
+      required:
+      - date
+      - rentedMinutes
     EarningsDay:
       type: object
       properties:
@@ -21548,6 +21570,26 @@ components:
       - hostId
       - name
       - removed
+    EarningsMinutes:
+      type: object
+      properties:
+        all:
+          type: integer
+          format: int64
+        month:
+          type: integer
+          format: int64
+        today:
+          type: integer
+          format: int64
+        week:
+          type: integer
+          format: int64
+      required:
+      - all
+      - month
+      - today
+      - week
     EarningsPage:
       type: object
       properties:
@@ -22483,6 +22525,11 @@ components:
     HostSession:
       type: object
       properties:
+        chargedPaise:
+          type:
+          - integer
+          - "null"
+          format: int64
         earnedPaise:
           type: integer
           format: int64
@@ -22491,6 +22538,11 @@ components:
           - string
           - "null"
           format: date-time
+        feePaise:
+          type:
+          - integer
+          - "null"
+          format: int64
         givenBackPaise:
           type: integer
           format: int64
@@ -22507,6 +22559,9 @@ components:
           format: int32
         outcome:
           type: string
+        refundedAfterPaise:
+          type: integer
+          format: int64
         runningLabel:
           type: string
         serviceName:
@@ -22521,6 +22576,7 @@ components:
       - internet
       - minutes
       - outcome
+      - refundedAfterPaise
       - runningLabel
       - serviceName
       - startedAt
@@ -24152,6 +24208,10 @@ components:
     OwnerEarnings:
       type: object
       properties:
+        busy:
+          type: array
+          items:
+            $ref: "#/components/schemas/EarningsBusyDay"
         days:
           type: array
           items:
@@ -24165,8 +24225,16 @@ components:
         minutesRentedThisWeek:
           type: integer
           format: int64
+        monthPaise:
+          type: integer
+          format: int64
         payoutsStart:
           type: string
+        rented:
+          $ref: "#/components/schemas/EarningsMinutes"
+        todayPaise:
+          type: integer
+          format: int64
         totalPaise:
           type: integer
           format: int64
@@ -24181,11 +24249,15 @@ components:
           items:
             $ref: "#/components/schemas/EarningsWeek"
       required:
+      - busy
       - days
       - history
       - machines
       - minutesRentedThisWeek
+      - monthPaise
       - payoutsStart
+      - rented
+      - todayPaise
       - totalPaise
       - weekPaise
       - weekStartsAt
@@ -24524,6 +24596,10 @@ components:
         pendingPaise:
           type: integer
           format: int64
+        statementMonths:
+          type: array
+          items:
+            type: string
         statementYears:
           type: array
           items:
@@ -24545,6 +24621,7 @@ components:
       - payablePaise
       - pending
       - pendingPaise
+      - statementMonths
       - statementYears
       - yearGrossPaise
       - yearTdsPaise

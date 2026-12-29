@@ -105,6 +105,7 @@ class OwnerEarningsController {
      * @param days the last 7 days, oldest first, today last
      * @param weeks the last {@value #WEEKS} weeks from Monday, oldest first, this week last (ADR 0058)
      * @param payoutsStart how payouts are made: {@code weekly}, every Monday (ADR 0040)
+     * @param busy the last {@value #BUSY_DAYS} days, oldest first, today last
      */
     record OwnerEarnings(
             long totalPaise,
@@ -115,12 +116,24 @@ class OwnerEarningsController {
             List<EarningsMachine> machines,
             EarningsPage history,
             String payoutsStart,
-            List<EarningsWeek> weeks) {}
+            List<EarningsWeek> weeks,
+            long todayPaise,
+            long monthPaise,
+            EarningsMinutes rented,
+            List<EarningsBusyDay> busy) {}
+
+    /** Minutes paid for, less those given back: today, this week from Monday, this month and in all. */
+    record EarningsMinutes(long today, long week, long month, long all) {}
+
+    /** A day's rented minutes and the GPU's average use in them; null where no minute said. */
+    record EarningsBusyDay(
+            LocalDate date, long rentedMinutes, @Nullable Integer gpuPct) {}
 
     /** A week from Monday, midnight where the owner is, and what was earned in it. */
     record EarningsWeek(Instant startsAt, long earnedPaise) {}
 
     static final int WEEKS = 8;
+    static final int BUSY_DAYS = 30;
 
     @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/v1/earnings")
@@ -139,6 +152,10 @@ class OwnerEarningsController {
         var weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         var weekStartsAt = weekStart.atStartOfDay(zone).toInstant();
         var firstDay = today.minusDays(6);
+        var dayStartsAt = today.atStartOfDay(zone).toInstant();
+        var tomorrow = today.plusDays(1).atStartOfDay(zone).toInstant();
+        var monthStartsAt = today.withDayOfMonth(1).atStartOfDay(zone).toInstant();
+        var busyFrom = today.minusDays(BUSY_DAYS - 1);
         var names = new java.util.HashMap<UUID, String>();
         machines.forEach(machine -> names.put(machine.id(), machine.name()));
         if (hostIds.isEmpty()) {
@@ -151,9 +168,14 @@ class OwnerEarningsController {
                     List.of(),
                     new EarningsPage(List.of(), null),
                     "weekly",
-                    weeks(weekStart, Map.of(), zone));
+                    weeks(weekStart, Map.of(), zone),
+                    0,
+                    0,
+                    new EarningsMinutes(0, 0, 0, 0),
+                    busy(busyFrom, Map.of()));
         }
         var totals = queries.totals(hostIds);
+        var minutes = details.minutes(hostIds, dayStartsAt, weekStartsAt, monthStartsAt);
         var page = history(hostIds, names, cursor, limit, zone);
         return new OwnerEarnings(
                 totals.values().stream().mapToLong(Long::longValue).sum(),
@@ -162,7 +184,7 @@ class OwnerEarningsController {
                         hostIds,
                         weekStartsAt,
                         weekStartsAt.atZone(zone).plusDays(7).toInstant()),
-                minutesRented(hostIds, weekStartsAt, zone),
+                minutes.week(),
                 days(
                         firstDay,
                         queries.perDay(hostIds, firstDay.atStartOfDay(zone).toInstant(), zone.getId())),
@@ -182,7 +204,21 @@ class OwnerEarningsController {
                                         .atStartOfDay(zone)
                                         .toInstant(),
                                 zone.getId()),
-                        zone));
+                        zone),
+                queries.between(hostIds, dayStartsAt, tomorrow),
+                queries.between(hostIds, monthStartsAt, tomorrow),
+                new EarningsMinutes(minutes.today(), minutes.week(), minutes.month(), minutes.all()),
+                busy(busyFrom, details.busy(hostIds, busyFrom.atStartOfDay(zone).toInstant(), zone)));
+    }
+
+    private static List<EarningsBusyDay> busy(LocalDate first, Map<LocalDate, EarningDetails.Busy> found) {
+        var days = new ArrayList<EarningsBusyDay>();
+        for (int i = 0; i < BUSY_DAYS; i++) {
+            var date = first.plusDays(i);
+            var day = found.get(date);
+            days.add(new EarningsBusyDay(date, day == null ? 0 : day.minutes(), day == null ? null : day.avgGpuPct()));
+        }
+        return days;
     }
 
     /** The last {@value #WEEKS} weeks to the one starting {@code thisWeek}, each the sum of its days. */
@@ -215,23 +251,6 @@ class OwnerEarningsController {
             days.add(new EarningsDay(date, earned.getOrDefault(date, 0L)));
         }
         return days;
-    }
-
-    private long minutesRented(List<UUID> hostIds, Instant weekStartsAt, ZoneId zone) {
-        var entries = queries.entriesBetween(
-                hostIds, weekStartsAt, weekStartsAt.atZone(zone).plusDays(7).toInstant());
-        var found = details.of(entries.stream()
-                .map(entry -> new EarningDetails.Key(entry.txnId(), entry.hostId()))
-                .distinct()
-                .toList());
-        long minutes = 0;
-        for (var entry : entries) {
-            var detail = found.get(new EarningDetails.Key(entry.txnId(), entry.hostId()));
-            if (detail != null) {
-                minutes += entry.amountPaise() >= 0 ? detail.minutes() : -detail.minutes();
-            }
-        }
-        return Math.max(0, minutes);
     }
 
     private EarningsPage history(

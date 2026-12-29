@@ -37,6 +37,7 @@ class HostSessionRows {
             int minutes,
             Outcome outcome,
             HostEarnings.Earned earned,
+            HostEarnings.@Nullable Split split,
             SessionStore.JobInternet internet) {}
 
     record Page(List<Row> rows, @Nullable String nextCursor) {}
@@ -101,8 +102,9 @@ class HostSessionRows {
                         SessionStore.JobInternet.NONE.equals(rs.getString("internet"))))
                 .list();
         var shown = raw.size() > limit ? raw.subList(0, limit) : raw;
-        var earned = earnings.bySession(
-                hostId, shown.stream().map(Raw::sessionId).distinct().toList());
+        var sessions = shown.stream().map(Raw::sessionId).distinct().toList();
+        var earned = earnings.bySession(hostId, sessions);
+        var splits = earnings.splits(hostId, sessions);
         var now = Instant.now(clock);
         var rows = shown.stream()
                 .map(r -> new Row(
@@ -113,7 +115,10 @@ class HostSessionRows {
                         r.endedAt(),
                         minutes(r.startedAt(), r.endedAt() == null ? now : r.endedAt()),
                         outcome(r),
-                        earnedOn(earned, r, shown),
+                        newestOnThisHost(r, shown)
+                                ? earned.getOrDefault(r.sessionId(), HostEarnings.Earned.NONE)
+                                : HostEarnings.Earned.NONE,
+                        newestOnThisHost(r, shown) ? splits.get(r.sessionId()) : null,
                         r.noInternet()
                                 ? new SessionStore.JobInternet(SessionStore.JobInternet.NONE, List.of())
                                 : SessionStore.JobInternet.DEFAULT))
@@ -131,14 +136,10 @@ class HostSessionRows {
      * What the session paid the host is on the ledger by session, not by attempt, so a host that ran two attempts of a
      * session shows it against the newest one only.
      */
-    private static HostEarnings.Earned earnedOn(
-            java.util.Map<UUID, HostEarnings.Earned> earned, Raw row, List<Raw> shown) {
-        boolean newestOnThisHost = shown.stream()
+    private static boolean newestOnThisHost(Raw row, List<Raw> shown) {
+        return shown.stream()
                 .filter(other -> other.sessionId().equals(row.sessionId()))
                 .allMatch(other -> other.attempt() <= row.attempt());
-        return newestOnThisHost
-                ? earned.getOrDefault(row.sessionId(), HostEarnings.Earned.NONE)
-                : HostEarnings.Earned.NONE;
     }
 
     /** A started minute counts whole, as it's charged (ADR 0017). */

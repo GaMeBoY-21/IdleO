@@ -213,6 +213,30 @@ class PayoutsTests {
         // An event from before it ended, arriving late, changes nothing.
         payees.webhook(RAZORPAYX.event("payout.initiated", sent.razorpayxId()));
         assertThat(payouts.find(payout.id()).orElseThrow().status()).isEqualTo("processed");
+
+        // The month's statement has it, with the month's totals; a month without payouts has none.
+        var month = java.time.YearMonth.from(jdbc.queryForObject(
+                        "select created_at from payouts.payouts where id = ?", java.sql.Timestamp.class, payout.id())
+                .toInstant()
+                .atZone(java.time.ZoneId.of("Asia/Kolkata")));
+        assertThat(statement(owner, "month=" + month))
+                .contains(payout.id().toString())
+                .contains("total,,,,800,0,,0,800,");
+        assertThat(statement(owner, "month=" + month.minusMonths(1)))
+                .doesNotContain(payout.id().toString())
+                .contains("total,,,,0,0,,0,0,");
+        mvc.perform(get("/v1/payouts/statement?year=2026-27&month=" + month)
+                        .header("Authorization", owner.bearer(clock)))
+                .andExpect(status().isBadRequest());
+    }
+
+    private String statement(Payees.Owner owner, String period) throws Exception {
+        return mvc.perform(
+                        get("/v1/payouts/statement?format=csv&" + period).header("Authorization", owner.bearer(clock)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
     }
 
     @Autowired

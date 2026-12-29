@@ -14,6 +14,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,8 +30,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * A host's yearly payout statement (ADR 0040), for Hosting, Earnings: every payout of a financial year that didn't come
- * back, with its gross, the tax deducted at source and the section it was deducted under, any fee, and the net paid;
+ * A host's payout statement (ADR 0040), for Hosting, Payouts: every payout of a financial year, or of a month, that
+ * didn't come back, with its gross, the tax deducted at source and the section it was deducted under, any fee, and the net paid;
  * then the year's totals. As CSV, and as a PDF drawn with PDFBox and the web app's faces embedded (as invoices are, {@link PdfStyle}).
  * The PAN shows only by its last four characters.
  */
@@ -39,6 +40,7 @@ class Statements {
 
     private static final float MARGIN = 48;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
 
     private final JdbcClient jdbc;
     private final Pans pans;
@@ -64,8 +66,20 @@ class Statements {
             long feePaise,
             long netPaise) {}
 
+    /** What a statement covers: a financial year ({@code month} null), or one month where the host is. */
+    record Period(String name, @Nullable YearMonth month) {
+
+        static Period of(FinancialYear year) {
+            return new Period(year.name(), null);
+        }
+
+        static Period of(YearMonth month) {
+            return new Period(month.toString(), month);
+        }
+    }
+
     record Statement(
-            FinancialYear year,
+            Period period,
             String currency,
             AccountProfile reader,
             @Nullable String panLast4,
@@ -86,17 +100,29 @@ class Statements {
     }
 
     Statement of(UUID userId, FinancialYear year) {
-        var lines = jdbc.sql("""
+        return of(userId, Period.of(year));
+    }
+
+    Statement of(UUID userId, Period period) {
+        var reader = profiles.of(userId);
+        var month = period.month();
+        var select = jdbc.sql("""
                         select id, created_at, processed_at, status, gross_paise, tds_paise, tds_section, fee_paise,
                                net_paise
                         from payouts.payouts
-                        where user_id = :user and financial_year = :year and status not in (:returned)
-                        order by created_at, id
-                        """)
+                        where user_id = :user and status not in (:returned)
+                        """
+                        + (month == null
+                                ? "and financial_year = :year "
+                                : "and created_at >= :from and created_at < :to ")
+                        + "order by created_at, id")
                 .param("user", userId)
-                .param("year", year.name())
-                .param("returned", TaxDeduction.RETURNED)
-                .query((rs, n) -> new Line(
+                .param("returned", TaxDeduction.RETURNED);
+        select = month == null
+                ? select.param("year", period.name())
+                : select.param("from", Timestamp.from(start(month, reader)))
+                        .param("to", Timestamp.from(start(month.plusMonths(1), reader)));
+        var lines = select.query((rs, n) -> new Line(
                         rs.getObject("id", UUID.class),
                         rs.getTimestamp("created_at").toInstant(),
                         instant(rs.getTimestamp("processed_at")),
@@ -109,9 +135,9 @@ class Statements {
                 .list();
         var pan = pans.find(userId).orElse(null);
         return new Statement(
-                year,
-                profiles.of(userId).currencyCode(),
-                profiles.of(userId),
+                period,
+                reader.currencyCode(),
+                reader,
                 pan == null ? null : pan.last4(),
                 pan == null ? null : pan.name(),
                 lines,
@@ -119,6 +145,29 @@ class Statements {
                 lines.stream().mapToLong(Line::tdsPaise).sum(),
                 lines.stream().mapToLong(Line::feePaise).sum(),
                 lines.stream().mapToLong(Line::netPaise).sum());
+    }
+
+    private static Instant start(YearMonth month, AccountProfile reader) {
+        return month.atDay(1).atStartOfDay(reader.zone()).toInstant();
+    }
+
+    /** The months a statement can be downloaded for, newest first: those with a payout, and this one. */
+    List<String> months(UUID userId, Instant now) {
+        var zone = profiles.of(userId).zone();
+        var months = new ArrayList<String>(jdbc.sql("""
+                        select distinct to_char(created_at at time zone :zone, 'YYYY-MM') as month
+                        from payouts.payouts where user_id = :user
+                        order by month desc
+                        """)
+                .param("zone", zone.getId())
+                .param("user", userId)
+                .query(String.class)
+                .list());
+        var current = YearMonth.from(now.atZone(zone)).toString();
+        if (!months.contains(current)) {
+            months.addFirst(current);
+        }
+        return months;
     }
 
     private static @Nullable Instant instant(@Nullable Timestamp timestamp) {
@@ -184,7 +233,7 @@ class Statements {
             var regular = PdfStyle.font(pdf, "Inter-Regular.ttf");
             var bold = PdfStyle.font(pdf, "Inter-Bold.ttf");
             var info = pdf.getDocumentInformation();
-            info.setTitle("IdleO payout statement " + statement.year().name());
+            info.setTitle("IdleO payout statement " + statement.period().name());
             info.setProducer("IdleO");
             var page = new PDPage(PDRectangle.A4);
             pdf.addPage(page);
@@ -197,6 +246,7 @@ class Statements {
             try {
                 y = PdfStyle.letterhead(stream, bold, y, MARGIN);
                 y = text(statement, said, stream, bold, 18, y, "Payout statement");
+                var month = statement.period().month();
                 y = text(
                         statement,
                         said,
@@ -204,7 +254,11 @@ class Statements {
                         regular,
                         10,
                         y,
-                        "Financial year " + statement.year().name() + " (1 April to 31 March)");
+                        month == null
+                                ? "Financial year " + statement.period().name() + " (1 April to 31 March)"
+                                : "Month of "
+                                        + MONTH.withLocale(statement.reader().language())
+                                                .format(month));
                 if (statement.panName() != null) {
                     y = text(
                             statement,
@@ -255,7 +309,14 @@ class Statements {
                 y = text(statement, said, stream, bold, 11, y, "Payouts");
                 stream.setNonStrokingColor(PdfStyle.INK);
                 if (statement.lines().isEmpty()) {
-                    y = text(statement, said, stream, regular, 10, y, "No payouts in this year.");
+                    y = text(
+                            statement,
+                            said,
+                            stream,
+                            regular,
+                            10,
+                            y,
+                            month == null ? "No payouts in this year." : "No payouts in this month.");
                 }
                 for (var line : statement.lines()) {
                     if (y < MARGIN + 40) {

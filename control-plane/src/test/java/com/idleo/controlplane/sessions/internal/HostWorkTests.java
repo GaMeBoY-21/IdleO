@@ -156,6 +156,10 @@ class HostWorkTests {
         var row = ran.get("sessions").get(0);
         assertThat(row.get("earnedPaise").asLong()).isEqualTo(ledgerNet(host.id()));
         assertThat(row.get("givenBackPaise").asLong()).isZero();
+        // The minute cost 50 paise: 40 are the host's, 10 ours.
+        assertThat(row.get("chargedPaise").asLong()).isEqualTo(50);
+        assertThat(row.get("feePaise").asLong()).isEqualTo(10);
+        assertThat(row.get("refundedAfterPaise").asLong()).isZero();
         assertThat(row.get("minutes").asInt()).isPositive();
         assertThat(row.get("outcome").asString()).isEqualTo("failed");
         assertThat(ran.toString()).doesNotContain(renter.id().toString()).doesNotContain("renter");
@@ -169,6 +173,13 @@ class HostWorkTests {
         assertThat(entry.get("serviceName").asString())
                 .isEqualTo(row.get("serviceName").asString());
         assertThat(all.get("minutesRentedThisWeek").asLong()).isEqualTo(1);
+        assertThat(all.get("todayPaise").asLong()).isEqualTo(40);
+        assertThat(all.get("monthPaise").asLong()).isEqualTo(40);
+        assertThat(all.get("rented").get("today").asLong()).isEqualTo(1);
+        assertThat(all.get("rented").get("month").asLong()).isEqualTo(1);
+        assertThat(all.get("rented").get("all").asLong()).isEqualTo(1);
+        assertThat(all.get("busy")).hasSize(30);
+        assertThat(all.get("busy").get(29).get("rentedMinutes").asLong()).isEqualTo(1);
         assertThat(all.toString()).doesNotContain(renter.id().toString());
         host.disconnect();
     }

@@ -51,7 +51,7 @@ class StatementPdfSamples {
                         0,
                         18_513));
         var statement = new Statements.Statement(
-                new FinancialYear(2026),
+                Statements.Period.of(new FinancialYear(2026)),
                 "INR",
                 AccountProfile.INDIA,
                 "123F",

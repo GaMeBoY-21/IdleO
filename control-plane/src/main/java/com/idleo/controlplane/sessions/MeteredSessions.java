@@ -59,6 +59,9 @@ public interface MeteredSessions {
     /** The session's attempts, first first. */
     List<Attempt> attempts(UUID sessionId);
 
+    /** The host each attempt of these sessions ran on, by session and then attempt. */
+    Map<UUID, Map<Integer, UUID>> hostsByAttempt(Collection<UUID> sessionIds);
+
     /** What each attempt of these sessions costs the renter, by session and then attempt. */
     Map<UUID, Map<Integer, HourlyPrice>> prices(Collection<UUID> sessionIds);
 

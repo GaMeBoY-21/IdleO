@@ -92,6 +92,20 @@ class MeteredSessionService implements MeteredSessions {
     }
 
     @Override
+    public Map<UUID, Map<Integer, UUID>> hostsByAttempt(Collection<UUID> sessionIds) {
+        var hosts = new HashMap<UUID, Map<Integer, UUID>>();
+        if (!sessionIds.isEmpty()) {
+            jdbc.sql("""
+                            select session_id, attempt, host_id from sessions.attempts where session_id in (:sessionIds)
+                            """).param("sessionIds", sessionIds).query(rs -> {
+                hosts.computeIfAbsent(rs.getObject("session_id", UUID.class), id -> new HashMap<>())
+                        .put(rs.getInt("attempt"), rs.getObject("host_id", UUID.class));
+            });
+        }
+        return hosts;
+    }
+
+    @Override
     public Map<UUID, Map<Integer, HourlyPrice>> prices(Collection<UUID> sessionIds) {
         var prices = new HashMap<UUID, Map<Integer, HourlyPrice>>();
         if (!sessionIds.isEmpty()) {

@@ -3,6 +3,7 @@ package com.idleo.controlplane.billing.internal;
 import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.billing.EarningDetails;
 import com.idleo.controlplane.billing.HostEarnings;
 import com.idleo.controlplane.billing.Paydays;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -30,6 +31,7 @@ class HostEarningsService implements HostEarnings {
     private final JdbcClient jdbc;
     private final SessionCharges charges;
     private final OwnerEarningsQueries queries;
+    private final EarningDetails details;
     private final Clock clock;
     private final HostOwners owners;
     private final AccountProfiles profiles;
@@ -41,6 +43,7 @@ class HostEarningsService implements HostEarnings {
             JdbcClient jdbc,
             SessionCharges charges,
             OwnerEarningsQueries queries,
+            EarningDetails details,
             Clock clock,
             HostOwners owners,
             AccountProfiles profiles,
@@ -52,6 +55,7 @@ class HostEarningsService implements HostEarnings {
         this.jdbc = jdbc;
         this.charges = charges;
         this.queries = queries;
+        this.details = details;
         this.clock = clock;
         this.owners = owners;
         this.profiles = profiles;
@@ -144,6 +148,39 @@ class HostEarningsService implements HostEarnings {
                             new Earned(rs.getLong("credited"), rs.getLong("given_back")));
                 });
         return earned;
+    }
+
+    @Override
+    public Map<UUID, Split> splits(UUID hostId, Collection<UUID> sessionIds) {
+        if (sessionIds.isEmpty()) {
+            return Map.of();
+        }
+        var charged = details.charged(hostId, sessionIds);
+        var splits = new HashMap<UUID, Split>();
+        jdbc.sql("""
+                        select ref_id,
+                               coalesce(sum(case direction when 'credit' then amount_paise else -amount_paise end)
+                                   filter (where ref_type <> :report), 0) as share,
+                               coalesce(sum(amount_paise) filter (where ref_type = :report and direction = 'debit'), 0)
+                                   as refunded
+                        from billing.ledger_entries
+                        where account = :account and owner_id = :hostId and ref_id in (:sessionIds)
+                        group by ref_id
+                        """)
+                .param("report", SessionRefundService.REFUND_REF)
+                .param("account", Account.HOST_PAYABLE.dbValue)
+                .param("hostId", hostId)
+                .param("sessionIds", sessionIds)
+                .query(rs -> {
+                    var session = rs.getObject("ref_id", UUID.class);
+                    var paid = charged.get(session);
+                    if (paid != null) {
+                        splits.put(session, new Split(paid, paid - rs.getLong("share"), rs.getLong("refunded")));
+                    }
+                });
+        // A charge so small that all of the host's part was carried to its next one.
+        charged.forEach((session, paid) -> splits.putIfAbsent(session, new Split(paid, paid, 0)));
+        return splits;
     }
 
     @Override

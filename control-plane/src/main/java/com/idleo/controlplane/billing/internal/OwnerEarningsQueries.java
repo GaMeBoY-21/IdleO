@@ -101,30 +101,17 @@ class OwnerEarningsQueries {
         return days;
     }
 
-    /** Every settlement or refund entry created from {@code from} up to {@code to}, to count their minutes. */
-    List<Entry> entriesBetween(Collection<UUID> hostIds, Instant from, Instant to) {
-        return select(
-                hostIds, "and created_at >= :from and created_at < :to", "order by created_at, id", null, from, to);
-    }
-
     /** A page of the owner's entries, newest first, after {@code after}. */
     List<Entry> page(Collection<UUID> hostIds, LedgerPages.@Nullable Cursor after, int limit) {
         return select(
                 hostIds,
                 after == null ? "" : "and (created_at, id) < (:afterTime, :afterId)",
                 "order by created_at desc, id desc limit " + limit,
-                after,
-                null,
-                null);
+                after);
     }
 
     private List<Entry> select(
-            Collection<UUID> hostIds,
-            String filter,
-            String order,
-            LedgerPages.@Nullable Cursor after,
-            @Nullable Instant from,
-            @Nullable Instant to) {
+            Collection<UUID> hostIds, String filter, String order, LedgerPages.@Nullable Cursor after) {
         var statement = jdbc.sql("""
                         select id, txn_id, owner_id, amount_paise, direction, ref_type, ref_id, created_at
                         from billing.ledger_entries
@@ -137,9 +124,6 @@ class OwnerEarningsQueries {
             statement = statement
                     .param("afterTime", Timestamp.from(after.createdAt()))
                     .param("afterId", after.id());
-        }
-        if (from != null && to != null) {
-            statement = statement.param("from", Timestamp.from(from)).param("to", Timestamp.from(to));
         }
         return statement
                 .query((rs, n) -> new Entry(
