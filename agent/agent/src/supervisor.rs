@@ -96,12 +96,11 @@ struct Attempt {
     number: i32,
     /// The lease's end, on the lease clock.
     deadline: Duration,
-    /// The hard cap from `max_runtime`, on the lease clock: counted from the `StartSession`, then again from the job's first
-    /// RUNNING, so a renter's own image's download doesn't count (ADR 0042). The runner enforces the exact limit; this is
-    /// the agent's own backstop.
-    runtime_cap: Duration,
-    /// `max_runtime` itself, for counting it again from the first RUNNING; zero for an adopted attempt, whose cap the
-    /// runner's account already gives.
+    /// The hard cap from `max_runtime`, on the lease clock, counted from the job's first RUNNING: getting it ready is
+    /// nobody's time, and only the lease bounds it. The runner enforces the exact limit; this is the agent's own backstop.
+    runtime_cap: Option<Duration>,
+    /// `max_runtime` itself, for counting it from the first RUNNING; zero for an adopted attempt that already ran, whose
+    /// cap the runner's account gives.
     max_runtime: Duration,
     /// A renter's own image's download while PREPARING: bytes so far, and in all (ADR 0042).
     image_pull: (i64, i64),
@@ -178,7 +177,7 @@ impl Attempt {
         Self {
             number,
             deadline: at,
-            runtime_cap: at,
+            runtime_cap: None,
             max_runtime: Duration::ZERO,
             image_pull: (0, 0),
             fence: Fence::new(),
@@ -233,7 +232,7 @@ pub type Utilisation = Arc<dyn Fn(&[String]) -> GpuUsage + Send + Sync>;
 
 /// A live attempt's deadlines, read before acting on them: its session, lease end, runtime cap, whether its job is over and
 /// being uploaded, and the stop under way.
-type LiveAttempt = (Uuid, Duration, Duration, bool, Option<Stopping>);
+type LiveAttempt = (Uuid, Duration, Option<Duration>, bool, Option<Stopping>);
 
 /// One minute on the lease clock.
 const MINUTE: Duration = Duration::from_secs(60);
@@ -507,7 +506,7 @@ impl Supervisor {
             Attempt {
                 number: start.attempt,
                 deadline: received_at + lease_ttl,
-                runtime_cap: received_at + max_runtime,
+                runtime_cap: None,
                 max_runtime,
                 image_pull: (0, 0),
                 fence,
@@ -717,8 +716,9 @@ impl Supervisor {
                 Attempt {
                     number: found.attempt,
                     deadline: now + found.lease_remaining,
-                    runtime_cap: now + found.runtime_remaining,
-                    max_runtime: Duration::ZERO,
+                    runtime_cap: started.then(|| now + found.runtime_remaining),
+                    // One still getting ready has all of its time left, and it starts when the job does.
+                    max_runtime: if started { Duration::ZERO } else { found.runtime_remaining },
                     image_pull: (0, 0),
                     fence,
                     tasks,
@@ -770,13 +770,13 @@ impl Supervisor {
             .collect();
         for (session_id, deadline, runtime_cap, uploading, stopping) in live {
             // The runner enforces the time limit and saves what the job made; this is for one that doesn't.
-            let runtime_cap = runtime_cap + if uploading { SAVE_OUTPUTS_FOR + KILL_MARGIN } else { KILL_MARGIN };
+            let margin = if uploading { SAVE_OUTPUTS_FOR + KILL_MARGIN } else { KILL_MARGIN };
             if now >= deadline {
                 // Only the minutes that ended inside the lease; nothing after it, ever.
                 self.report_minutes(session_id, deadline);
                 tracing::warn!(%session_id, "the lease ran out before it was renewed; the work is stopped");
                 self.end(session_id, SessionState::LeaseExpired, Some(("lease_expired", "the lease ran out")), None);
-            } else if now >= runtime_cap {
+            } else if runtime_cap.is_some_and(|cap| now >= cap + margin) {
                 tracing::warn!(%session_id, "the attempt reached its maximum runtime; the work is stopped");
                 self.end(
                     session_id,
@@ -920,7 +920,8 @@ impl Supervisor {
                 if state == SessionState::Running && attempt.running_since.is_none() {
                     let now = self.clock.now();
                     attempt.running_since = Some(now);
-                    attempt.runtime_cap = attempt.runtime_cap.max(now + attempt.max_runtime);
+                    let cap = now + attempt.max_runtime;
+                    attempt.runtime_cap = Some(attempt.runtime_cap.map_or(cap, |held| held.max(cap)));
                     attempt.image_pull = (0, 0);
                 }
                 self.queue_status(tagged.session_id, None, None);

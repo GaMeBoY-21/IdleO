@@ -340,6 +340,33 @@ async fn a_job_past_its_maximum_runtime_is_killed_and_ends_timed_out() {
     assert_eq!(container.signals(), ["KILL"]);
 }
 
+/// Getting a job ready is nobody's time (ADR 0097): its maximum runtime starts when it does.
+#[tokio::test]
+async fn a_jobs_time_doesnt_include_staging_its_files() {
+    let rig = rig();
+    let upload = "uploads/0190f3a2-0000-7000-8000-00000000000a/files/";
+    rig.storage.put(&format!("{upload}data.bin"), b"abcd");
+    *rig.storage.download_takes.lock().unwrap() = Duration::from_millis(1500);
+    let mut short = start(1);
+    short.spec.max_runtime_secs = 1;
+    short.grants.read = Some(grant(&[upload], false));
+    short.inputs =
+        vec![InputFile { prefix: upload.to_owned(), name: "data.bin".to_owned(), size_bytes: 4, slot: "d".to_owned() }];
+    rig.registry.start(short).unwrap();
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    let preparing = &rig.registry.list()[0];
+    assert!(preparing.ended.is_none(), "longer than the job may run, and still getting ready: {preparing:?}");
+    assert_eq!(preparing.runtime_remaining_secs, 1, "all of its time is left");
+
+    let container = rig.machine.container().await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert!(rig.registry.list()[0].ended.is_none(), "it has only just started");
+    let ended = rig.ended(1).await;
+
+    assert_eq!(failed_code(&ended), code::TIMED_OUT);
+    assert_eq!(container.signals(), ["KILL"]);
+}
+
 #[tokio::test]
 async fn a_lease_nobody_renews_kills_the_job_and_one_that_is_renewed_keeps_it_running() {
     let rig = rig();

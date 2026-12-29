@@ -410,11 +410,13 @@ pub struct MemoryStorage {
     pub objects: Objects,
     /// How many times fresh grants have replaced the first.
     pub refreshed: Arc<AtomicU64>,
+    /// How long each download through a read grant takes.
+    pub download_takes: Mutex<Duration>,
 }
 
 impl MemoryStorage {
     pub fn new() -> Arc<Self> {
-        Arc::new(Self { objects: Objects::default(), refreshed: Arc::default() })
+        Arc::new(Self { objects: Objects::default(), refreshed: Arc::default(), download_takes: Mutex::default() })
     }
 
     pub fn put(&self, key: &str, body: &[u8]) {
@@ -448,8 +450,10 @@ impl Storage for MemoryStorage {
             &grants.attempt.prefixes.iter().map(String::as_str).collect::<Vec<_>>(),
             true,
         );
+        let takes = *self.download_takes.lock().unwrap();
         let read = grants.read.as_ref().map(|wire| {
             MemoryStore::new(&self.objects, &wire.prefixes.iter().map(String::as_str).collect::<Vec<_>>(), false)
+                .slowly(takes)
         });
         let refreshed = Arc::clone(&self.refreshed);
         Ok(Opened {

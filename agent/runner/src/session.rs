@@ -91,7 +91,10 @@ struct State {
     latest_log_seq: i32,
     running_since: Option<Duration>,
     lease_deadline: Duration,
-    runtime_deadline: Duration,
+    /// When `max_runtime` ends the job; none until it runs, so getting it ready is nobody's time.
+    runtime_deadline: Option<Duration>,
+    /// `max_runtime`, for what an attempt that isn't running yet has left of it: all of it.
+    max_runtime: Duration,
     agent: AgentNotes,
 }
 
@@ -173,7 +176,7 @@ impl Watch {
         if now >= state.lease_deadline {
             return Some(Interrupt::LeaseLapsed);
         }
-        if now >= state.runtime_deadline {
+        if state.runtime_deadline.is_some_and(|deadline| now >= deadline) {
             return Some(Interrupt::TimedOut);
         }
         drop(state);
@@ -306,7 +309,10 @@ impl Registry {
                     latest_log_seq: state.latest_log_seq,
                     running_for_secs: state.running_since.map_or(0, |since| now.saturating_sub(since).as_secs()),
                     lease_remaining_secs: state.lease_deadline.saturating_sub(now).as_secs(),
-                    runtime_remaining_secs: state.runtime_deadline.saturating_sub(now).as_secs(),
+                    runtime_remaining_secs: state
+                        .runtime_deadline
+                        .map_or(state.max_runtime, |deadline| deadline.saturating_sub(now))
+                        .as_secs(),
                     agent: state.agent.clone(),
                 }
             })
@@ -341,7 +347,8 @@ impl Registry {
                 latest_log_seq: 0,
                 running_since: None,
                 lease_deadline: now + Duration::from_secs(u64::from(start.lease_ttl_secs)),
-                runtime_deadline: now + Duration::from_secs(start.spec.max_runtime_secs),
+                runtime_deadline: None,
+                max_runtime: Duration::from_secs(start.spec.max_runtime_secs),
                 agent: start.agent.clone(),
             }),
             stop,
@@ -693,11 +700,6 @@ impl Registry {
             return ended;
         }
         timings.image = mark.elapsed();
-        // The download is neither charged (minute 0 is when the job starts) nor counted against the job's maximum runtime.
-        {
-            let mut state = emitter.entry.state();
-            state.runtime_deadline += timings.image;
-        }
         let mark = std::time::Instant::now();
         let key = format!("{}-{}", start.session, start.attempt);
         let scratch = match step!(self.machine.make_scratch(&key, start.spec.scratch_mb)) {
@@ -767,7 +769,13 @@ impl Registry {
         tracing::info!(session = %start.session, attempt = start.attempt, ?timings, "an attempt's container is running");
         *held.timings.lock().unwrap_or_else(PoisonError::into_inner) = Some(timings);
 
-        emitter.entry.state().running_since = Some(self.clock.now());
+        {
+            // The job's time starts now that it does.
+            let now = self.clock.now();
+            let mut state = emitter.entry.state();
+            state.running_since = Some(now);
+            state.runtime_deadline = Some(now + state.max_runtime);
+        }
         emitter.phase(Phase::Running);
         self.watch_job(emitter, watch, start, attempt_store, &scratch, &container, log).await
     }
