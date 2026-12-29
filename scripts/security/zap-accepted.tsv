@@ -1,3 +1,5 @@
-# ZAP alerts of Medium risk or above that are accepted, each with its finding (private/security/findings.md) and why.
-# plugin id<TAB>alert name<TAB>reason. Reviewed with every change; a new alert fails the nightly scan.
-10055	CSP: style-src unsafe-inline	F-17: Radix sets inline styles; styles cannot run code, and scripts are by hash only
+# ZAP alerts of Medium risk or above that are accepted, each with why. Reviewed with every change; a new alert fails the
+# nightly scan, and so does an accepted one on a page it is not accepted for.
+# plugin id<TAB>alert name<TAB>pages (site:path, comma-separated, or * for any)<TAB>reason
+10055	CSP: style-src unsafe-inline	*	F-17: Radix sets inline styles; styles cannot run code, and scripts are by hash only
+10099	Source Code Disclosure - Python	website:/docs/writing-a-job/	2026-12-29: the page's own published Python example (docs/site/writing-a-job.md), not our source

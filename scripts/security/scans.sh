@@ -7,7 +7,7 @@
 #                                    one in the US, which is closed (ADR 0066), then over /admin/v1 as an Owner
 #   scripts/security/scans.sh zap    ZAP's baseline (passive) scan of the app, the host site, the admin site and the
 #                                    website: no alert of Medium risk or above, but the ones accepted in
-#                                    scripts/security/zap-accepted.tsv, each with its finding and reason
+#                                    scripts/security/zap-accepted.tsv, each with its pages, finding and reason
 #
 # It starts the stack (scripts/e2e/agent-online.sh --keep-running) unless one answers already, scans, and stops what
 # it started. Reports go to private/security/scans/ (the workflow uploads them). Both tools are pinned by digest.
@@ -163,19 +163,27 @@ for site in app:3000 host:3003 admin:3004 website:3002; do
     fail "ZAP couldn't scan $name: $out/$name.txt"
 done
 python3 - "$out" "$root/scripts/security/zap-accepted.tsv" <<'PY'
-import json, sys
+import json, sys, urllib.parse
 out, accepted_file = sys.argv[1], sys.argv[2]
 accepted = {}
 for line in open(accepted_file):
     if line.strip() and not line.startswith("#"):
-        plugin, name, reason = line.rstrip("\n").split("\t")
-        accepted[(plugin, name)] = reason
+        plugin, name, pages, reason = line.rstrip("\n").split("\t")
+        accepted[(plugin, name)] = set(pages.split(","))
+# An alert passes only if it's accepted on every page ZAP found it on.
+def is_accepted(site, alert):
+    pages = accepted.get((alert["pluginid"], alert["name"]), set())
+    if "*" in pages:
+        return True
+    on = alert.get("instances") or []
+    return len(on) == int(alert["count"]) > 0 and all(f'{site}:{urllib.parse.urlsplit(i["uri"]).path}' in pages for i in on)
 found = []
 for site in ("app", "host", "admin", "website"):
     for target in json.load(open(f"{out}/{site}.json"))["site"]:
         for alert in target["alerts"]:
-            if int(alert["riskcode"]) >= 2 and (alert["pluginid"], alert["name"]) not in accepted:
-                found.append(f'{site}: {alert["pluginid"]} {alert["name"]} ({alert["riskdesc"]})')
+            if int(alert["riskcode"]) >= 2 and not is_accepted(site, alert):
+                where = ", ".join(sorted({urllib.parse.urlsplit(i["uri"]).path for i in alert.get("instances") or []}))
+                found.append(f'{site}: {alert["pluginid"]} {alert["name"]} ({alert["riskdesc"]}) on {where}')
 if found:
     sys.exit("scans: FAIL: alerts of Medium risk or above:\n  " + "\n  ".join(sorted(set(found))))
 print("scans: PASS: no alert of Medium risk or above but the accepted ones")
