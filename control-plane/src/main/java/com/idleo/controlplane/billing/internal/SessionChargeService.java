@@ -24,6 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
  * shrinks by the charge, the ledger transaction posts, and the hold is topped back up. Shrinking first keeps the
  * wallet's reservation within its balance at every step, which the database insists on.
  *
+ * <p>A host's share is rounded down to its minor unit, and what that leaves is carried to the laptop's next settlement,
+ * in this session or another (ADR 0098, {@link HostRemainders}).
+ *
  * <p>A host in another currency than the renter (ADR 0066) is credited in its own, at the rate the booking locked: the
  * transaction carries the conversion, and our margin is its own line.
  *
@@ -43,6 +46,7 @@ class SessionChargeService implements SessionCharges {
     private final Clock clock;
     private final Gst gst;
     private final ExchangeRates rates;
+    private final HostRemainders remainders;
 
     SessionChargeService(
             Ledger ledger,
@@ -51,7 +55,9 @@ class SessionChargeService implements SessionCharges {
             LegalSettings legal,
             Clock clock,
             Gst gst,
-            ExchangeRates rates) {
+            ExchangeRates rates,
+            HostRemainders remainders) {
+        this.remainders = remainders;
         this.rates = rates;
         this.gst = gst;
         this.legal = legal;
@@ -78,8 +84,13 @@ class SessionChargeService implements SessionCharges {
         var entries = new ArrayList<LedgerEntry>();
         var hosts = new ArrayList<HostShare>();
         var conversions = new Conversions(amount);
+        // Every laptop's row first, in one order, and then the wallet: a refund takes them in the same order.
+        charge.parts().stream()
+                .sorted(Comparator.comparing(Part::hostId))
+                .forEach(part ->
+                        remainders.lock(part.hostId(), part.hostCurrency().getCurrencyCode()));
         for (var part : charge.parts()) {
-            var shared = share(part);
+            var shared = share(charge.txnId(), part);
             amount = amount.plus(shared.amount());
             hostShare = hostShare.plus(shared.share());
             margin = margin.plus(shared.margin());
@@ -116,48 +127,98 @@ class SessionChargeService implements SessionCharges {
         return new Charged(paid, hostShare, commission, List.copyOf(hosts));
     }
 
-    /** Six-thousandths of a minor unit: a sixtieth of one, a percent at a time. */
-    private static final long SHARE_UNITS = 60L * 100;
-
     /**
-     * What a host earns of its part: its minutes' worth less our commission, to the minor unit, in its own currency, and
-     * never more than the renter was charged for them. The rest is carried to its next part.
+     * What a host earns of its part: its minutes' worth less our commission, with what's carried for its laptop, to the
+     * minor unit, in its own currency, and never more than the renter was charged for them. The rest is carried on.
      */
-    private HostShare share(Part part) {
-        long due = Math.addExact(Math.multiplyExact(part.worthSixtieths(), 100 - commissionPercent), part.carried());
-        var earned = Money.of(due / SHARE_UNITS, part.hostCurrency());
+    private HostShare share(UUID txnId, Part part) {
+        var currency = part.hostCurrency().getCurrencyCode();
+        // What an earlier release carried on the session itself is taken in here, once.
+        long entitled =
+                Math.addExact(Math.multiplyExact(part.worthSixtieths(), 100 - commissionPercent), part.carried());
+        var applied = remainders.change(txnId, part.hostId(), currency);
+        long held = remainders.lock(part.hostId(), currency);
+        long due = Math.addExact(
+                entitled, applied.map(change -> held - change.delta()).orElse(held));
+        var earned = Money.of(Math.max(0, Math.floorDiv(due, HostRemainders.UNITS)), part.hostCurrency());
+        Money share;
+        var margin = part.amount().none();
         if (part.hostCurrency().equals(part.amount().currency())) {
             earned = earned.min(part.amount());
-            return new HostShare(
+            share = earned;
+        } else {
+            var quote = quote(part.quoteId());
+            var renterCurrency = part.amount().currency();
+            share = quote.convert(earned, renterCurrency);
+            if (share.isGreaterThan(part.amount())) {
+                earned = quote.convert(part.amount(), part.hostCurrency(), RoundingMode.DOWN);
+                share = quote.convert(earned, renterCurrency).min(part.amount());
+            }
+            if (share.isZero()) {
+                // Worth less than the renter's currency can say: all of it waits for the host's next part.
+                earned = earned.none();
+            }
+            var worth = quote.convert(HourlyPrice.roundUp(part.worthSixtieths(), part.hostCurrency()), renterCurrency);
+            margin = part.amount().minus(worth).orNone().min(part.amount().minus(share));
+        }
+        if (applied.isEmpty()) {
+            remainders.record(
+                    txnId,
                     part.hostId(),
-                    part.amount(),
-                    earned,
-                    earned,
-                    part.amount().none(),
-                    null,
-                    due - earned.minorUnits() * SHARE_UNITS);
+                    currency,
+                    new HostRemainders.Change(
+                            entitled,
+                            part.amount().minorUnits(),
+                            entitled - Math.multiplyExact(earned.minorUnits(), HostRemainders.UNITS)));
         }
-        var quote = quote(part.quoteId());
-        var renterCurrency = part.amount().currency();
-        var share = quote.convert(earned, renterCurrency);
-        if (share.isGreaterThan(part.amount())) {
-            earned = quote.convert(part.amount(), part.hostCurrency(), RoundingMode.DOWN);
-            share = quote.convert(earned, renterCurrency).min(part.amount());
-        }
-        if (share.isZero()) {
-            // Worth less than the renter's currency can say: all of it waits for the host's next part.
-            earned = earned.none();
-        }
-        var worth = quote.convert(HourlyPrice.roundUp(part.worthSixtieths(), part.hostCurrency()), renterCurrency);
-        var margin = part.amount().minus(worth).orNone().min(part.amount().minus(share));
         return new HostShare(
                 part.hostId(),
                 part.amount(),
                 share,
                 earned,
                 margin,
-                part.quoteId(),
-                due - earned.minorUnits() * SHARE_UNITS);
+                part.hostCurrency().equals(part.amount().currency()) ? null : part.quoteId());
+    }
+
+    /**
+     * A waived part takes back its share of what was carried with it (ADR 0098), so that what a laptop has been paid and
+     * what's carried for it always come to its share of the minutes that stand.
+     */
+    private void takeBackFractions(UUID txnId, List<RefundPart> parts) {
+        var back = new TreeMap<UUID, TreeMap<String, HostRemainders.Change>>();
+        for (var part : parts) {
+            var settlement = part.settlement();
+            if (settlement == null) {
+                continue;
+            }
+            var currency = part.earned().currencyCode();
+            var charged = remainders.change(settlement, part.hostId(), currency).orElse(null);
+            if (charged == null) {
+                continue;
+            }
+            long refunded = part.host().plus(part.platform()).minorUnits();
+            long entitled = refunded >= charged.amount()
+                    ? charged.entitled()
+                    : Math.floorDiv(Math.multiplyExact(charged.entitled(), refunded), charged.amount());
+            var change = new HostRemainders.Change(
+                    -entitled,
+                    -refunded,
+                    Math.multiplyExact(part.earned().minorUnits(), HostRemainders.UNITS) - entitled);
+            back.computeIfAbsent(part.hostId(), id -> new TreeMap<>())
+                    .merge(
+                            currency,
+                            change,
+                            (one, other) -> new HostRemainders.Change(
+                                    one.entitled() + other.entitled(),
+                                    one.amount() + other.amount(),
+                                    one.delta() + other.delta()));
+        }
+        back.forEach((hostId, currencies) -> currencies.forEach((currency, change) -> {
+            remainders.lock(hostId, currency);
+            if (remainders.change(txnId, hostId, currency).isEmpty()) {
+                remainders.record(txnId, hostId, currency, change);
+            }
+        }));
     }
 
     private ExchangeRates.Quote quote(@Nullable UUID quoteId) {
@@ -279,6 +340,7 @@ class SessionChargeService implements SessionCharges {
         if (!total.isPositive()) {
             return;
         }
+        takeBackFractions(txnId, parts);
         var entries = new ArrayList<LedgerEntry>();
         hosts.forEach((hostId, earned) -> {
             if (earned.isPositive()) {

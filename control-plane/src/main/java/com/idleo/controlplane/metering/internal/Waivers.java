@@ -48,7 +48,7 @@ class Waivers {
     private final ExchangeRates rates;
 
     /** A settlement's part for the lost host, how many minutes it charged, and how many of those are given back. */
-    private record Charged(SessionCharges.HostShare part, int partMinutes, int minutes) {}
+    private record Charged(UUID txnId, SessionCharges.HostShare part, int partMinutes, int minutes) {}
 
     Waivers(MeteredSessions sessions, SessionCharges charges, JdbcClient jdbc, ExchangeRates rates) {
         this.rates = rates;
@@ -166,7 +166,7 @@ class Waivers {
         var parts = new ArrayList<SessionCharges.RefundPart>();
         int refundedMinutes = 0;
         var settled = jdbc.sql("""
-                        select p.host_id, p.amount_paise, p.host_share_paise, p.minutes as part_minutes,
+                        select p.txn_id, p.host_id, p.amount_paise, p.host_share_paise, p.minutes as part_minutes,
                                coalesce(p.host_earned, p.host_share_paise) as host_earned,
                                coalesce(p.host_currency, s.currency) as host_currency, p.fx_margin_paise,
                                p.fx_quote_id, s.currency, count(*) as minutes
@@ -181,14 +181,14 @@ class Waivers {
                 .param("attempt", attempt)
                 .param("hostId", lost.hostId())
                 .query((rs, n) -> new Charged(
+                        rs.getObject("txn_id", UUID.class),
                         new SessionCharges.HostShare(
                                 rs.getObject("host_id", UUID.class),
                                 Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
                                 Money.of(rs.getLong("host_share_paise"), rs.getString("currency")),
                                 Money.of(rs.getLong("host_earned"), rs.getString("host_currency")),
                                 Money.of(rs.getLong("fx_margin_paise"), rs.getString("currency")),
-                                rs.getObject("fx_quote_id", UUID.class),
-                                0),
+                                rs.getObject("fx_quote_id", UUID.class)),
                         rs.getInt("part_minutes"),
                         rs.getInt("minutes")))
                 .list();
@@ -197,9 +197,10 @@ class Waivers {
             var refund = refundOf(charged.part(), charged.partMinutes(), charged.minutes(), lost.price());
             if (refund.isPositive()) {
                 parts.add(refundPart(
-                        charged.part(),
-                        refund,
-                        quoteId == null ? null : rates.quote(quoteId).orElseThrow()));
+                                charged.part(),
+                                refund,
+                                quoteId == null ? null : rates.quote(quoteId).orElseThrow())
+                        .of(charged.txnId()));
                 refundedMinutes += charged.minutes();
             }
         }

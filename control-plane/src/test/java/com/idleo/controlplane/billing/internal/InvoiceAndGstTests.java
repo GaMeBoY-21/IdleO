@@ -55,6 +55,9 @@ class InvoiceAndGstTests {
     static final String KARNATAKA_GSTIN = "29AAGCB7383J1Z4";
 
     @Autowired
+    HostRemainders remainders;
+
+    @Autowired
     MockMvc mvc;
 
     @Autowired
@@ -241,7 +244,8 @@ class InvoiceAndGstTests {
         long[] paid = new long[2];
         int i = 0;
         for (var gst : List.of(off, on)) {
-            var service = new SessionChargeService(ledger, reservations, 20, legal, clock, gst, TestRates.none());
+            var service =
+                    new SessionChargeService(ledger, reservations, 20, legal, clock, gst, TestRates.none(), remainders);
             var renter = renterIn("29");
             var host = UUID.randomUUID();
             var lot = ledger.openLot(
@@ -285,7 +289,8 @@ class InvoiceAndGstTests {
     @Test
     void perTopUpBoughtCreditCarriesItsGstAsItsSpentAndAnEmptiedLotHasCarriedExactlyIt() throws Exception {
         var gst = new Gst(with(KARNATAKA_GSTIN, LegalSettings.InvoiceMode.PER_TOPUP), jdbc);
-        var service = new SessionChargeService(ledger, reservations, 20, legal, clock, gst, TestRates.none());
+        var service =
+                new SessionChargeService(ledger, reservations, 20, legal, clock, gst, TestRates.none(), remainders);
         var renter = renterIn("29");
         // A ₹100 top-up: ₹84.75 before GST, ₹15.25 of GST owed now, against the lot.
         var lot = ledger.openLot(
@@ -412,7 +417,8 @@ class InvoiceAndGstTests {
     void monthlyUsageATopUpGetsAReceiptAndTheMonthsCreditUsedATaxInvoice() throws Exception {
         var gst = new Gst(with(KARNATAKA_GSTIN, LegalSettings.InvoiceMode.MONTHLY_USAGE), jdbc);
         var invoices = invoices(gst);
-        var service = new SessionChargeService(ledger, reservations, 20, legal, clock, gst, TestRates.none());
+        var service =
+                new SessionChargeService(ledger, reservations, 20, legal, clock, gst, TestRates.none(), remainders);
         var renter = renterIn("29");
         var receipt = new TransactionTemplate(transactionManager)
                 .execute(status -> invoices.forTopUp(topUp(renter.id(), 20_000), null));

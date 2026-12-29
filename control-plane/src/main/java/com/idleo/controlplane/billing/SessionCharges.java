@@ -21,7 +21,8 @@ public interface SessionCharges {
      * @param amount in the renter's currency, already rounded
      * @param worthSixtieths in sixtieths of a minor unit of {@code hostCurrency}, exact: its minutes times its price an hour
      * @param quoteId the quote the booking locked, when the two currencies differ
-     * @param carried what the host's earlier parts of this session left below a minor unit ({@link HostShare#carried})
+     * @param carried what an earlier release left below a minor unit on this session, in six-thousandths of one; the
+     *     ledger carries each laptop's fraction itself now (ADR 0098)
      */
     record Part(
             UUID hostId,
@@ -52,7 +53,6 @@ public interface SessionCharges {
      * @param share the host's share in the renter's currency, at the reference rate
      * @param earned the same in the host's currency, which its payable was credited
      * @param margin our margin on the conversion, out of what's left of {@code amount} after the share
-     * @param carried what's left of the host's share below a minor unit, in six-thousandths of one, for its next part
      */
     record HostShare(
             UUID hostId,
@@ -60,12 +60,11 @@ public interface SessionCharges {
             Money share,
             Money earned,
             Money margin,
-            @Nullable UUID quoteId,
-            long carried) {
+            @Nullable UUID quoteId) {
 
         /** A part whose host earns in the renter's currency. */
         public HostShare(UUID hostId, Money amount, Money share) {
-            this(hostId, amount, share, share, amount.none(), null, 0);
+            this(hostId, amount, share, share, amount.none(), null);
         }
     }
 
@@ -83,6 +82,7 @@ public interface SessionCharges {
      *
      * @param host the host's part in the renter's currency, and {@code earned} the same in the host's own
      * @param platform ours, {@code margin} of it from the conversion's margin
+     * @param settlement the settlement's ledger transaction whose minutes are given back, when known
      */
     record RefundPart(
             UUID hostId,
@@ -90,11 +90,21 @@ public interface SessionCharges {
             Money platform,
             Money earned,
             Money margin,
-            @Nullable UUID quoteId) {
+            @Nullable UUID quoteId,
+            @Nullable UUID settlement) {
+
+        public RefundPart(UUID hostId, Money host, Money platform, Money earned, Money margin, @Nullable UUID quoteId) {
+            this(hostId, host, platform, earned, margin, quoteId, null);
+        }
 
         /** A part whose host earned in the renter's currency. */
         public RefundPart(UUID hostId, Money host, Money platform) {
             this(hostId, host, platform, host, platform.none(), null);
+        }
+
+        /** The same, saying which settlement it gives back. */
+        public RefundPart of(UUID settlementTxn) {
+            return new RefundPart(hostId, host, platform, earned, margin, quoteId, settlementTxn);
         }
     }
 

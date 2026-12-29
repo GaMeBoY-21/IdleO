@@ -39,7 +39,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class WaiverTests {
 
     private static final Duration MINUTE = Duration.ofMinutes(1);
-    private static final UUID HOST = UUID.randomUUID();
+    /** Each test has its own laptop: what rounding carries for one is its alone (ADR 0098). */
+    private final UUID host = UUID.randomUUID();
 
     @Autowired
     ApplicationContext context;
@@ -92,9 +93,9 @@ class WaiverTests {
         var sessionId = UUID.randomUUID();
         TestCredit.grant(context, renterId, 10_000);
         sessions.put(
-                new MeteredSessions.Session(sessionId, renterId, Paise.of(100_000), startedAt, 1, HOST, true),
+                new MeteredSessions.Session(sessionId, renterId, Paise.of(100_000), startedAt, 1, host, true),
                 new MeteredSessions.Attempt(
-                        1, HOST, TestRates.inr(2), TestRates.inr(2), null, 0, startedAt, startedAt, null));
+                        1, host, TestRates.inr(2), TestRates.inr(2), null, 0, startedAt, startedAt, null));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions"
                         + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at, turn_at)"
@@ -181,7 +182,7 @@ class WaiverTests {
                         fixture.sessionId(), fixture.renterId(), Paise.of(100_000), startedAt, 2, other, true),
                 new MeteredSessions.Attempt(
                         1,
-                        HOST,
+                        host,
                         TestRates.inr(2),
                         TestRates.inr(2),
                         null,
@@ -258,7 +259,7 @@ class WaiverTests {
                                 + " group by host_id",
                         fixture.sessionId()))
                 .extracting(row -> row.get("host_id") + ":" + row.get("minutes"))
-                .containsExactlyInAnyOrder(HOST + ":7", other + ":5");
+                .containsExactlyInAnyOrder(host + ":7", other + ":5");
     }
 
     @Test
@@ -295,19 +296,19 @@ class WaiverTests {
 
     @Test
     void aRefundReversesAPartInItsOwnProportions() {
-        var part = new SessionCharges.HostShare(HOST, Paise.of(20), Paise.of(16));
+        var part = new SessionCharges.HostShare(host, Paise.of(20), Paise.of(16));
 
         assertThat(Waivers.refundPart(part, Paise.of(20), null))
                 .as("the whole part: exactly what each was credited")
-                .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.of(16), Paise.of(4)));
+                .isEqualTo(new SessionCharges.RefundPart(host, Paise.of(16), Paise.of(4)));
         assertThat(Waivers.refundPart(part, Paise.of(12), null))
                 .as("12 of 20: the host gives back 9.6, rounded down, the platform the rest")
-                .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.of(9), Paise.of(3)));
+                .isEqualTo(new SessionCharges.RefundPart(host, Paise.of(9), Paise.of(3)));
         assertThat(Waivers.refundPart(part, Paise.ZERO, null))
-                .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.ZERO, Paise.ZERO));
+                .isEqualTo(new SessionCharges.RefundPart(host, Paise.ZERO, Paise.ZERO));
         // 7 paise at 20%: the host got 5, the platform 2; refunding 2 of it takes 1 from each.
-        assertThat(Waivers.refundPart(new SessionCharges.HostShare(HOST, Paise.of(7), Paise.of(5)), Paise.of(2), null))
-                .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.of(1), Paise.of(1)));
+        assertThat(Waivers.refundPart(new SessionCharges.HostShare(host, Paise.of(7), Paise.of(5)), Paise.of(2), null))
+                .isEqualTo(new SessionCharges.RefundPart(host, Paise.of(1), Paise.of(1)));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> Waivers.refundPart(part, Paise.of(21), null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
@@ -325,7 +326,7 @@ class WaiverTests {
                         fixture.sessionId(), fixture.renterId(), Paise.of(100_000), startedAt, 2, other, true),
                 new MeteredSessions.Attempt(
                         1,
-                        HOST,
+                        host,
                         TestRates.inr(2),
                         TestRates.inr(2),
                         null,

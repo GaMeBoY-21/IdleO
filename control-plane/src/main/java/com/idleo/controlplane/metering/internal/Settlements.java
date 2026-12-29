@@ -273,7 +273,7 @@ class Settlements {
                                 (txn_id, host_id, amount_paise, host_share_paise, minutes, host_earned, host_currency,
                                  fx_margin_paise, fx_quote_id, carried)
                             values (:txnId, :hostId, :amount, :share, :minutes, :earned, :hostCurrency, :margin,
-                                    :quoteId, :carried)
+                                    :quoteId, 0)
                             """)
                     .param("txnId", txnId)
                     .param("hostId", host.hostId())
@@ -284,7 +284,6 @@ class Settlements {
                     .param("hostCurrency", host.earned().currencyCode())
                     .param("margin", host.margin().minorUnits())
                     .param("quoteId", host.quoteId())
-                    .param("carried", host.carried())
                     .update();
         }
         jdbc.sql("update metering.metered_sessions set settlements = :number, paid_ahead = :paidAhead"
@@ -296,7 +295,10 @@ class Settlements {
         return charged;
     }
 
-    /** What the host's last part of the session left below a minor unit of its share. */
+    /**
+     * What an earlier release left below a minor unit on the host's last part of the session; billing carries it now
+     * (ADR 0098), and every part written since says 0.
+     */
     private long carried(UUID sessionId, UUID hostId) {
         return jdbc.sql("""
                         select p.carried from metering.settlement_parts p
