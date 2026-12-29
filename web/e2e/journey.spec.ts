@@ -177,10 +177,17 @@ test.describe("on a laptop", () => {
     const created = page.waitForResponse(
       (r) => r.url().endsWith("/v1/sessions") && r.request().method() === "POST",
     );
+    // What was asked for is read on its way out: the app sends a Request made from another, whose body the browser
+    // only shows for a routed request.
+    let sent: unknown = null;
+    await page.route("**/v1/sessions", (route) => {
+      if (route.request().method() === "POST") sent = route.request().postDataJSON();
+      return route.continue();
+    });
     const pressedAt = Date.now();
     await page.getByTestId("request").click();
     const response = await created;
-    const asked = response.request().postDataJSON() as { gpu: string; gpuPricePerHour: number };
+    const asked = sent as { gpu: string; gpuPricePerHour: number };
     const session = (await response.json()) as { id: string };
     await expect(page).toHaveURL(new RegExp(`/session/\\?id=${session.id}`));
     await inState(page, "RUNNING", 120_000);
