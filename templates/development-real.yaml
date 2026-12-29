@@ -52,12 +52,13 @@ templates:
     inputs:
       - name: model
         label: Your model
-        help: Upload the model folder from your laptop, pick it from My files, or paste a Hugging Face link.
+        help: Upload the model folder from your laptop, or pick it from My files.
         kind: folder
-        accepts: [upload, link]
+        accepts: [upload]
         required: true
         max_size_gb: 40
-        # Checked when it's booked, for an upload (a link is checked by the job): a Hugging Face model's folder, or a zip of one.
+        # No link: finetune.py reads the folder that was uploaded. Checked when it's booked: a Hugging Face model's
+        # folder, or a zip of one.
         must_contain:
           - any_of: [config.json]
             max_depth: 2
@@ -68,7 +69,7 @@ templates:
         label: Your training data
         help: A JSONL file, one example a line.
         kind: file
-        accepts: [upload, link]
+        accepts: [upload]
         required: true
         max_size_gb: 10
         accepts_extensions: [.jsonl, .json]
@@ -120,8 +121,8 @@ templates:
     default_max_runtime: 3h
     max_runtime_cap: 12h
     memory_mb: 12288
-    cpu_millicores: 6000
     min_memory_mb: 6000
+    cpu_millicores: 6000
     pids_limit: 512
     scratch_mb: 10240
     checkpoint_interval: 20s # dev: 5m in production
@@ -171,8 +172,8 @@ templates:
     default_max_runtime: 3h
     max_runtime_cap: 12h
     memory_mb: 12288
-    cpu_millicores: 6000
     min_memory_mb: 6000
+    cpu_millicores: 6000
     pids_limit: 512
     scratch_mb: 10240
     checkpoint_interval: 5m

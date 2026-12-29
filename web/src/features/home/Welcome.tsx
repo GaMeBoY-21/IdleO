@@ -27,7 +27,7 @@ const STEPS = [
   },
   {
     title: "Bring your code",
-    detail: "Run your project folder, or fine-tune a model on your data. Upload it, or give a link.",
+    detail: "Run your project folder, or fine-tune a model on your data. Upload it from your laptop.",
   },
   { title: "Get your results", detail: "Watch it run, then download what it made." },
 ];

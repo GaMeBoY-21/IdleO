@@ -83,6 +83,17 @@ class TemplateCatalogTests {
         }
     }
 
+    /** None of our jobs reads an input's link ({@code SESSION_INPUT_<NAME>_URL}), so none is offered one. */
+    @Test
+    void noRealTemplateTakesALinkItsJobWouldNotRead() throws Exception {
+        try (var in = Files.newInputStream(Path.of("../templates/catalog.yaml"))) {
+            assertThat(TemplateCatalog.parse(in).values())
+                    .allSatisfy(template -> assertThat(template.inputs())
+                            .allSatisfy(input ->
+                                    assertThat(input.link()).as(template.id()).isFalse()));
+        }
+    }
+
     @Test
     void theDevelopmentCatalogRunsTheSmokeTestWithTheDevelopmentRunner() throws Exception {
         try (var in = Files.newInputStream(Path.of("../templates/development.yaml"))) {
@@ -575,7 +586,12 @@ class TemplateCatalogTests {
             var a = real.templates().get(realId);
             var b = simulated.templates().get(simulatedId);
             assertThat(a.service()).isEqualTo(b.service());
-            assertThat(a.inputs()).isEqualTo(b.inputs());
+            // The same inputs, but that the real job reads uploads only: the simulated one, which reads nothing, takes
+            // links
+            // too, so the tests can send it one.
+            assertThat(a.inputs())
+                    .usingRecursiveFieldByFieldElementComparatorIgnoringFields("link", "help")
+                    .isEqualTo(b.inputs());
             assertThat(a.questions()).isEqualTo(b.questions());
             assertThat(a.params()).isEqualTo(b.params());
             assertThat(a.budgetChips()).isEqualTo(b.budgetChips());
