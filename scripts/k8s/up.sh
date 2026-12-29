@@ -245,8 +245,20 @@ kubectl -n "$namespace" wait cluster/idleo-database --for=condition=Ready --time
 workloads=(statefulset/idleo-valkey "$control_plane" deployment/idleo-sign-in deployment/idleo-storage deployment/idleo-mail)
 [[ "$load" == true ]] || workloads+=(deployment/idleo-web deployment/idleo-scanner)
 for workload in "${workloads[@]}"; do
-  kubectl -n "$namespace" rollout status "$workload" --timeout=10m >/dev/null ||
-    fail "$workload isn't ready; kubectl -n $namespace describe $workload says why"
+  kubectl -n "$namespace" rollout status "$workload" --timeout=10m >/dev/null || {
+    # A run in CI leaves only these files behind: why it isn't ready goes into them.
+    {
+      kubectl -n "$namespace" get pods -o wide
+      kubectl -n "$namespace" describe "$workload"
+      for pod in $(kubectl -n "$namespace" get pods -o name | grep "/${workload#*/}-"); do
+        echo "== $pod"
+        kubectl -n "$namespace" describe "$pod"
+        kubectl -n "$namespace" logs "$pod" --all-containers --tail=200
+        kubectl -n "$namespace" logs "$pod" --all-containers --previous --tail=200
+      done
+    } >>"$logs/up.log" 2>&1 || true
+    fail "$workload isn't ready; see private/k8s/logs/up.log, or kubectl -n $namespace describe $workload"
+  }
 done
 kubectl -n "$namespace" wait certificate/idleo-tls --for=condition=Ready --timeout=120s >/dev/null ||
   fail "the Gateway's certificate wasn't issued; kubectl -n $namespace describe certificate idleo-tls"
