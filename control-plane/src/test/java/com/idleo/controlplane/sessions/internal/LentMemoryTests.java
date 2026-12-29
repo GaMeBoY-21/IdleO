@@ -62,6 +62,18 @@ class LentMemoryTests {
         }
     }
 
+    /**
+     * A new install's disk limit is 40 GB at least, and the Linux space and the job image take about 21 GB of it (ADR
+     * 0096): a fine-tune of a 4 GB model on 1 GB of examples has to fit in what's left.
+     */
+    @Test
+    void aFineTuneFitsOnANewInstallsDiskLimit() throws IOException {
+        try (var in = Files.newInputStream(Path.of("../templates/catalog.yaml"))) {
+            var fineTune = TemplateCatalog.parse(in).get("fine-tune-qlora");
+            assertThat(SessionDisk.neededMb(fineTune, 5L << 30)).isLessThanOrEqualTo((40 - 21) * 1024);
+        }
+    }
+
     private static SchedulableHosts.Candidate laptop(SchedulableHosts.Facts facts) {
         return new SchedulableHosts.Candidate(
                 UUID.randomUUID(),
