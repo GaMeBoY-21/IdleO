@@ -520,6 +520,10 @@ pub struct HelloAnswer {
     /// Whether it gives a job its secrets ([`Start::secrets`]); an older runner would start the job without them.
     #[serde(default)]
     pub takes_secrets: bool,
+    /// The memory Linux has, in MB (`MemTotal`): what every job's memory comes out of, whatever Windows has. 0 when it
+    /// couldn't be read, and from an older runner.
+    #[serde(default)]
+    pub memory_mb: u64,
 }
 
 /// One check of a self-check.

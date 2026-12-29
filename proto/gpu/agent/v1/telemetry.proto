@@ -52,14 +52,22 @@ message MachineInfo {
   // The size, in MB, of the disk where sessions' scratch folders and staged
   // inputs go. Zero when it couldn't be read.
   uint32 disk_mb = 4;
-  // The most of the machine's memory its owner lets one job use, in MB: the
-  // agent declines an offer that needs more. Zero when it isn't known, which
-  // means no limit.
+  // The most memory one job gets, in MB: the owner's share of the machine's,
+  // held to what its Linux side has, less what Linux keeps. The agent declines
+  // an offer that needs more. An agent older than linux_memory_mb sends the
+  // share alone. Zero when it isn't known, which means no limit.
   uint32 job_memory_mb = 5;
   // The agent gives a job the renter's secrets (Credentials.secrets). False
   // from an older one, which would start the job without them: a session that
   // needs a secret is never offered to it.
   bool takes_job_secrets = 6;
+  // The memory the Linux side that runs jobs has, in MB. Zero until the job
+  // runner has said, and from agents older than this field, which don't count
+  // it: the control plane then takes it to be half of memory_mb.
+  uint32 linux_memory_mb = 7;
+  // The most disk the owner lets the Linux side use, in GB. Zero from agents
+  // older than this field.
+  uint32 disk_limit_gb = 8;
 }
 
 // One GPU's readings at heartbeat time.
@@ -110,6 +118,10 @@ message Heartbeat {
   // finishes. False on a development machine, and from agents older than this
   // field.
   bool mirrored_network = 8;
+  // What Hello said of the machine, sent again when it has changed since: the
+  // owner changed a limit, or the job runner said what Linux has. Absent
+  // otherwise, and from agents older than this field.
+  MachineInfo machine = 9;
 }
 
 // What an owner must update before the machine takes a session.

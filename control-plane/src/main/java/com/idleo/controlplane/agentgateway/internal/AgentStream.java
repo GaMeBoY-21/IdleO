@@ -615,6 +615,9 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
         } catch (RuntimeException valkeyDown) {
             services.metrics().heartbeat("not_recorded");
         }
+        if (heartbeat.hasMachine()) {
+            services.reports().recordMachine(hostId, AgentMessages.machine(heartbeat.getMachine()));
+        }
         recordSeenAtMostOncePerMinute();
         reportLogProgress(heartbeat);
         reportImagePulls(heartbeat);

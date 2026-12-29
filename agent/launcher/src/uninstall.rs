@@ -267,6 +267,7 @@ mod tests {
             version: String::new(),
             updated_to: None,
             other_linux: Vec::new(),
+            linux_memory_mb: None,
             update_notice: None,
             prefetch: None,
         }

@@ -454,6 +454,7 @@ pub(crate) mod tests {
             version: "0.2.0".to_owned(),
             updated_to: None,
             other_linux: Vec::new(),
+            linux_memory_mb: None,
             update_notice: None,
         }
     }

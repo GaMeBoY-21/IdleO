@@ -445,7 +445,11 @@ impl Manager {
         let largest_gpu_vram_mb = gpus.iter().map(|gpu| gpu.vram_mb).max().unwrap_or(0);
         let (outbound, requests) = mpsc::channel(16);
         let takes_job_secrets = self.options.runner.as_ref().is_some_and(|runner| runner.takes_secrets());
-        let machine = system::machine(&self.options.data_dir, &self.options.host.settings().limits, takes_job_secrets);
+        let limits = self.options.host.settings().limits;
+        let linux_mb = self.options.runner.as_ref().and_then(|runner| runner.linux_memory_mb());
+        let machine = system::machine(&self.options.data_dir, &limits, linux_mb, takes_job_secrets);
+        // What the control plane was last told of what may change while we're connected.
+        let mut told = (limits.max_memory_percent, limits.max_disk_gb, linux_mb);
         let hello = Hello {
             host_minimums_version: self.options.minimums.as_ref().map(|held| held.version()).unwrap_or_default(),
             ..hello(
@@ -518,6 +522,14 @@ impl Manager {
                 // isn't back yet that fails and the usual backoff takes over, so it never hammers the server.
                 Ok(()) = woke.changed() => return Outcome::Renewed,
                 _ = heartbeats.tick() => {
+                    // The owner changed what jobs get or the disk limit, or the runner has now said what Linux has.
+                    let limits = self.options.host.settings().limits;
+                    let linux_mb = self.options.runner.as_ref().and_then(|runner| runner.linux_memory_mb());
+                    let now_told = (limits.max_memory_percent, limits.max_disk_gb, linux_mb);
+                    let machine = (now_told != told).then(|| {
+                        told = now_told;
+                        system::machine(&self.options.data_dir, &limits, linux_mb, takes_job_secrets)
+                    });
                     let heartbeat = Heartbeat {
                         gpus: self.readings.summarise().into_iter().map(|r| GpuTelemetry {
                             uuid: r.uuid,
@@ -534,6 +546,7 @@ impl Manager {
                         cached_images: self.options.host.cached_images(),
                         out_of_date: self.options.host.out_of_date().into(),
                         mirrored_network: self.options.host.mirrored_network(),
+                        machine,
                     };
                     // A send fails only once the stream has ended; the next read says why.
                     let _ = outbound.send(envelope(AgentBody::Heartbeat(heartbeat))).await;
@@ -579,7 +592,10 @@ impl Manager {
                         // The host's own heat limit counts when it is lower than the control plane's.
                         let temp_cap_c = policy.gpu_temp_cap_c.min(i32::try_from(limits.max_gpu_temp_c).unwrap_or(i32::MAX));
                         let memory_cap_mb = crate::system::total_memory_mb()
-                            .map(|total| i32::try_from(limits.memory_to_offer_mb(total)).unwrap_or(i32::MAX));
+                            .map(|total| {
+                                let linux_mb = self.options.runner.as_ref().and_then(|runner| runner.linux_memory_mb());
+                                i32::try_from(limits.memory_to_offer_mb(total, linux_mb)).unwrap_or(i32::MAX)
+                            });
                         let facts = |vram_needed_mb, memory_needed_mb, expired| OfferFacts {
                             expired,
                             shutting_down: *shutdown.borrow() || updating,

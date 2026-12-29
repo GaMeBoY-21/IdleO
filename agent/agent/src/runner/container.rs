@@ -52,6 +52,8 @@ pub struct ContainerRunner {
     upload_cap: Arc<crate::fair_use::UploadCap>,
     /// The newest abuse blocklist the agent has verified, to hand to the runner whenever it has an older one.
     blocklist: Arc<std::sync::Mutex<Option<SignedBlocklist>>>,
+    /// Where what the runner says Linux has of the laptop's memory is kept.
+    memory: Arc<crate::linux_memory::LinuxMemory>,
 }
 
 impl ContainerRunner {
@@ -66,7 +68,15 @@ impl ContainerRunner {
             awake: None,
             upload_cap: crate::fair_use::UploadCap::floor_only(crate::fair_use::DEFAULT_FLOOR_KBPS),
             blocklist: Arc::default(),
+            memory: Arc::default(),
         }
+    }
+
+    /// Keeps how much memory Linux has in `memory`, each time the runner says.
+    #[must_use]
+    pub fn with_linux_memory(mut self, memory: Arc<crate::linux_memory::LinuxMemory>) -> Self {
+        self.memory = memory;
+        self
     }
 
     /// Shows jobs only `visible` of the machine's cards.
@@ -157,7 +167,10 @@ impl ContainerRunner {
     /// If it can't be reached.
     pub async fn hello(&self) -> Result<HelloAnswer, Failure> {
         match self.link.request(Request::Hello).await? {
-            Answer::Hello(hello) => Ok(hello),
+            Answer::Hello(hello) => {
+                self.memory.record(hello.memory_mb);
+                Ok(hello)
+            }
             other => Err(Failure::new(code::RUNNER_FAILED, format!("unexpected answer {other:?}"))),
         }
     }
@@ -655,16 +668,22 @@ impl SessionRunner for ContainerRunner {
         true
     }
 
+    fn linux_memory_mb(&self) -> Option<u64> {
+        self.memory.mb()
+    }
+
     fn warm(&self) {
         // The runner's first answer after a cold start comes when its distribution is up; asking is what starts it. Once
         // it answers, a newer blocklist than its own is handed over, before the job starts.
         let link = self.link.clone();
         let held = self.blocklist.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let memory = Arc::clone(&self.memory);
         tokio::spawn(async move {
-            if let Ok(Answer::Hello(hello)) = link.request(Request::Hello).await
-                && let Some((file, signature)) = held
-            {
-                hand_over_blocklist(&link, &hello, file, signature).await;
+            if let Ok(Answer::Hello(hello)) = link.request(Request::Hello).await {
+                memory.record(hello.memory_mb);
+                if let Some((file, signature)) = held {
+                    hand_over_blocklist(&link, &hello, file, signature).await;
+                }
             }
         });
         // And nothing is downloaded while a session starts.
@@ -677,8 +696,10 @@ impl SessionRunner for ContainerRunner {
         // The distribution is only woken for a session; one that is up takes the list now.
         if self.is_awake() {
             let link = self.link.clone();
+            let memory = Arc::clone(&self.memory);
             tokio::spawn(async move {
                 if let Ok(Answer::Hello(hello)) = link.request(Request::Hello).await {
+                    memory.record(hello.memory_mb);
                     hand_over_blocklist(&link, &hello, file, signature).await;
                 }
             });
@@ -828,6 +849,7 @@ mod tests {
                                 development: true,
                                 blocklist_version: using.lock().unwrap().clone(),
                                 takes_secrets: takes.load(std::sync::atomic::Ordering::SeqCst),
+                                memory_mb: 7_900,
                             })),
                             Request::Start(_) => match refusing.lock().unwrap().clone() {
                                 Some(failure) => Outcome::Err(failure),

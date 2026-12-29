@@ -234,6 +234,7 @@ fn earnings(heard_minutes_ago: i64) -> Earnings {
     let job = |hours_ago: i64, seconds, paise| RecentJob {
         ended_at: at() - time::Duration::hours(hours_ago),
         seconds,
+        linux_memory_mb: Some(7_900),
         earned_paise: paise,
     };
     Earnings {

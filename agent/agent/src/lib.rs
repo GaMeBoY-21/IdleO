@@ -22,6 +22,7 @@ pub mod gpu_speed;
 pub mod host;
 pub mod limits;
 pub mod link;
+pub mod linux_memory;
 pub mod local;
 pub mod minimums;
 pub mod networking;

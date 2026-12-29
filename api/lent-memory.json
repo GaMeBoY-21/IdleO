@@ -1,0 +1,23 @@
+{
+  "about": "What a job gets of a laptop's memory, and whether each real template is offered: one table, checked in the control plane (LentMemoryTests) and the app (agent/release/src/settings.rs) with the same rows and answers. linux_mb is what the jobs' Linux side has (Windows gives it half); null is an app too old to say. lends_mb is the most one job gets.",
+  "templates": {
+    "fine-tune-qlora": { "least_mb": 6000, "most_mb": 12288 },
+    "run-your-code": { "least_mb": 6000, "most_mb": 12288 },
+    "custom-image": { "least_mb": 6000, "most_mb": 12288 }
+  },
+  "laptops": [
+    { "laptop": "8 GB, half lent", "total_mb": 8100, "share_percent": 50, "linux_mb": 3900, "lends_mb": 2876, "takes": false },
+    { "laptop": "8 GB, most lent", "total_mb": 8100, "share_percent": 90, "linux_mb": 3900, "lends_mb": 2876, "takes": false },
+    { "laptop": "16 GB, half lent", "total_mb": 16200, "share_percent": 50, "linux_mb": 7900, "lends_mb": 6876, "takes": true },
+    { "laptop": "16 GB, most lent", "total_mb": 16200, "share_percent": 90, "linux_mb": 7900, "lends_mb": 6876, "takes": true },
+    { "laptop": "24 GB, half lent", "total_mb": 24400, "share_percent": 50, "linux_mb": 12000, "lends_mb": 10976, "takes": true },
+    { "laptop": "24 GB, most lent", "total_mb": 24400, "share_percent": 90, "linux_mb": 12000, "lends_mb": 10976, "takes": true },
+    { "laptop": "32 GB, half lent", "total_mb": 32600, "share_percent": 50, "linux_mb": 16000, "lends_mb": 14976, "takes": true },
+    { "laptop": "32 GB, most lent", "total_mb": 32600, "share_percent": 90, "linux_mb": 16000, "lends_mb": 14976, "takes": true },
+    { "laptop": "8 GB, half lent, app 0.2.0", "total_mb": 8100, "share_percent": 50, "linux_mb": null, "lends_mb": 3026, "takes": false },
+    { "laptop": "16 GB, half lent, app 0.2.0", "total_mb": 16200, "share_percent": 50, "linux_mb": null, "lends_mb": 7076, "takes": true },
+    { "laptop": "24 GB, half lent, app 0.2.0", "total_mb": 24400, "share_percent": 50, "linux_mb": null, "lends_mb": 11176, "takes": true },
+    { "laptop": "32 GB, most lent, app 0.2.0", "total_mb": 32600, "share_percent": 90, "linux_mb": null, "lends_mb": 15276, "takes": true },
+    { "laptop": "32 GB, quarter lent, app 0.2.0", "total_mb": 32600, "share_percent": 25, "linux_mb": null, "lends_mb": 8150, "takes": true }
+  ]
+}

@@ -155,6 +155,11 @@ pub trait SessionRunner: Send + Sync {
         false
     }
 
+    /// The memory the jobs' Linux has, in MB, when it's known: less than the laptop's, and all a job can be given.
+    fn linux_memory_mb(&self) -> Option<u64> {
+        None
+    }
+
     /// An offer was accepted: get ready for its `StartSession`, which comes in a moment (the container runner starts a
     /// stopped distribution, so the job's first line isn't waiting on a cold start).
     fn warm(&self) {}

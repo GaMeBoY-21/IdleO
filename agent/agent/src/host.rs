@@ -72,6 +72,8 @@ pub struct Machine {
     pub updated_to: Option<String>,
     /// The public website, where Help goes.
     pub site_url: Option<String>,
+    /// What the job runner says Linux has of the memory, for the window.
+    pub linux_memory: Arc<crate::linux_memory::LinuxMemory>,
 }
 
 /// What "Start with Windows" turns on and off: the Run entry. The real one writes the registry; tests count.
@@ -190,6 +192,8 @@ pub struct Host {
     hosts_site: Option<String>,
     /// Where the earnings are kept for the window while IdleO can't be reached.
     earnings_dir: PathBuf,
+    /// What the job runner says Linux has of the memory.
+    linux_memory: Arc<crate::linux_memory::LinuxMemory>,
     /// The public website, where Help goes.
     site: Option<String>,
     /// Somebody asked to show the IdleO window: the local channel hands it to the tray.
@@ -263,6 +267,7 @@ impl Host {
             &inner,
             runner_installed,
             [&app_url, &host_url, &None],
+            None,
             OffsetDateTime::now_utc(),
         ));
         Arc::new(Self {
@@ -276,6 +281,7 @@ impl Host {
             app_url,
             hosts_site: host_url,
             earnings_dir,
+            linux_memory: Arc::default(),
             site: None,
             window: broadcast::channel(8).0,
             autostart: Arc::new(NoAutostart),
@@ -300,6 +306,7 @@ impl Host {
         this.earnings_dir = machine.earnings_dir;
         this.autostart = machine.autostart;
         this.site = machine.site_url;
+        this.linux_memory = machine.linux_memory;
         {
             let inner = this.inner.lock().unwrap_or_else(PoisonError::into_inner);
             this.publish(&inner);
@@ -383,6 +390,7 @@ impl Host {
             inner,
             self.runner_installed.load(std::sync::atomic::Ordering::SeqCst),
             [&self.app_url, &self.hosts_site, &self.site],
+            self.linux_memory.mb(),
             OffsetDateTime::now_utc(),
         );
         self.status.send_if_modified(|current| {
@@ -396,7 +404,13 @@ impl Host {
     }
 
     /// `web`: the renter app's address and the host site's, as the config has them.
-    fn status_of(inner: &Inner, runner_installed: bool, web: [&Option<String>; 3], wall: OffsetDateTime) -> Status {
+    fn status_of(
+        inner: &Inner,
+        runner_installed: bool,
+        web: [&Option<String>; 3],
+        linux_memory_mb: Option<u64>,
+        wall: OffsetDateTime,
+    ) -> Status {
         let [app_url, host_url, site_url] = web;
         let (state, reason, paused_until) = match inner.availability.state() {
             State::Available => (channel::State::Available, None, None),
@@ -436,6 +450,7 @@ impl Host {
             version: crate::AGENT_VERSION.to_owned(),
             updated_to: inner.updated_to.clone(),
             other_linux: inner.other_linux.clone(),
+            linux_memory_mb,
             update_notice: inner.update_notice.clone(),
         }
     }
@@ -1307,6 +1322,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let counting = Arc::new(Counting(Mutex::new(Vec::new())));
         let host = Host::new(Arc::new(Quiet), dir.path().to_owned(), true).with_machine(Machine {
+            linux_memory: Arc::default(),
             earnings_dir: dir.path().join("earnings"),
             autostart: Arc::clone(&counting) as Arc<dyn Autostart>,
             updated_to: None,

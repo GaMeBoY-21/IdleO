@@ -225,7 +225,9 @@ pub fn view(
         }),
         problem: problem.map(problem_view),
         settings,
-        memory_gb: ram_mb.map(|mb| (mb * u64::from(settings.limits.max_memory_percent) / 100).div_ceil(1024)),
+        // What a job gets, not the share: Linux has only part of the laptop's memory.
+        memory_gb: ram_mb
+            .map(|mb| settings.limits.memory_to_offer_mb(mb, status.and_then(|status| status.linux_memory_mb)) / 1024),
         connected: status.is_some(),
         version: status
             .map(|status| status.version.clone())
@@ -491,7 +493,7 @@ mod tests {
     #[test]
     fn memory_is_shown_as_a_share_of_the_laptops() {
         let state = view(Some(&ready()), at(), ist(), false, Some(16_384));
-        assert_eq!(state.memory_gb, Some(8), "the default 50% of 16 GB");
+        assert_eq!(state.memory_gb, Some(7), "the default 50% of 16 GB, less what Linux keeps");
         assert_eq!(view(Some(&ready()), at(), ist(), false, None).memory_gb, None);
     }
 

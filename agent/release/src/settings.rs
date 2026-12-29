@@ -181,10 +181,31 @@ impl Limits {
         free_mb.min(room).max(0)
     }
 
-    /// The most memory a job may ask for, in MB, on a laptop with `total_mb`.
+    /// The disk limits setup offers, in GB; the one it picks is offered too.
+    pub const DISK_CHOICES: [u32; 6] = [40, 60, 80, 100, 150, 200];
+
+    /// The disk limit a new install picks: a quarter of the free space, at least 40 GB and at most 200, in steps of 5.
     #[must_use]
-    pub fn memory_to_offer_mb(&self, total_mb: u64) -> u64 {
-        total_mb * u64::from(self.max_memory_percent) / 100
+    pub fn default_disk_gb(free_bytes: u64) -> u32 {
+        let quarter = u32::try_from(free_bytes / 4 / (1 << 30)).unwrap_or(u32::MAX);
+        (quarter / 5 * 5).clamp(40, 200)
+    }
+
+    /// The least memory a job that runs code or fine-tunes a model runs in, in MB: the catalog's `min_memory_mb`, held to
+    /// it by `api/lent-memory.json`.
+    pub const LEAST_JOB_MEMORY_MB: u64 = 6000;
+
+    /// What of the Linux side's memory Linux and the job runner keep for themselves, in MB.
+    pub const LINUX_KEEPS_MB: u64 = 1024;
+
+    /// The most memory a job is given, in MB, on a laptop with `total_mb` whose Linux side has `linux_mb`: the owner's share,
+    /// held to what Linux really has, less what it keeps. Until the runner has said, Linux is taken to have half, which is
+    /// what Windows gives it. The control plane works it out the same way (`GpuNeeds.lends`).
+    #[must_use]
+    pub fn memory_to_offer_mb(&self, total_mb: u64, linux_mb: Option<u64>) -> u64 {
+        let share = total_mb * u64::from(self.max_memory_percent) / 100;
+        let linux = linux_mb.filter(|mb| *mb > 0).unwrap_or(total_mb / 2);
+        share.min(linux.saturating_sub(Self::LINUX_KEEPS_MB))
     }
 }
 
@@ -413,10 +434,48 @@ mod tests {
     }
 
     #[test]
+    fn a_new_install_picks_a_quarter_of_the_free_disk_between_40_and_200_gb() {
+        let gib = |gb: u64| gb << 30;
+        for (free, limit) in [(60, 40), (200, 50), (500, 125), (2_000, 200)] {
+            assert_eq!(Limits::default_disk_gb(gib(free)), limit, "{free} GB free");
+        }
+    }
+
+    /// `api/lent-memory.json`: the same laptops, and the same answers, as the control plane's `LentMemoryTests`.
+    #[test]
+    fn every_laptop_is_lent_and_offered_as_the_shared_table_says() {
+        let table: serde_json::Value = serde_json::from_str(include_str!("../../../api/lent-memory.json")).unwrap();
+        for least in table["templates"].as_object().unwrap().values().map(|t| &t["least_mb"]) {
+            assert_eq!(least.as_u64(), Some(Limits::LEAST_JOB_MEMORY_MB));
+        }
+        for row in table["laptops"].as_array().unwrap() {
+            let name = row["laptop"].as_str().unwrap();
+            let number = |field: &str| row[field].as_u64().unwrap();
+            let limits =
+                Limits { max_memory_percent: u32::try_from(number("share_percent")).unwrap(), ..Limits::default() };
+            let linux = row["linux_mb"].as_u64();
+            let lends = limits.memory_to_offer_mb(number("total_mb"), linux);
+            assert_eq!(lends, number("lends_mb"), "{name}");
+            assert_eq!(lends >= Limits::LEAST_JOB_MEMORY_MB, row["takes"].as_bool().unwrap(), "{name}");
+            // What the app accepts: a job no bigger than its cap. An app from before it knew what Linux has caps at its
+            // owner's share alone, which is never less than what the control plane now offers it.
+            let cap = match linux {
+                Some(_) => lends,
+                None => number("total_mb") * number("share_percent") / 100,
+            };
+            for template in table["templates"].as_object().unwrap().values() {
+                let offered = lends.min(template["most_mb"].as_u64().unwrap());
+                assert!(!row["takes"].as_bool().unwrap() || offered <= cap, "{name}: offered {offered}, takes {cap}");
+            }
+        }
+    }
+
+    #[test]
     fn memory_is_a_share_of_the_laptops() {
         let limits = Limits { max_memory_percent: 50, ..Limits::default() };
-        assert_eq!(limits.memory_to_offer_mb(16_384), 8_192);
-        assert_eq!(Limits { max_memory_percent: 90, ..limits }.memory_to_offer_mb(32_000), 28_800);
+        assert_eq!(limits.memory_to_offer_mb(16_384, None), 7_168);
+        assert_eq!(Limits { max_memory_percent: 90, ..limits }.memory_to_offer_mb(32_000, None), 14_976);
+        assert_eq!(Limits { max_memory_percent: 25, ..limits }.memory_to_offer_mb(32_000, Some(24_000)), 8_000);
     }
 
     #[test]

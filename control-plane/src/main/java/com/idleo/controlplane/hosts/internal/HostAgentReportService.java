@@ -216,12 +216,14 @@ class HostAgentReportService implements HostAgentReports {
         jdbc.sql("""
                         insert into hosts.machines
                             (host_id, cpu_name, cpu_cores, memory_mb, disk_mb, job_memory_mb, takes_secrets,
-                             reported_at)
-                        values (:hostId, :cpu, :cores, :memory, :disk, :jobMemory, :takesSecrets, :now)
+                             linux_memory_mb, disk_limit_gb, reported_at)
+                        values (:hostId, :cpu, :cores, :memory, :disk, :jobMemory, :takesSecrets, :linuxMemory,
+                             :diskLimit, :now)
                         on conflict (host_id) do update
                         set cpu_name = excluded.cpu_name, cpu_cores = excluded.cpu_cores, memory_mb = excluded.memory_mb,
                             disk_mb = excluded.disk_mb, job_memory_mb = excluded.job_memory_mb,
                             takes_secrets = excluded.takes_secrets,
+                            linux_memory_mb = excluded.linux_memory_mb, disk_limit_gb = excluded.disk_limit_gb,
                             reported_at = excluded.reported_at
                         """)
                 .param("hostId", hostId)
@@ -231,8 +233,15 @@ class HostAgentReportService implements HostAgentReports {
                 .param("disk", machine.diskMb())
                 .param("jobMemory", machine.jobMemoryMb())
                 .param("takesSecrets", machine.takesSecrets())
+                .param("linuxMemory", machine.linuxMemoryMb())
+                .param("diskLimit", machine.diskLimitGb())
                 .param("now", now)
                 .update();
+    }
+
+    @Override
+    public void recordMachine(UUID hostId, HostAgentReports.Machine machine) {
+        recordMachine(hostId, machine, Timestamp.from(Instant.now(clock)));
     }
 
     @Override

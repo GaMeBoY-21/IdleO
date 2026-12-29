@@ -38,6 +38,7 @@ final class AgentMessages {
 
     private static final int MAX_CPU_CORES = 512;
     private static final int MAX_MACHINE_MB = 16_000_000;
+    private static final int MAX_DISK_LIMIT_GB = 100_000;
     /** A speed measured for less than this says nothing about a laptop once it's hot (ADR 0087). */
     private static final int LEAST_SPEED_SECONDS = 60;
 
@@ -113,7 +114,7 @@ final class AgentMessages {
     }
 
     /** What a laptop says about itself; a figure it couldn't read, or one no laptop has, is "Not reported". */
-    private static HostAgentReports.Machine machine(MachineInfo machine) {
+    static HostAgentReports.Machine machine(MachineInfo machine) {
         var cpu = machine.getCpuName().strip();
         return new HostAgentReports.Machine(
                 cpu.isEmpty() ? null : cpu.substring(0, Math.min(cpu.length(), MAX_CPU_NAME)),
@@ -121,7 +122,9 @@ final class AgentMessages {
                 within(machine.getMemoryMb(), MAX_MACHINE_MB),
                 within(machine.getDiskMb(), MAX_MACHINE_MB),
                 within(machine.getJobMemoryMb(), MAX_MACHINE_MB),
-                machine.getTakesJobSecrets());
+                machine.getTakesJobSecrets(),
+                within(machine.getLinuxMemoryMb(), MAX_MACHINE_MB),
+                within(machine.getDiskLimitGb(), MAX_DISK_LIMIT_GB));
     }
 
     private static @Nullable Integer within(int value, int most) {

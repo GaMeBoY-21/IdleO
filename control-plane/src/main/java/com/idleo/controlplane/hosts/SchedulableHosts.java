@@ -65,6 +65,8 @@ public interface SchedulableHosts {
      * @param gflops how fast its GPU calculates, when that was measured and is believed
      * @param reliability good, fair or new
      * @param takesSecrets whether its app gives a job the renter's secrets (ADR 0088)
+     * @param linuxMemoryMb the memory its jobs' Linux side has; null from an app too old to say
+     * @param diskLimitGb the most disk its owner lets that side use; null from an app too old to say
      */
     record Facts(
             @Nullable String cpu,
@@ -78,11 +80,13 @@ public interface SchedulableHosts {
             @Nullable Integer gflops,
             @Nullable Instant measuredAt,
             String reliability,
-            boolean takesSecrets) {
+            boolean takesSecrets,
+            @Nullable Integer linuxMemoryMb,
+            @Nullable Integer diskLimitGb) {
 
         /** A laptop that has reported nothing and has no history. */
         public static final Facts NONE =
-                new Facts(null, null, null, null, null, null, null, null, null, null, "new", false);
+                new Facts(null, null, null, null, null, null, null, null, null, null, "new", false, null, null);
     }
 
     /**

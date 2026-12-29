@@ -16,6 +16,9 @@ public interface HostAgentReports {
      */
     void recordHello(UUID hostId, AgentHello hello);
 
+    /** What a connected app says of its laptop when it changed after its Hello. */
+    void recordMachine(UUID hostId, Machine machine);
+
     /**
      * Whether the host is our own test machine (ADR 0069), the one kind that may connect with a simulated GPU to a control
      * plane that isn't a development one: only the account it was marked for is ever offered it.
@@ -122,8 +125,11 @@ public interface HostAgentReports {
     /**
      * A laptop's processor, memory and disk, each null when it couldn't be read: "Not reported", never a guess.
      *
-     * @param jobMemoryMb the most of its memory its owner lets one job use
+     * @param jobMemoryMb the most of its memory one job gets: from an app older than {@code linuxMemoryMb}, its owner's
+     *     share alone
      * @param takesSecrets whether its app gives a job the renter's secrets (ADR 0088)
+     * @param linuxMemoryMb the memory its jobs' Linux side has
+     * @param diskLimitGb the most disk its owner lets that side use
      */
     record Machine(
             @Nullable String cpuName,
@@ -131,7 +137,9 @@ public interface HostAgentReports {
             @Nullable Integer memoryMb,
             @Nullable Integer diskMb,
             @Nullable Integer jobMemoryMb,
-            boolean takesSecrets) {}
+            boolean takesSecrets,
+            @Nullable Integer linuxMemoryMb,
+            @Nullable Integer diskLimitGb) {}
 
     /** One GPU as the agent reports it. */
     record ReportedGpu(

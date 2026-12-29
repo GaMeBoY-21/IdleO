@@ -20,6 +20,7 @@ use crate::disk::{FixedDisk, FreeDisk, SystemDisk};
 use crate::enrol::{self, EnrolmentCode};
 use crate::host::Host;
 use crate::lease_clock::{LeaseClock, SystemLeaseClock};
+use crate::linux_memory::LinuxMemory;
 use crate::local::SelfTestFn;
 use crate::owner::SystemOwner;
 use crate::runner::SessionRunner;
@@ -298,6 +299,7 @@ async fn self_test_command(config: &Config, options: SelfTestOptions) -> ExitCod
         let version = distro.clone().or_else(|| Updater::current_distro(&Layout::for_user()));
         version
             .and_then(|version| ContainerRunner::wsl(&idleo_release::manifest::distro_name(&version)).ok())
+            .map(|runner| runner.with_linux_memory(LinuxMemory::kept_in(&config.data_dir)))
             .map(|runner| Arc::new(runner) as Arc<dyn crate::self_test::RunnerChecks>)
     };
     let minimums = minimums_guard(config, &gpus, fake);
@@ -430,7 +432,7 @@ async fn enrol_command(config: &Config, code: &str, force: bool) -> ExitCode {
 }
 
 /// The hub for `run`, watching the signed-in owner. The GPU's use counts for auto-pause only with real GPUs on Windows.
-fn owner_host(config: &Config, runner_installed: bool, fake: bool) -> Arc<Host> {
+fn owner_host(config: &Config, linux_memory: Arc<LinuxMemory>, runner_installed: bool, fake: bool) -> Arc<Host> {
     let host = Host::with_web_urls(
         Arc::new(SystemOwner::default()),
         config.data_dir.clone(),
@@ -454,6 +456,7 @@ fn owner_host(config: &Config, runner_installed: bool, fake: bool) -> Arc<Host> 
                 crate::host::UPDATED_FOR,
             ),
             site_url: config.site_url.clone(),
+            linux_memory,
         }
     } else {
         crate::host::Machine {
@@ -461,6 +464,7 @@ fn owner_host(config: &Config, runner_installed: bool, fake: bool) -> Arc<Host> 
             autostart: autostart(),
             updated_to: None,
             site_url: config.site_url.clone(),
+            linux_memory,
         }
     };
     host.with_machine(machine)
@@ -517,6 +521,7 @@ async fn run_command(
             Err(e) => return fail(exit::GPU, &e),
         },
     };
+    let linux_memory = LinuxMemory::kept_in(&config.data_dir);
     let containers: Option<Arc<ContainerRunner>> = match container_runner {
         Some(spec) => {
             let Some(container) = spec.strip_prefix("docker:").filter(|name| !name.is_empty()) else {
@@ -529,13 +534,22 @@ async fn run_command(
                 container,
                 "running sessions in containers of a development distribution, as asked by --container-runner"
             );
-            Some(Arc::new(ContainerRunner::docker(container).with_upload_cap(Arc::clone(&upload_cap))))
+            Some(Arc::new(
+                ContainerRunner::docker(container)
+                    .with_upload_cap(Arc::clone(&upload_cap))
+                    .with_linux_memory(Arc::clone(&linux_memory)),
+            ))
         }
         // A real host on Windows: its own distribution, through wsl.exe (ADR 0035).
         None if !fake_gpu_given && !dev_runner && cfg!(windows) => Updater::current_distro(&Layout::for_user())
             .and_then(|version| ContainerRunner::wsl(&idleo_release::manifest::distro_name(&version)).ok())
             .map(|runner| {
-                Arc::new(runner.with_upload_cap(Arc::clone(&upload_cap)).with_visible_gpus(visible_gpus.as_deref()))
+                Arc::new(
+                    runner
+                        .with_upload_cap(Arc::clone(&upload_cap))
+                        .with_visible_gpus(visible_gpus.as_deref())
+                        .with_linux_memory(Arc::clone(&linux_memory)),
+                )
             }),
         None => None,
     };
@@ -568,7 +582,7 @@ async fn run_command(
     });
     let fake = fake_gpu_given;
     // A container runner counts as installed once it has answered with the sandbox's rules loaded, not before.
-    let host = owner_host(&config, runner.is_some() && containers.is_none(), fake);
+    let host = owner_host(&config, linux_memory, runner.is_some() && containers.is_none(), fake);
     // The host's disk limit counts on Windows, where the Linux space has a disk of its own; elsewhere, and with a fake disk,
     // the scheduler hears the real or the invented free space as it always has.
     let disk: Arc<dyn FreeDisk> = if cfg!(windows) && fake_free_disk_mb.is_none() {

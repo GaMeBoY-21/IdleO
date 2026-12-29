@@ -265,6 +265,9 @@ pub struct Status {
     /// The owner's other Linux apps, which share Windows' Linux layer with ours (ADR 0081).
     #[serde(default)]
     pub other_linux: Vec<String>,
+    /// The memory the jobs' Linux side has, in MB, once the job runner has said.
+    #[serde(default)]
+    pub linux_memory_mb: Option<u64>,
     /// Why IdleO gives this laptop no new jobs while its app must update or is blocked, in IdleO's words (ADR 0094).
     #[serde(default)]
     pub update_notice: Option<String>,
@@ -660,6 +663,7 @@ mod tests {
             version: "0.1.0".to_owned(),
             updated_to: None,
             other_linux: Vec::new(),
+            linux_memory_mb: None,
             update_notice: None,
         }
     }

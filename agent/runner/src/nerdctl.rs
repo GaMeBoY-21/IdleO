@@ -1009,6 +1009,11 @@ impl Machine for Nerdctl {
                 development: Self::development(),
                 blocklist_version: self.blocklist.get().version().to_owned(),
                 takes_secrets: true,
+                memory_mb: std::fs::read_to_string("/proc/meminfo")
+                    .ok()
+                    .as_deref()
+                    .and_then(memory_total_mb)
+                    .unwrap_or(0),
             }
         })
     }
@@ -1645,6 +1650,19 @@ impl Container for NerdctlContainer {
 
 /// The container id in a `ctr events` line about an out-of-memory kill:
 /// `2026-10-19 19:22:12 +0000 UTC idleo /tasks/oom {"container_id":"..."}`.
+/// What this Linux has in all, from `/proc/meminfo`, in MB.
+fn memory_total_mb(meminfo: &str) -> Option<u64> {
+    let kib: u64 = meminfo
+        .lines()
+        .find_map(|line| line.strip_prefix("MemTotal:"))?
+        .trim()
+        .strip_suffix("kB")?
+        .trim()
+        .parse()
+        .ok()?;
+    Some(kib / 1024)
+}
+
 fn oom_event_container(line: &str) -> Option<String> {
     let (_, rest) = line.split_once(" /tasks/oom ")?;
     let id = rest.split_once("\"container_id\":\"")?.1.split('"').next()?;
