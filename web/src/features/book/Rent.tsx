@@ -93,6 +93,9 @@ export function Rent() {
           ) : (
             <>
               <RentHeader title="Rent a GPU" toRun={toRun} />
+              {/* The words about who could look at the job are the largest on a phone, and wait for nothing: they're
+                  here before the GPU has answered, when what to run is already known. */}
+              {(template || (!catalog && search.has("template"))) && <WhatToRunFrame />}
               <StepsSkeleton count={2} />
             </>
           )
@@ -146,14 +149,9 @@ export function Rent() {
       right={<Beside gpu={picked} toRun={toRun} />}
       left={
         <>
-          {/* What the form will show first, already here as it draws it: the form's code arrives after (its own chunk).
-              The words about who could look at the job are the largest on a phone, so they paint with the frame and
-              not a whole chunk later. */}
+          {/* What the form will show first, already here as it draws it: the form's code arrives after (its own chunk). */}
           <RentHeader title={title} toRun={toRun} />
-          <FlowGroup id="step-what" number={1} title="What to run" done={false}>
-            {change}
-            <BeforeYouSend />
-          </FlowGroup>
+          <WhatToRunFrame>{change}</WhatToRunFrame>
           <StepsSkeleton count={template.inputs.length + template.questions.length} />
         </>
       }
@@ -181,6 +179,16 @@ export function Rent() {
         />
       )}
     </Suspense>
+  );
+}
+
+/** Step 1 before the form is here: the words shown before anything is sent, then the choice once it's known. */
+function WhatToRunFrame({ children }: { children?: ReactNode }) {
+  return (
+    <FlowGroup id="step-what" number={1} title="What to run" done={false}>
+      <BeforeYouSend />
+      {children}
+    </FlowGroup>
   );
 }
 

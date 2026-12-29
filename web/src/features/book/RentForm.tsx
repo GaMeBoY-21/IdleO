@@ -329,8 +329,8 @@ export function RentForm({
             done: quotable || needed.length > 0,
             body: (
               <>
-                {choice}
                 <BeforeYouSend />
+                {choice}
                 {what.map(renderStep)}
               </>
             ),
