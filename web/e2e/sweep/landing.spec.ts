@@ -60,7 +60,9 @@ for (const path of MARKETING) {
 }
 
 test("going between the pages and back keeps each whole", async ({ page }) => {
-  const finish = watchConsole(page);
+  // This one leaves the home page while the planet's worker may still be loading, and Safari's engine on Linux calls a load
+  // cut off that way a failed access check. The tests that stay on the page would still fail on a real one.
+  const finish = watchConsole(page, /planet-worker-[\w-]+\.js due to access control checks/);
   await fakeApi(page, api());
   await page.goto("/");
   const title = page.getByRole("heading", { level: 1 });

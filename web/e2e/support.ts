@@ -322,7 +322,7 @@ export async function fakeStorage(page: Page, { delayMs = 0, hold = false } = {}
  * Fails the test on any console error or uncaught exception: hydration mismatches and uncaught errors show here; a
  * failed fixture request is expected in the error states.
  */
-export function watchConsole(page: Page): () => void {
+export function watchConsole(page: Page, leaving?: RegExp): () => void {
   const errors: string[] = [];
   // Playwright loads a helper of its own into every worker in Firefox, and says so when the page is left while it's
   // still loading (the home page's planet has a worker). No script of ours is in that message.
@@ -332,12 +332,17 @@ export function watchConsole(page: Page): () => void {
     if (
       message.type() === "error" &&
       !text.startsWith("Failed to load resource") &&
-      !playwrightsOwn.test(text)
+      !playwrightsOwn.test(text) &&
+      !leaving?.test(text)
     ) {
       errors.push(message.text());
     }
   });
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => {
+    if (!leaving?.test(error.message)) {
+      errors.push(error.message);
+    }
+  });
   return () => expect(errors, "console errors").toEqual([]);
 }
 
