@@ -127,6 +127,11 @@ export class Swept {
     page.on("request", (request) => {
       this.requests += 1;
       const url = new URL(request.url());
+      // A new page leaves the old one's requests behind, and Chromium doesn't always say what became of one the fake
+      // API was answering as the page was left.
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+        this.pending.clear();
+      }
       // A live stream stays open for as long as the page is, and a preloaded script is never said to have finished.
       if (/fetch|xhr|document/.test(request.resourceType()) && !/\/(stream|events)$/.test(url.pathname)) {
         this.pending.add(request);
