@@ -61,6 +61,9 @@ def everything_else(client: Client, s: Session) -> None:
     assert 0 < len(history) <= 3, "the credit history is empty"
     assert client.usage().currency == credit.currency, "the month's usage is in another currency"
     assert client.availability() is not None
+    listed = client.gpus(sort="price")
+    assert listed and all(one.price_per_hour > 0 and one.gpu_memory_mb > 0 for one in listed), "no GPU to pick from"
+    assert [one.price_per_hour for one in listed] == sorted(one.price_per_hour for one in listed), "not by price"
     assert idleo.format_money(credit.available_paise, credit.currency).startswith("₹")
 
     mine = client.me().username
