@@ -200,7 +200,8 @@ def main() -> None:
     refuses(1, "report", NOBODYS, "--reason", "slow")
     refuses(1, "files", "show", NOBODYS)
     refuses(1, "files", "delete", NOBODYS)
-    refuses(1, "keys", "revoke", NOBODYS)
+    # This computer's key may end only itself (ADR 0088), so any other id wants a browser's sign-in, whoever's it is.
+    refuses(5, "keys", "revoke", NOBODYS)
     tried |= {"images submit", "images show", "images vulnerabilities", "images remove"}
     refuses(1, "images", "show", NOBODYS)
     refuses(1, "images", "vulnerabilities", NOBODYS)

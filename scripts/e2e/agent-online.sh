@@ -1885,8 +1885,13 @@ PY
   [[ "$extra_key" =~ ^idleo_[a-z2-7]{52}$ ]] || fail "idleo keys create didn't print a key"
   [[ "$(IDLEO_API_KEY="$extra_key" "$idleo" --json whoami | json_get .email)" == "$user-cli@example.com" ]] || fail "the new key doesn't sign in"
   extra_id="$("$idleo" --json keys | python3 -c 'import json,sys; print([k["id"] for k in json.load(sys.stdin)["keys"] if k["name"] == "CLI on e2e-extra"][0])')"
-  "$idleo" keys revoke "$extra_id" | grep -q "Revoked." || fail "idleo keys revoke didn't say so"
+  # This computer's key may end only itself (ADR 0088): the other is refused to it, and ends itself.
   local after=0
+  "$idleo" keys revoke "$extra_id" >"$work/revoke.out" 2>&1 || after=$?
+  [[ "$after" == 5 ]] && grep -q "can revoke only itself" "$work/revoke.out" ||
+    fail "this computer's key revoking another exited $after: $(cat "$work/revoke.out")"
+  IDLEO_API_KEY="$extra_key" "$idleo" keys revoke "$extra_id" | grep -q "Revoked." || fail "idleo keys revoke didn't say so"
+  after=0
   IDLEO_API_KEY="$extra_key" "$idleo" whoami >/dev/null 2>&1 || after=$?
   [[ "$after" == 5 ]] || fail "a revoked key exited $after, not 5"
   local first_key
@@ -1899,7 +1904,7 @@ PY
   [[ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $first_key" "$api/v1/me")" == 401 ]] || fail "logout left the key working on the server"
   [[ ! -e "$config/credentials.json" ]] || fail "logout left the key in the file"
   note "cli fine-tune: idleo run fine-tune-simulated with a 3-file model folder (12 MiB) and 40 examples, uploaded, booked, followed live to the end in ${run_seconds} s; requested to running ${to_running} s; charged ${charged} paise (the API's, equal); adapter ${adapter:-?} bytes downloaded, resumed from a part file and read (8 tensors): PASS"
-  note "cli keys: this computer's key listed; a second made by device approval, working, revoked, then refused (exit 5); logout revoked the first and whoami exits 5: PASS"
+  note "cli keys: this computer's key listed; a second made by device approval, working, refused to the first to revoke, revoked by itself, then refused (exit 5); logout revoked the first and whoami exits 5: PASS"
   unset IDLEO_API_URL IDLEO_CONFIG_DIR IDLEO_NO_KEYCHAIN
 }
 scenario="cli"
