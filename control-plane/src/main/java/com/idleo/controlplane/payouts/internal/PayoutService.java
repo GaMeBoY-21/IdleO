@@ -14,6 +14,7 @@ import com.idleo.controlplane.PersonalDataMask;
 import com.idleo.controlplane.SanctionsScreening;
 import com.idleo.controlplane.billing.FinancialYear;
 import com.idleo.controlplane.billing.HostPayouts;
+import com.idleo.controlplane.billing.LiveMoney;
 import com.idleo.controlplane.identity.AccountStandings;
 import com.idleo.controlplane.payouts.PayoutSettled;
 import java.sql.Timestamp;
@@ -91,6 +92,8 @@ class PayoutService {
     private final SanctionsScreening sanctions;
     private final AccountProfiles profiles;
 
+    private final LiveMoney liveMoney;
+
     PayoutService(
             JdbcClient jdbc,
             PlatformTransactionManager transactionManager,
@@ -111,7 +114,9 @@ class PayoutService {
             AccountLimits limits,
             Flags flags,
             SanctionsScreening sanctions,
-            AccountProfiles profiles) {
+            AccountProfiles profiles,
+            LiveMoney liveMoney) {
+        this.liveMoney = liveMoney;
         this.profiles = profiles;
         this.sanctions = sanctions;
         this.flags = flags;
@@ -410,11 +415,17 @@ class PayoutService {
             log.info("Payout {} waits: payouts.send is paused", payoutId);
             return;
         }
+        var provider = providers.of(payout.provider());
+        if (provider.live() && liveMoney.missing(LiveMoney.Way.PAYOUTS).isPresent()) {
+            // Real money, and not every approval is on record (ADR 0099): it waits as one made while payouts are
+            // paused.
+            log.warn("Payout {} waits: live payouts aren't approved on record", payoutId);
+            return;
+        }
         if (!claim(payoutId)) {
             log.debug("Payout {} is being sent already", payoutId);
             return;
         }
-        var provider = providers.of(payout.provider());
         PayoutProvider.Payout answer;
         try {
             answer = provider.createPayout(payoutId.toString(), payout.fundAccountId(), payout.net());

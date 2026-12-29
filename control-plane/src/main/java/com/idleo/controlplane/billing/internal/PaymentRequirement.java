@@ -6,6 +6,7 @@ import com.idleo.controlplane.MarketRequirement;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.ResumeRequirement;
+import com.idleo.controlplane.billing.LiveMoney;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -20,11 +21,13 @@ class PaymentRequirement implements MarketRequirement, ResumeRequirement {
     private final PaymentProviders providers;
     private final Markets markets;
     private final Flags flags;
+    private final LiveMoney liveMoney;
 
-    PaymentRequirement(PaymentProviders providers, Markets markets, Flags flags) {
+    PaymentRequirement(PaymentProviders providers, Markets markets, Flags flags, LiveMoney liveMoney) {
         this.providers = providers;
         this.markets = markets;
         this.flags = flags;
+        this.liveMoney = liveMoney;
     }
 
     @Override
@@ -54,6 +57,12 @@ class PaymentRequirement implements MarketRequirement, ResumeRequirement {
     public Optional<String> missing(Flag flag) {
         if (flag != Flag.TOPUPS) {
             return Optional.empty();
+        }
+        var unapproved = providers.enabled().stream().anyMatch(provider -> provider.live())
+                ? liveMoney.missing(LiveMoney.Way.PAYMENTS)
+                : Optional.<String>empty();
+        if (unapproved.isPresent()) {
+            return unapproved.map(why -> "Top-ups stay paused. " + why);
         }
         return markets.all().stream()
                 .filter(Markets.Market::renting)

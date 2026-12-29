@@ -93,6 +93,11 @@ class RazorpayXClient implements PayoutProvider {
     }
 
     @Override
+    public boolean live() {
+        return properties.live();
+    }
+
+    @Override
     public boolean enabled() {
         return properties.enabled();
     }

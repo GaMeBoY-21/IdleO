@@ -40,6 +40,7 @@ export const routes = (overrides: Record<string, Answer> = {}): Record<string, A
   "/admin/v1/personal-data/access-log": { json: admin.accessLog },
   "/admin/v1/control-room": { json: admin.controlRoom },
   "/admin/v1/installs": { json: admin.installs },
+  "/admin/v1/live-money": { json: admin.liveMoney },
   "/admin/v1/markets": { json: admin.markets },
   "/admin/v1/markets/[A-Z]{2}": { json: admin.germany },
   "/admin/v1/sanctions-matches": { json: admin.sanctionsMatches },

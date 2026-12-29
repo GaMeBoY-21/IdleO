@@ -21,6 +21,11 @@ interface PayoutProvider {
     /** Whether its keys are set on this server. */
     boolean enabled();
 
+    /** Whether its keys are live ones, which pay real money (ADR 0099). */
+    default boolean live() {
+        return false;
+    }
+
     /** Whether it can pay people in this country, in its currency. */
     boolean pays(Markets.Market market);
 

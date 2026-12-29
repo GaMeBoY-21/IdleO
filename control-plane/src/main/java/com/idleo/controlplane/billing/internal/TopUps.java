@@ -12,6 +12,7 @@ import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.Rupees;
 import com.idleo.controlplane.billing.FinancialYear;
+import com.idleo.controlplane.billing.LiveMoney;
 import com.idleo.controlplane.billing.TopUpConfirmed;
 import com.idleo.controlplane.billing.VerifiedPans;
 import com.idleo.controlplane.identity.UserDirectory;
@@ -77,6 +78,8 @@ class TopUps {
     private final VerifiedPans pans;
     private final ApplicationEventPublisher events;
 
+    private final LiveMoney liveMoney;
+
     TopUps(
             PayerHashes payers,
             PaymentProviders providers,
@@ -96,7 +99,9 @@ class TopUps {
             @Value("${billing.top-ups.abandon-after}") Duration abandonAfter,
             Invoices invoices,
             VerifiedPans pans,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            LiveMoney liveMoney) {
+        this.liveMoney = liveMoney;
         this.events = events;
         this.pans = pans;
         this.invoices = invoices;
@@ -178,6 +183,10 @@ class TopUps {
         }
         if (!provider.enabled()) {
             throw ApiProblem.of(Problem.PAYMENTS_UNAVAILABLE, "Payments aren't set up on this server.");
+        }
+        if (provider.live() && liveMoney.missing(LiveMoney.Way.PAYMENTS).isPresent()) {
+            // The reason is the admin's to read (Countries in the console), not the renter's.
+            throw ApiProblem.of(Problem.PAYMENTS_UNAVAILABLE, "Adding credit isn't on yet.");
         }
         var tax = taxes.of(userId, amount);
         tax.requireDetails(userId);

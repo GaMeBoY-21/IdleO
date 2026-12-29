@@ -5,6 +5,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { countryName } from "@/lib/countries";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
+import { LiveMoney } from "./LiveMoney";
 import { ActionButton } from "./permissions";
 import { AdminPage, Cell, Empty, QueryView, Row, Section, SmallField, SmallSelect, Table } from "./ui";
 
@@ -117,6 +118,7 @@ export function Markets() {
           }}
         </QueryView>
       </Section>
+      <LiveMoney />
       <ActionSheet
         open={acting !== null}
         onOpenChange={(open) => !open && setActing(null)}

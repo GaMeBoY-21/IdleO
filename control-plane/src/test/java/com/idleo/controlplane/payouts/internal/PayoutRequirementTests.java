@@ -25,7 +25,8 @@ class PayoutRequirementTests {
         when(razorpayX.by()).thenReturn(Markets.PayoutBy.RAZORPAYX);
         when(razorpayX.title()).thenReturn("RazorpayX");
         when(razorpayX.pays(any())).thenReturn(true);
-        requirement = new PayoutRequirement(new PayoutProviders(List.of(razorpayX)), markets, flags);
+        requirement = new PayoutRequirement(
+                new PayoutProviders(List.of(razorpayX)), markets, flags, way -> java.util.Optional.empty());
     }
 
     private static Markets.Market india(boolean hosting) {

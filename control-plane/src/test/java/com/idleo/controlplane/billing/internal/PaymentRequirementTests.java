@@ -26,7 +26,8 @@ class PaymentRequirementTests {
         when(razorpay.by()).thenReturn(Markets.PaymentBy.RAZORPAY);
         when(razorpay.title()).thenReturn("Razorpay");
         when(razorpay.takes(any())).thenReturn(true);
-        requirement = new PaymentRequirement(new PaymentProviders(List.of(razorpay)), markets, flags);
+        requirement = new PaymentRequirement(
+                new PaymentProviders(List.of(razorpay)), markets, flags, way -> java.util.Optional.empty());
     }
 
     private static Markets.Market india(boolean renting) {

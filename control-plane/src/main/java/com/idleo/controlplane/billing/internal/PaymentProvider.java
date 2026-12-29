@@ -28,6 +28,11 @@ interface PaymentProvider {
     /** Whether its keys are set on this server. */
     boolean enabled();
 
+    /** Whether those are live keys, which take real money (ADR 0099). */
+    default boolean live() {
+        return false;
+    }
+
     /** Whether it can take a payment in this money's currency. */
     boolean takes(Money money);
 

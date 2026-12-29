@@ -2157,6 +2157,28 @@ export const markets: Schemas["AdminMarkets"] = {
   items: [market("CU", false, "USD"), market("DE", false, "EUR"), market("IN", true, "INR")],
 };
 
+/** GET /admin/v1/live-money: the accountant's opinion on record, nothing else yet. */
+export const liveMoney: Schemas["LiveMoneyRecord"] = {
+  approvals: [
+    { approval: "razorpay-payments", payments: true, payouts: false, onRecord: false },
+    { approval: "razorpayx-payouts", payments: false, payouts: true, onRecord: false },
+    {
+      approval: "ca",
+      payments: true,
+      payouts: true,
+      onRecord: true,
+      document: "Opinion on tax and invoices, ref 12",
+      documentDate: "2026-09-14",
+      givenBy: "An accountant",
+      recordedBy: OWNER_ID,
+      recordedAt: ago(300),
+    },
+    { approval: "lawyer", payments: true, payouts: true, onRecord: false },
+  ],
+  paymentsReady: false,
+  payoutsReady: false,
+};
+
 export const germany: Schemas["AdminMarketDetail"] = {
   market: markets.items[1]!,
   rentingNeeds: ["Nobody takes payments there yet.", "Its legal texts aren't final."],

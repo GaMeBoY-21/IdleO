@@ -42,7 +42,10 @@ class AdminSafeWritesTests {
             // Opening an attachment changes nothing; it's logged in the access log.
             "/admin/v1/appeals/{id}/attachments/{upload}/open",
             // Reading a reported conversation changes nothing either; it's in both people's access log.
-            "/admin/v1/message-reports/{id}/thread");
+            "/admin/v1/message-reports/{id}/thread",
+            // A real-money approval is added to its record, never changed: what stands is the latest row (ADR 0099).
+            "/admin/v1/live-money/{approval}",
+            "/admin/v1/live-money/{approval}/withdraw");
 
     @Autowired
     MockMvc mvc;
