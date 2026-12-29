@@ -94,8 +94,9 @@ export function Rent() {
             <>
               <RentHeader title="Rent a GPU" toRun={toRun} />
               {/* The words about who could look at the job are the largest on a phone, and wait for nothing: they're
-                  here before the GPU has answered, when what to run is already known. */}
-              {(template || (!catalog && search.has("template"))) && <WhatToRunFrame />}
+                  here before anything has answered, when the address says what's wanted. By the address alone, so an
+                  answer arriving never adds them or takes them away, which would move what's under them. */}
+              {(search.has("template") || search.has("service")) && <WhatToRunFrame />}
               <StepsSkeleton count={2} />
             </>
           )
