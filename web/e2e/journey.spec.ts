@@ -259,6 +259,9 @@ test.describe("on a laptop", () => {
     await startAt(page, `/session/?id=${fineTuned!}`);
     await page.getByTestId("again").click();
     await expect(page).toHaveURL(/template=fine-tune-simulated&from=/);
+    // Running it again starts by picking the GPU (ADR 0087): the list keeps what to run and the session to start from.
+    await page.locator('a[href^="/start/?gpu="]').first().click();
+    await expect(page).toHaveURL(/\/start\/\?gpu=.*template=fine-tune-simulated&from=/);
     await expect(region(page, "preset-thoroughness").locator('button[value="quick"]')).toHaveAttribute(
       "aria-pressed",
       "true",

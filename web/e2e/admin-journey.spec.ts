@@ -342,7 +342,8 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
 
   await test.step("the host's owner finds the refund as a line of their earnings, and nothing about the renter", async () => {
     await signIn(ownerPage, hostOwner!, "/earnings/", HOST_URL);
-    const line = ownerPage.locator('li[data-kind="refunded_to_renter"]').first();
+    // A row of the earnings table.
+    const line = ownerPage.locator('[data-kind="refunded_to_renter"]').first();
     await expect(line).toContainText(words("Taken back −₹0.01"));
     await expect(ownerPage.locator("main")).not.toContainText(words(webUser!));
     await expect(ownerPage.locator("main")).not.toContainText(words("end-to-end"));
