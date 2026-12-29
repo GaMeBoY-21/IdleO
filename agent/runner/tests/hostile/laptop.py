@@ -149,14 +149,9 @@ class Stack:
 
 def listed_price(stack, gpu):
     """What the renter's list of GPUs says this one costs an hour, as `--gpu-price` takes it."""
-    offset = 0
-    while offset is not None:
-        page = stack.call("GET", f"/v1/gpus?limit=100&offset={offset}")
-        for listed in page["gpus"]:
-            if listed["id"] == gpu:
-                return f"{listed['pricePerHour'] // 100}.{listed['pricePerHour'] % 100:02d}"
-        offset = page.get("nextOffset")
-    raise SystemExit(f"GPU {gpu} isn't in the renter's list of GPUs: is the laptop online, approved and another account's?")
+    # Refused as not found unless the laptop is online, approved and another account's than the renter's.
+    price = stack.call("GET", f"/v1/gpus/{gpu}")["pricePerHour"]
+    return f"{price // 100}.{price % 100:02d}"
 
 
 def self_test(stack, host, within=600):
