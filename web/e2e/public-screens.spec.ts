@@ -89,18 +89,19 @@ for (const path of PAGES) {
 }
 
 test.describe("what loads", () => {
-  test("a page with nothing live loads only its small vitals and Appearance scripts, nothing of the app, and calls only the status line's while open", async ({
+  // /security/ has nothing live: /gpus/ did until it began to show the speeds measured on our hosts (ADR 0087).
+  test("a page with nothing live loads only its small reading, vitals and Appearance scripts, nothing of the app, and calls only the status line's while open", async ({
     page,
   }) => {
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
-    await page.goto("/gpus/");
+    await page.goto("/security/");
     await page.waitForLoadState("networkidle");
     const scripts = requests.filter((path) => path.endsWith(".js"));
     expect(scripts.length).toBeGreaterThan(0);
     expect(
       scripts.every((path) =>
-        /^\/site-assets\/(vitals|theme|painted|report|early-errors|privacy)[-.]/.test(path),
+        /^\/site-assets\/(reading|copy|vitals|theme|painted|report|early-errors|privacy)[-.]/.test(path),
       ),
     ).toBe(true);
     expect(requests.filter((path) => path.startsWith("/assets/"))).toEqual([]);
@@ -136,7 +137,7 @@ test.describe("what loads", () => {
     );
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
-    await page.goto("/gpus/");
+    await page.goto("/security/");
     await page.waitForLoadState("networkidle");
     await page.clock.runFor(5_000);
     await page.evaluate(() => {

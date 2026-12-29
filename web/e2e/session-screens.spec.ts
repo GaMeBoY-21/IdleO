@@ -71,7 +71,8 @@ test.describe("a session", () => {
     await expect(page.locator("[data-pulse]")).toBeVisible();
     await expect(page.getByText(words("of about 45 min"))).toBeVisible();
     await expect(page.getByText(words("₹3.08")).first()).toBeVisible();
-    await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
+    // The GPU's own line: a checkpoint's row names the GPU too, after other words.
+    await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"), { exact: true })).toBeVisible();
     await expect(page.getByText(words("97% busy · 71°C"))).toBeVisible();
     await expect(page.getByText(words(/^Last checkpoint saved/))).toBeVisible();
     await expect(page.getByTestId("stop")).toBeVisible();

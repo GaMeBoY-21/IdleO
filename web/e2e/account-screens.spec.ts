@@ -471,7 +471,7 @@ test.describe("the account", () => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
     const sections = page.getByTestId("account-rail");
-    await expect(sections.getByRole("link")).toHaveCount(8);
+    await expect(sections.getByRole("link")).toHaveCount(9);
     const hrefs = await sections
       .getByRole("link")
       .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
@@ -480,6 +480,7 @@ test.describe("the account", () => {
       "/account/security/",
       "/account/billing/",
       "/account/keys/",
+      "/account/secrets/",
       "/account/data/",
       "/account/images/",
       "/account/reports/",
