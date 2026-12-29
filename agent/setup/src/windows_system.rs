@@ -83,6 +83,10 @@ struct Urls {
 }
 
 impl System for WindowsSystem {
+    fn total_memory_mb(&self) -> Option<u64> {
+        idleo_agent::system::total_memory_mb()
+    }
+
     fn windows_version(&self) -> Result<WindowsVersion, String> {
         let (build, revision, edition, client) = agent_windows::windows_version().map_err(|e| e.to_string())?;
         Ok(WindowsVersion { build, revision, edition, client })

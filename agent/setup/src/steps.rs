@@ -34,13 +34,14 @@ use idleo_release::manifest::{self, Manifest};
 use idleo_release::minimums::{Minimums, WindowsVersion};
 use idleo_release::paths;
 use idleo_release::registry::Value;
+use idleo_release::settings::{HostSettings, Limits};
 use idleo_release::wsl::{self, MIN_WSL_VERSION, Wsl, WslState};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use uuid::Uuid;
 
-use crate::ipc::{Facts, FromPage, Problem, StepView, ToPage};
+use crate::ipc::{DiskOffer, Facts, FromPage, Problem, StepView, ToPage};
 use crate::log::{LoggingRunner, SetupLog};
 use crate::reasons;
 use crate::scrub::{self, Identity};
@@ -136,6 +137,9 @@ pub struct SavedState {
     pub completed: Vec<Step>,
     /// `setup_opened` has been sent.
     pub opened: bool,
+    /// The disk limit chosen on the first screen, kept over a restart.
+    #[serde(default)]
+    pub disk_gb: Option<u32>,
 }
 
 /// How setup ended.
@@ -256,7 +260,7 @@ impl<'a, S: System> Engine<'a, S> {
         let state = std::fs::read_to_string(&path)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or(SavedState { install_id: Uuid::new_v4(), completed: Vec::new(), opened: false });
+            .unwrap_or(SavedState { install_id: Uuid::new_v4(), completed: Vec::new(), opened: false, disk_gb: None });
         Self {
             system,
             config,
@@ -505,9 +509,42 @@ impl<'a, S: System> Engine<'a, S> {
                 // Diagnostics are offered on every failure screen, and mean the same wherever they're asked.
                 Some(FromPage::Diagnostics) => self.diagnostics(),
                 Some(FromPage::ShowDiagnostics) => self.show_diagnostics(),
+                Some(FromPage::DiskLimit { gb }) => {
+                    let (least, most) = Limits::DISK_RANGE;
+                    self.state.disk_gb = Some(gb.clamp(least, most));
+                    self.save();
+                }
                 Some(event) => return Ok(event),
             }
         }
+    }
+
+    /// What the first screen offers to change and says: the disk jobs may use, unless the owner already has a setting,
+    /// and what a laptop with little memory won't be offered.
+    fn before_installing(&self) -> (Option<DiskOffer>, Option<String>) {
+        let chosen = idleo_agent::settings::path(&self.system.layout().agent_dir()).exists();
+        let disk = (!chosen).then(|| {
+            let gb = self
+                .state
+                .disk_gb
+                .unwrap_or_else(|| Limits::default_disk_gb(self.system.free_disk_bytes().unwrap_or(0)));
+            let mut choices = Limits::DISK_CHOICES.to_vec();
+            choices.push(gb);
+            choices.sort_unstable();
+            choices.dedup();
+            DiskOffer { gb, choices }
+        });
+        let memory_note = self
+            .system
+            .total_memory_mb()
+            .filter(|total| Limits::default().memory_to_offer_mb(*total, None) < Limits::LEAST_JOB_MEMORY_MB)
+            .map(|total| {
+                format!(
+                    "This laptop has {} GB of memory, and Windows gives renters' jobs half of it at most. It will be offered GPU tests only: running code and fine-tuning need a laptop with 16 GB.",
+                    total.div_ceil(1024)
+                )
+            });
+        (disk, memory_note)
     }
 
     /// Runs setup to its end. `resume` is set after the restart WSL needed.
@@ -541,7 +578,10 @@ impl<'a, S: System> Engine<'a, S> {
         let first = if resume && !self.state.completed.is_empty() {
             self.first_incomplete()
         } else if unfinished {
+            let (disk, memory_note) = self.before_installing();
             self.show(ToPage::Welcome {
+                disk,
+                memory_note,
                 already_set_up: false,
                 dev_build: idleo_release::keys::DEV_BUILD,
                 unfinished: true,
@@ -553,6 +593,8 @@ impl<'a, S: System> Engine<'a, S> {
             self.first_incomplete()
         } else if installed && linked {
             self.show(ToPage::Welcome {
+                disk: None,
+                memory_note: None,
                 already_set_up: true,
                 dev_build: idleo_release::keys::DEV_BUILD,
                 unfinished: false,
@@ -578,7 +620,10 @@ impl<'a, S: System> Engine<'a, S> {
         } else if installed {
             Step::Link
         } else {
+            let (disk, memory_note) = self.before_installing();
             self.show(ToPage::Welcome {
+                disk,
+                memory_note,
                 already_set_up: false,
                 dev_build: idleo_release::keys::DEV_BUILD,
                 unfinished: false,
@@ -1365,7 +1410,17 @@ impl<S: System> Engine<'_, S> {
             self.config.control_plane_host,
             self.config.control_plane_port
         );
-        std::fs::write(dir.join("agent.toml"), text)
+        std::fs::write(dir.join("agent.toml"), text)?;
+        // The disk limit setup picked, or the one chosen on its first screen; an owner's own setting is left as it is.
+        if !idleo_agent::settings::path(&dir).exists() {
+            let mut settings = HostSettings::default();
+            settings.limits.max_disk_gb = self
+                .state
+                .disk_gb
+                .unwrap_or_else(|| Limits::default_disk_gb(self.system.free_disk_bytes().unwrap_or(0)));
+            idleo_agent::settings::save(&dir, &settings).map_err(std::io::Error::other)?;
+        }
+        Ok(())
     }
 
     async fn distro(&mut self) -> Result<(), Stop> {

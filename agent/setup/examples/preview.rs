@@ -85,6 +85,8 @@ fn setup_screens() -> Vec<(String, Vec<Value>)> {
         (
             "welcome".into(),
             vec![ToPage::Welcome {
+                disk: None,
+                memory_note: None,
                 already_set_up: false,
                 dev_build: false,
                 unfinished: false,
@@ -95,6 +97,8 @@ fn setup_screens() -> Vec<(String, Vec<Value>)> {
         (
             "welcome-open-or-repair".into(),
             vec![ToPage::Welcome {
+                disk: None,
+                memory_note: None,
                 already_set_up: true,
                 dev_build: false,
                 unfinished: false,
@@ -105,6 +109,8 @@ fn setup_screens() -> Vec<(String, Vec<Value>)> {
         (
             "welcome-unfinished".into(),
             vec![ToPage::Welcome {
+                disk: None,
+                memory_note: None,
                 already_set_up: false,
                 dev_build: false,
                 unfinished: true,
@@ -115,6 +121,8 @@ fn setup_screens() -> Vec<(String, Vec<Value>)> {
         (
             "welcome-demo".into(),
             vec![ToPage::Welcome {
+                disk: None,
+                memory_note: None,
                 already_set_up: false,
                 dev_build: false,
                 unfinished: false,
@@ -226,6 +234,7 @@ fn ready() -> Status {
         version: "0.2.0".into(),
         updated_to: None,
         other_linux: vec!["Ubuntu".to_owned()],
+        linux_memory_mb: Some(7_900),
         update_notice: None,
     }
 }
@@ -234,7 +243,6 @@ fn earnings(heard_minutes_ago: i64) -> Earnings {
     let job = |hours_ago: i64, seconds, paise| RecentJob {
         ended_at: at() - time::Duration::hours(hours_ago),
         seconds,
-        linux_memory_mb: Some(7_900),
         earned_paise: paise,
     };
     Earnings {

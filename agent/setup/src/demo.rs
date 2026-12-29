@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc;
 
-use crate::ipc::{Facts, FromPage, Problem, StepView, ToPage};
+use crate::ipc::{DiskOffer, Facts, FromPage, Problem, StepView, ToPage};
 use crate::steps::{Ending, Step, overall_percent, time_left};
 
 /// How fast the pretend progress goes.
@@ -158,7 +158,15 @@ pub async fn run(show: &mut dyn FnMut(ToPage), events: &mut mpsc::UnboundedRecei
     let mut tour = Tour { show, events, pace };
     if !tour
         .screen(
-            ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: false, demo: true, unsigned: true },
+            ToPage::Welcome {
+                already_set_up: false,
+                dev_build: false,
+                unfinished: false,
+                demo: true,
+                unsigned: true,
+                disk: Some(DiskOffer { gb: 125, choices: vec![40, 60, 80, 100, 125, 150, 200] }),
+                memory_note: None,
+            },
             &[FromPage::SetUp],
         )
         .await
@@ -208,8 +216,24 @@ pub async fn run(show: &mut dyn FnMut(ToPage), events: &mut mpsc::UnboundedRecei
         ToPage::Restart { update_waiting: false },
         ToPage::Restart { update_waiting: true },
         ToPage::LinkFailed { message: "The link ran out after 10 minutes. Try again to get a new one.".to_owned() },
-        ToPage::Welcome { already_set_up: true, dev_build: false, unfinished: false, demo: true, unsigned: true },
-        ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: true, demo: true, unsigned: true },
+        ToPage::Welcome {
+            already_set_up: true,
+            dev_build: false,
+            unfinished: false,
+            demo: true,
+            unsigned: true,
+            disk: None,
+            memory_note: None,
+        },
+        ToPage::Welcome {
+            already_set_up: false,
+            dev_build: false,
+            unfinished: true,
+            demo: true,
+            unsigned: true,
+            disk: None,
+            memory_note: None,
+        },
     ];
     let moves_on =
         [FromPage::Fix, FromPage::TryAgain, FromPage::Later, FromPage::SetUp, FromPage::OpenIdleo, FromPage::Close];

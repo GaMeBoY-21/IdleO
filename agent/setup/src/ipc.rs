@@ -405,6 +405,15 @@ pub struct StepView {
     pub percent: Option<u32>,
 }
 
+/// The disk limit setup would set, in GB, and the others to choose from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiskOffer {
+    /// The one picked.
+    pub gb: u32,
+    /// Every choice, smallest first.
+    pub choices: Vec<u32>,
+}
+
 /// What Rust tells the page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "screen", rename_all = "snake_case")]
@@ -423,6 +432,12 @@ pub enum ToPage {
         /// This build isn't signed with a code-signing certificate yet, so the page says what Windows' `SmartScreen` showed.
         #[serde(default)]
         unsigned: bool,
+        /// The disk renters' jobs may use, to change before anything is installed; none once the owner has a setting.
+        #[serde(default)]
+        disk: Option<DiskOffer>,
+        /// What this laptop's memory keeps from it, said before anything is installed.
+        #[serde(default)]
+        memory_note: Option<String>,
     },
     /// The steps, ticked as they go.
     Progress {
@@ -508,6 +523,11 @@ pub enum FromPage {
     Ready,
     /// Set up (click 2), or Repair.
     SetUp,
+    /// Another disk limit than the one setup picked, on the first screen.
+    DiskLimit {
+        /// In GB.
+        gb: u32,
+    },
     /// A fix screen's button.
     Fix,
     /// A fix screen's quiet link: show me how.
@@ -558,7 +578,15 @@ mod tests {
     #[test]
     fn messages_round_trip_as_json() {
         let messages = [
-            ToPage::Welcome { already_set_up: false, dev_build: true, unfinished: false, demo: false, unsigned: true },
+            ToPage::Welcome {
+                already_set_up: false,
+                dev_build: true,
+                unfinished: false,
+                demo: false,
+                unsigned: true,
+                disk: None,
+                memory_note: None,
+            },
             ToPage::Fix {
                 problem: Problem::DriverTooOld,
                 title: "Your graphics driver is too old".into(),

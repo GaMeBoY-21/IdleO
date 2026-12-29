@@ -54,6 +54,16 @@
       var smartscreen = s.unsigned && !s.already_set_up
         ? el("p", { class: "muted small", text: "Windows may have said it protected your PC: IdleO setup isn't signed with a publisher's certificate yet, so More info, then Run anyway, opens it. Everything setup downloads is checked against IdleO's own signature before it's used." })
         : null;
+      var disk = null;
+      if (s.disk) {
+        var choose = el("select", { id: "disk" }, s.disk.choices.map(function (gb) {
+          return el("option", { value: String(gb), selected: gb === s.disk.gb, text: gb + " GB" });
+        }));
+        choose.addEventListener("change", function () {
+          window.ipc.postMessage(JSON.stringify({ type: "disk_limit", gb: Number(choose.value) }));
+        });
+        disk = el("p", { class: "muted small" }, [el("label", { for: "disk", text: "Disk renters' jobs may use on this laptop: " }), choose, el("span", { text: " You can change it later in IdleO." })]);
+      }
       return [
         title(heading),
         smartscreen,
@@ -64,7 +74,9 @@
             el("p", { class: "muted small", text: t[2] })
           ]);
         })),
+        s.memory_note ? el("p", { class: "note", text: s.memory_note }) : null,
         el("div", { class: "grow" }),
+        disk,
         el("div", { class: "row" }, buttons.concat([el("p", { class: "muted small", text: hint })]))
       ];
     },

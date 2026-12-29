@@ -96,6 +96,9 @@ pub struct FactsRequest {
 /// The machine, as setup sees it.
 #[allow(async_fn_in_trait)] // Used through generics only; the futures never cross threads.
 pub trait System: Machine {
+    /// The laptop's memory, in MB, when Windows says.
+    fn total_memory_mb(&self) -> Option<u64>;
+
     /// Which Windows this is: its build and revision, and what edition.
     ///
     /// # Errors
@@ -336,6 +339,8 @@ pub mod fake {
         pub linux_offline: Shared<u32>,
         /// Free disk.
         pub free_bytes: u64,
+        /// Its memory, in MB.
+        pub memory_mb: u64,
         /// On battery.
         pub on_battery: bool,
         /// Where the program stops dead, if a test says so.
@@ -428,6 +433,7 @@ pub mod fake {
                 gpu_not_in_linux: Shared::new(0),
                 linux_offline: Shared::new(0),
                 free_bytes: 200_000_000_000,
+                memory_mb: 16_200,
                 on_battery: false,
                 hang_at: None,
                 latest_fails: Shared::new(0),
@@ -532,6 +538,10 @@ pub mod fake {
 
         fn free_disk_bytes(&self) -> Result<u64, String> {
             Ok(self.free_bytes)
+        }
+
+        fn total_memory_mb(&self) -> Option<u64> {
+            Some(self.memory_mb)
         }
 
         fn on_battery(&self) -> bool {
