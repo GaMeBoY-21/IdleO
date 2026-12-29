@@ -80,10 +80,11 @@ sys.exit(0 if host["online"] and host["status"] == "pending" else 1)'; do
   sleep 1
 done
 
-# Monitoring (ADR 0036): the five dashboards are loaded, and the control plane's meters reach Prometheus (sent once a
-# minute, so the first may take that long).
+# Monitoring (ADR 0036): every dashboard in ops/grafana/dashboards is loaded, and the control plane's meters reach
+# Prometheus (sent once a minute, so the first may take that long).
+files=(ops/grafana/dashboards/*.json)
 dashboards="$(curl -sf "http://localhost:3300/api/search?tag=idleo" | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))')"
-[[ "$dashboards" == 5 ]] || fail "Grafana has $dashboards of the 5 dashboards"
+[[ "$dashboards" == "${#files[@]}" ]] || fail "Grafana has $dashboards of the ${#files[@]} dashboards"
 deadline=$((SECONDS + 150))
 until curl -sf "http://localhost:9190/api/v1/query" --data-urlencode 'query=count(jvm_memory_used_bytes{service_name="control-plane"})' |
   python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin)["data"]["result"] else 1)'; do
