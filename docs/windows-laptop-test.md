@@ -229,7 +229,7 @@ After the day, look at the laptop's page: nothing should be under **Jobs it can'
 
 ## A large file (ADR 0097)
 
-The Mac proves the downloader against its own storage behind a slow proxy. Only a laptop on a home line shows it over Wi-Fi, through WSL's network and onto the real encrypted disk. **Run your code**: upload `agent/images/pytorch/tests/project/` as the code and one file of at least 5 GB as the data (`head -c 5000000000 /dev/urandom > big.bin`; note its `shasum -a 256 big.bin`), Command `sha256sum "$SESSION_INPUT_DATA_DIR"/big.bin`, maximum runtime 30 minutes.
+The Mac proves the downloader against its own storage behind a slow proxy. Only a laptop on a home line shows it over Wi-Fi, through WSL's network and onto the real encrypted disk. **Run your code**: upload `agent/images/pytorch/tests/project/` as the code and one file of at least 5 GB as the data (`head -c 5000000000 /dev/urandom > big.bin`; note its `shasum -a 256 big.bin`), Command `sha256sum "$SESSION_INPUT_DATA_DIR"/big.bin`, maximum runtime 30 minutes. After the jobs above, a new install's 40 GB disk limit can be too small for this one: set 60 GB or more in the IdleO window → Limits first, and write that down.
 
 | Do | You should see | If it differs |
 | --- | --- | --- |
