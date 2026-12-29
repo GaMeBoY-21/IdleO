@@ -113,6 +113,9 @@ class SessionInputTests {
         var start = envelope.getStartSession();
 
         assertThat(start.getSpec().getEnvMap()).isEqualTo(offer.getSpec().getEnvMap());
+        assertThat(start.getSpec().getScratchMb())
+                .as("the template's 1,024 MB, and a MiB for the input on the same disk")
+                .isEqualTo(1_025);
         assertThat(start.hasInput())
                 .as("the deprecated single input is never sent")
                 .isFalse();
@@ -461,7 +464,7 @@ class SessionInputTests {
         awaitFreeDisk(host.id(), 1_457 + TestHosts.DEFAULT_KEEP_FREE_MB);
         book(renter, "roomy", echo(Map.of("greeting", "hi"), Map.of("uploadId", upload)))
                 .andExpect(status().isCreated());
-        assertThat(bookings.awaitOffer(host).getSpec().getScratchMb()).isEqualTo(1_024);
+        assertThat(bookings.awaitOffer(host).getSpec().getScratchMb()).isEqualTo(1_324);
     }
 
     /**

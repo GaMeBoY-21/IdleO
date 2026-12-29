@@ -68,6 +68,25 @@ const OUTPUT_RESERVE_MIB: u32 = 64;
 fn output_reserve_mib(scratch_mb: u32) -> u32 {
     OUTPUT_RESERVE_MIB.min(scratch_mb / 4).max(4)
 }
+/// Room a disk needs beyond what's written to it: the encrypted volume's header (16 MiB) and ext4's own tables and
+/// journal (under 2.5% of a disk of 4 GB or more). Added on top, so `scratch_mb` is all the job's to use: it holds the
+/// inputs and the scratch space the session was promised.
+fn filesystem_overhead_mib(scratch_mb: u32) -> u32 {
+    64 + scratch_mb / 32
+}
+
+/// The size of the scratch disk's image, in MiB.
+fn disk_mib(scratch_mb: u32) -> u32 {
+    scratch_mb.saturating_add(output_reserve_mib(scratch_mb)).saturating_add(filesystem_overhead_mib(scratch_mb))
+}
+
+/// `mkfs.ext4` on `device`.
+fn format_arguments(device: &str) -> Vec<String> {
+    let block = SCRATCH_BLOCK.to_string();
+    let options = "lazy_itable_init=1,lazy_journal_init=1,nodiscard";
+    ["-q", "-F", "-m", "0", "-b", &block, "-L", "idleo-scratch", "-E", options, device].map(str::to_owned).to_vec()
+}
+
 /// The scratch disk's block size, so the reserve is exactly [`OUTPUT_RESERVE_MIB`] (a small ext4 would use 1 KiB blocks).
 const SCRATCH_BLOCK: u32 = 4096;
 /// A command that takes longer than this fails.
@@ -882,7 +901,7 @@ impl Nerdctl {
         checked
     }
 
-    /// Makes the scratch disk's image of `scratch_mb` and its reserve, opens it as an encrypted volume when there's a mapper
+    /// Makes the scratch disk's image, with `scratch_mb` for the job, opens it as an encrypted volume when there's a mapper
     /// name for it, puts ext4 on it with the reserve kept for root, and mounts it at `root`.
     async fn format_and_mount(
         &self,
@@ -893,7 +912,7 @@ impl Nerdctl {
     ) -> Result<(), String> {
         let image_text = image.to_string_lossy().into_owned();
         let reserve_mib = output_reserve_mib(scratch_mb);
-        let size = format!("{}M", scratch_mb + reserve_mib);
+        let size = format!("{}M", disk_mib(scratch_mb));
         let step = |out: Finished, what: &str| if out.ok { Ok(()) } else { Err(out.why(what)) };
         step(run("truncate", &["-s", &size, &image_text], None, COMMAND_TIMEOUT).await?, "making the scratch disk")?;
         // Only root reads it: not the `idleo` user or any other account in the distribution (hostile test 16).
@@ -906,21 +925,8 @@ impl Nerdctl {
             }
             None => (image_text.clone(), "loop,nosuid,nodev"),
         };
-        let block = SCRATCH_BLOCK.to_string();
-        let format = [
-            "-q",
-            "-F",
-            "-m",
-            "0",
-            "-b",
-            &block,
-            "-L",
-            "idleo-scratch",
-            "-E",
-            "lazy_itable_init=1,lazy_journal_init=1,nodiscard",
-            &device,
-        ];
-        step(run("mkfs.ext4", &format, None, COMMAND_TIMEOUT).await?, "formatting the scratch disk")?;
+        let format = format_arguments(&device);
+        step(run("mkfs.ext4", &strs(&format), None, COMMAND_TIMEOUT).await?, "formatting the scratch disk")?;
         let reserved = (reserve_mib * 1024 * 1024 / SCRATCH_BLOCK).to_string();
         step(
             run("tune2fs", &["-r", &reserved, &device], None, COMMAND_TIMEOUT).await?,
@@ -1703,6 +1709,34 @@ mod tests {
         let local: serde_json::Value =
             serde_json::from_str(&pull_config("localhost:5001/me/job@sha256:ab", &login)).unwrap();
         assert!(local["auths"].get("localhost:5001").is_some());
+    }
+
+    /// What ext4 takes for itself, asked of the real `mkfs.ext4`: everything the job was promised is still there, with
+    /// the reserve and the encrypted volume's header. Only Linux has the tools.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_scratch_disk_has_room_for_all_it_promises() {
+        let folder = tempfile::tempdir().unwrap();
+        for scratch_mb in [64, 1024, 4096, 20_480, 102_400] {
+            let image = folder.path().join(format!("{scratch_mb}.img"));
+            std::fs::File::create(&image).unwrap().set_len(u64::from(disk_mib(scratch_mb) - 16) << 20).unwrap();
+            let image = image.to_str().unwrap();
+            let run = |program: &str, arguments: &[&str]| {
+                let out = std::process::Command::new(program).args(arguments).output().unwrap();
+                assert!(out.status.success(), "{program}: {}", String::from_utf8_lossy(&out.stderr));
+                String::from_utf8(out.stdout).unwrap()
+            };
+            let arguments = format_arguments(image);
+            run("mkfs.ext4", &strs(&arguments));
+            let header = run("dumpe2fs", &["-h", image]);
+            let free: u64 = header
+                .lines()
+                .find_map(|line| line.strip_prefix("Free blocks:"))
+                .and_then(|blocks| blocks.trim().parse().ok())
+                .unwrap();
+            let promised = u64::from(scratch_mb + output_reserve_mib(scratch_mb)) << 20;
+            assert!(free * u64::from(SCRATCH_BLOCK) >= promised, "{scratch_mb} MB of scratch: {free} blocks free");
+        }
     }
 
     #[test]

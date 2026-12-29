@@ -14,6 +14,7 @@ final class SessionSpecs {
 
     static SessionSpec batch(
             Template template,
+            int scratchMb,
             int vramNeededMb,
             java.time.Duration maxRuntime,
             java.util.Map<String, String> env,
@@ -27,7 +28,7 @@ final class SessionSpecs {
                 .setMemoryMb(template.memoryMb())
                 .setCpuMillicores(template.cpuMillicores())
                 .setPidsLimit(template.pidsLimit())
-                .setScratchMb(template.scratchMb())
+                .setScratchMb(scratchMb)
                 .setCheckpointInterval(duration(template.checkpointInterval()))
                 .setMaxRuntime(duration(maxRuntime))
                 .setInternet(internet(internet))
@@ -49,6 +50,7 @@ final class SessionSpecs {
     static SessionSpec ownImage(
             Template template,
             CheckedImages.Image image,
+            int scratchMb,
             int vramNeededMb,
             java.time.Duration maxRuntime,
             java.util.Map<String, String> env,
@@ -69,7 +71,7 @@ final class SessionSpecs {
                 .setMemoryMb(template.memoryMb())
                 .setCpuMillicores(template.cpuMillicores())
                 .setPidsLimit(template.pidsLimit())
-                .setScratchMb(template.scratchMb())
+                .setScratchMb(scratchMb)
                 .setCheckpointInterval(duration(template.checkpointInterval()))
                 .setMaxRuntime(duration(maxRuntime))
                 .setInternet(internet(internet))

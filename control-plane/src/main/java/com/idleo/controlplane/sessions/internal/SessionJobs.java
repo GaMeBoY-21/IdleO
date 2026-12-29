@@ -43,13 +43,20 @@ class SessionJobs {
             var maxRuntime = Duration.ofSeconds(session.maxRuntimeSeconds());
             var env = SessionParams.env(session.params(), session.inputs());
             var internet = InternetSites.names(session.internet(), session.inputs());
+            int scratchMb = SessionDisk.scratchMb(
+                    template,
+                    uploads(session).stream()
+                            .mapToLong(named -> named.upload().sizeBytes())
+                            .sum());
             if (!template.ownImage()) {
-                return Optional.of(SessionSpecs.batch(template, session.vramNeededMb(), maxRuntime, env, internet));
+                return Optional.of(
+                        SessionSpecs.batch(template, scratchMb, session.vramNeededMb(), maxRuntime, env, internet));
             }
             return image(session)
                     .map(image -> SessionSpecs.ownImage(
                             template,
                             image,
+                            scratchMb,
                             session.vramNeededMb(),
                             maxRuntime,
                             env,

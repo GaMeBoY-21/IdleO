@@ -36,6 +36,14 @@ class SessionDiskTests {
             false);
 
     @Test
+    void theJobsDiskHoldsItsInputsAndTheTemplatesScratchSpace() {
+        assertThat(SessionDisk.scratchMb(FOUR_GB_SCRATCH, 0)).isEqualTo(4_096);
+        // A 14 GiB model and a 1 MiB dataset are on that disk too, and the job still has its 4,096 MB.
+        assertThat(SessionDisk.scratchMb(FOUR_GB_SCRATCH, (14L << 30) + (1L << 20)))
+                .isEqualTo(18_433);
+    }
+
+    @Test
     void theInputsAndTheScratchDiskWithAMargin() {
         assertThat(SessionDisk.neededMb(FOUR_GB_SCRATCH, 0))
                 .as("4,096 x 1.1, rounded up")
