@@ -90,6 +90,7 @@ export const routes = (overrides: Record<string, Answer> = {}): Record<string, A
   "/admin/v1/fleet": { json: admin.fleet },
   "/admin/v1/broadcasts": { json: admin.broadcasts },
   "/admin/v1/money/report": { json: admin.moneyReport },
+  "/admin/v1/unit-economics": { json: admin.unitEconomics },
   "/admin/v1/money/liabilities": { json: admin.liabilities },
   "/admin/v1/settlements": { json: admin.settlements },
   "/admin/v1/settlement-items": { json: admin.settlementItems },

@@ -135,7 +135,9 @@ class ConsoleListsTests {
             Map.entry("/admin/v1/users/{id}/deletion", "one record"),
             Map.entry("/admin/v1/users/{id}/linked-accounts", "one person's few matches"),
             Map.entry("/admin/v1/users/{id}/payout-details", "one record"),
-            Map.entry("/admin/v1/views", "this admin's saved views"));
+            Map.entry("/admin/v1/views", "this admin's saved views"),
+            Map.entry("/admin/v1/live-money", "the four approvals, one record"),
+            Map.entry("/admin/v1/unit-economics", "a period's totals, by GPU model, laptop and service"));
 
     private static boolean returnsMany(HandlerMethod handler) {
         var type = handler.getMethod().getReturnType();

@@ -24,6 +24,7 @@ export const CONSOLE_SCREENS: Record<string, Screen> = {
   "/admin/adjustments/": screen(() => import("./Adjustments").then((m) => m.Adjustments)),
   "/admin/months/": screen(() => import("./Months").then((m) => m.Months)),
   "/admin/money-reports/": screen(() => import("./MoneyReports").then((m) => m.MoneyReports)),
+  "/admin/unit-economics/": screen(() => import("./UnitEconomics").then((m) => m.UnitEconomics)),
   "/admin/settlements/": screen(() => import("./Settlements").then((m) => m.Settlements)),
   "/admin/payments/": screen(() => import("./Payments").then((m) => m.Payments)),
   "/admin/refunds/": screen(() => import("./Refunds").then((m) => m.Refunds)),

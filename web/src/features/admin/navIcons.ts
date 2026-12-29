@@ -73,6 +73,7 @@ export const ICONS: Record<string, LucideIcon> = {
   "/admin/months/": CalendarRange,
   "/admin/settlements/": Wallet,
   "/admin/money-reports/": FileText,
+  "/admin/unit-economics/": FileText,
   "/admin/tax/": Building2,
   "/admin/markets/": Globe,
   "/admin/flags/": Flag,
