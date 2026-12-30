@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { say } from "virtual:words";
 import { ApiError } from "@/api/errors";
 import type { components } from "@/api/schema.gen";
 import { Button } from "@/components/ui/Button";
@@ -24,9 +25,9 @@ const PRICES: Record<string, { name: string; per: string; percent?: boolean }> =
   "email-thousand": { name: "Email", per: "a thousand" },
   "payment-fee-bps": { name: "Payment fee", per: "of what renters pay", percent: true },
   "payment-fee-gst-bps": { name: "GST on the payment fee", per: "of the fee", percent: true },
-  payout: { name: "Payout", per: "each" },
-  "upi-check": { name: "UPI ID check", per: "each" },
-  "pan-check": { name: "PAN check", per: "each" },
+  payout: { name: "Payout", per: say("each") },
+  "upi-check": { name: "UPI ID check", per: say("each") },
+  "pan-check": { name: "PAN check", per: say("each") },
   email: { name: "Email about no session", per: "" },
 };
 
@@ -94,9 +95,27 @@ export function UnitEconomics() {
         {(found) => (
           <>
             <Totals report={found} />
-            <Breakdown title="By GPU model" name="by-gpu" lines={found.byGpu} unknown="Not reported" />
-            <Breakdown title="By laptop" name="by-laptop" lines={found.byHost} link="/admin/hosts/" />
-            <Breakdown title="By service" name="by-service" lines={found.byService} unknown="Not recorded" />
+            <Breakdown
+              title="By GPU model"
+              column="GPU model"
+              name="by-gpu"
+              lines={found.byGpu}
+              unknown="Not reported"
+            />
+            <Breakdown
+              title="By laptop"
+              column="Laptop"
+              name="by-laptop"
+              lines={found.byHost}
+              link="/admin/hosts/"
+            />
+            <Breakdown
+              title="By service"
+              column="Service"
+              name="by-service"
+              lines={found.byService}
+              unknown="Not recorded"
+            />
             <PeriodCosts report={found} />
             <FixedCosts report={found} />
             <Assumptions report={found} />
@@ -170,7 +189,7 @@ function Totals({ report }: { report: Report }) {
               ["GST on free credit", rupees(total.gstOnFreePaise)],
               ["Left", rupees(total.leftPaise)],
               ["Sessions", String(total.sessions)],
-              ["GPU-hours", hours(total.minutes)],
+              [say("GPU-hours"), hours(total.minutes)],
               ["Left a session", rupees(total.leftPerSessionPaise)],
               ["Left a GPU-hour", rupees(total.leftPerGpuHourPaise)],
             ]}
@@ -188,12 +207,15 @@ function Totals({ report }: { report: Report }) {
 
 function Breakdown({
   title,
+  column,
   name,
   lines,
   unknown = "—",
   link,
 }: {
   title: string;
+  /** The first column's head: what each row is. */
+  column: string;
   name: string;
   lines: Line[];
   unknown?: string;
@@ -208,9 +230,9 @@ function Breakdown({
         caption={title}
         name={name}
         columns={[
-          title.replace("By ", ""),
+          column,
           "Sessions",
-          "GPU-hours",
+          say("GPU-hours"),
           "Renters paid",
           "Free credit",
           "Hosts",
