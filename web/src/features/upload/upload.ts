@@ -102,6 +102,8 @@ export class Upload {
   private waiting: SentPiece[] = [];
   private recordedAt = 0;
   private recording: Promise<void> = Promise.resolve();
+  /** Sends what's waiting when its time comes, though no later piece finishes and sends it. */
+  private recordTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<(progress: UploadProgress) => void>();
   private cancelled = false;
   /** A part failed for good: the other parts stop too. */
@@ -248,13 +250,18 @@ export class Upload {
     ]);
     const { path, number, storedBytes } = piece;
     this.waiting.push({ path, number, originalBytes: storedBytes, storedBytes, sha256, encoding: "plain" });
-    if (this.waiting.length >= PER_REQUEST || this.deps.now() - this.recordedAt >= RECORD_EVERY_MS) {
+    const due = this.recordedAt + RECORD_EVERY_MS - this.deps.now();
+    if (this.waiting.length >= PER_REQUEST || due <= 0) {
       await this.record(id);
+    } else {
+      // A failure stays in `recording`, where the next piece, or the end, meets it.
+      this.recordTimer ??= setTimeout(() => void this.record(id).catch(() => undefined), due);
     }
   }
 
   /** Records what has been sent, one call after another. */
   private record(id: string): Promise<void> {
+    this.stopRecordTimer();
     this.recordedAt = this.deps.now();
     this.recording = this.recording.then(async () => {
       while (this.waiting.length > 0) {
@@ -541,7 +548,13 @@ export class Upload {
     }
   }
 
+  private stopRecordTimer(): void {
+    clearTimeout(this.recordTimer);
+    this.recordTimer = undefined;
+  }
+
   private abortAll(): void {
+    this.stopRecordTimer();
     for (const request of this.inFlight) {
       request.abort();
     }

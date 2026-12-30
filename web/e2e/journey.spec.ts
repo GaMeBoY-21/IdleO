@@ -277,35 +277,24 @@ test.describe("on a laptop", () => {
     await expectAccessible(page);
   });
 
-  test("an upload interrupted by a reload carries on from its last part", async ({ page, request }) => {
-    const path = fileOf("big-examples.jsonl", 24);
+  test("an upload interrupted by a reload carries on from its last piece", async ({ page, request }) => {
+    // Five 16 MiB pieces (ADR 0104); a piece's number is the end of its address.
+    const path = fileOf("big-examples.jsonl", 80);
+    const numberOf = (url: string) => Number(new URL(url).pathname.split("/").at(-1));
     await startAt(page, (await freeGpu(request, "fine-tune-simulated")).start);
     page.on("dialog", (dialog) => void dialog.accept());
-    // Storage takes the first two parts; the rest wait, as if the connection had dropped.
+    // Storage takes the first two pieces; the rest wait, as if the connection had dropped.
     let taken = 0;
-    const takenParts: number[] = [];
+    const takenPieces: number[] = [];
     await page.route(/\/idleo-local\/uploads\//, async (route) => {
       if (route.request().method() !== "PUT") {
         await route.continue();
       } else if (taken < 2) {
         taken++;
-        // Parts go up several at a time, so which two storage takes first isn't always parts 1 and 2.
-        takenParts.push(Number(new URL(route.request().url()).searchParams.get("partNumber")));
+        // Pieces go up several at a time, so which two storage takes first isn't always pieces 1 and 2.
+        takenPieces.push(numberOf(route.request().url()));
         await route.continue();
       }
-    });
-    // The progress shows a part's bytes as storage takes them; its ETag, which resuming needs, arrives with storage's
-    // answer a moment later. So the reload waits for both answers.
-    const answered = new Promise<void>((resolve) => {
-      let count = 0;
-      page.on("response", (r) => {
-        if (r.request().method() === "PUT" && r.url().includes("/idleo-local/uploads/") && r.ok()) {
-          count++;
-          if (count === 2) {
-            resolve();
-          }
-        }
-      });
     });
     const opened = page.waitForResponse(
       (r) => r.url().endsWith("/v1/uploads") && r.request().method() === "POST",
@@ -313,17 +302,27 @@ test.describe("on a laptop", () => {
     const startedAt = Date.now();
     await yourData(page).getByTestId("data-file").setInputFiles(path);
     const first = ((await (await opened).json()) as { upload: { id: string } }).upload.id;
-    // Two 5 MiB parts of 24 MiB.
-    await expect(upload(yourData(page))).toHaveAttribute("data-percent", "41", { timeout: 30_000 });
-    await answered;
-    await page.waitForTimeout(500);
+    await expect(upload(yourData(page))).toHaveAttribute("data-percent", "40", { timeout: 30_000 });
+    // The page tells the server of both within a few seconds, though no later piece finishes.
+    await expect
+      .poll(
+        async () => {
+          const response = await request.get(`${API}/v1/uploads/${first}`, {
+            headers: await authorised(request),
+          });
+          return ((await response.json()) as { files: { arrivedPieces: number[] }[] }).files[0]?.arrivedPieces
+            .length;
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(2);
 
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.reload();
-    const parts: number[] = [];
+    const sent: number[] = [];
     page.on("request", (r) => {
       if (r.method() === "PUT" && r.url().includes("/idleo-local/uploads/")) {
-        parts.push(Number(new URL(r.url()).searchParams.get("partNumber")));
+        sent.push(numberOf(r.url()));
       }
     });
     const again = page.waitForResponse(
@@ -335,8 +334,8 @@ test.describe("on a laptop", () => {
     const totalSeconds = (Date.now() - startedAt) / 1000;
     expect(resumed.upload.id).toBe(first);
     // Only what storage didn't take is sent again.
-    expect(takenParts).toHaveLength(2);
-    expect(parts.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5].filter((part) => !takenParts.includes(part)));
+    expect(takenPieces).toHaveLength(2);
+    expect(sent.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5].filter((n) => !takenPieces.includes(n)));
     const ready = await request.get(`${API}/v1/uploads/${first}`, { headers: await authorised(request) });
     expect(((await ready.json()) as { upload: { status: string; sizeBytes: number } }).upload).toMatchObject({
       status: "ready",
@@ -344,10 +343,10 @@ test.describe("on a laptop", () => {
     });
     numbers.resumedUpload = {
       sizeBytes: readFileSync(path).length,
-      parts: 5,
+      pieces: 5,
       takenBeforeTheReload: 2,
-      resumedFromPart: parts[0],
-      sentAfterTheReload: parts.length,
+      resumedFromPiece: sent[0],
+      sentAfterTheReload: sent.length,
       totalSeconds: Number(totalSeconds.toFixed(1)),
     };
     report();
