@@ -24,37 +24,38 @@ if (form) {
     }
   });
 
-  // The key belongs to the message as it stands, so sending again after a lost answer makes one ticket.
-  let attempt: { words: string; key: string } | null = null;
+  // One key for the message as it stands, so sending again after a lost answer makes one ticket.
+  let key = "";
+  form.oninput = form.onreset = () => (key = "");
 
   const tell = (text: string, failed: boolean) => {
     outcome.textContent = say(text);
     outcome.classList.toggle("text-danger", failed);
   };
 
-  form.addEventListener("submit", (event) => {
+  form.onsubmit = (event) => {
     event.preventDefault();
     const fields = new FormData(form);
-    const value = (name: string) => {
-      const entry = fields.get(name);
-      return typeof entry === "string" ? entry : "";
-    };
+    // Every field here is text: the form takes no file.
+    const value = (name: string) => (fields.get(name) as string | null) ?? "";
     const message = value("message").trim();
     const replyTo = value("replyTo").trim();
-    if (topic.value === "" || message === "" || replyTo === "" || message.length > MAX_MESSAGE) {
+    if (!topic.value || !message || !replyTo || message.length > MAX_MESSAGE) {
       tell("Choose what it's about, write your message, and give your email.", true);
       return;
     }
     button.disabled = true;
-    const written = { topic: topic.value, message, replyTo, website: value("website") };
-    const words = JSON.stringify(written);
-    if (attempt?.words !== words) {
-      attempt = { words, key: crypto.randomUUID() };
-    }
+    key ||= crypto.randomUUID();
     void fetch(`${api}/v1/support/tickets`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.key },
-      body: JSON.stringify({ ...written, elapsedMs: Math.round(performance.now() - opened) }),
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({
+        topic: topic.value,
+        message,
+        replyTo,
+        website: value("website"),
+        elapsedMs: Math.round(performance.now() - opened),
+      }),
     })
       .then(async (response) => {
         const body = (await response.json().catch(() => ({}))) as {
@@ -63,12 +64,11 @@ if (form) {
           type?: string;
         };
         if (response.ok && body.number) {
-          attempt = null;
           form.reset();
           tell(
             body.emailComing
-              ? `Sent as #${body.number}. We'll email you to say we have it.`
-              : `Sent as #${body.number}. Keep that number: we answer by email.`,
+              ? `Sent as #${body.number}. We'll email to confirm.`
+              : `Sent as #${body.number}. We answer by email.`,
             false,
           );
         } else if (body.type === "/problems/rate-limited") {
@@ -83,5 +83,5 @@ if (form) {
       .finally(() => {
         button.disabled = false;
       });
-  });
+  };
 }
