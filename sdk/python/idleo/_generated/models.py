@@ -179,6 +179,37 @@ class Blocker(BaseModel):
     message: str
 
 
+class BugContext(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    app_version: Annotated[str | None, Field(alias="appVersion", max_length=100, min_length=0)] = None
+    browser: Annotated[str | None, Field(max_length=2000, min_length=0)] = None
+    error_type: Annotated[str | None, Field(alias="errorType", max_length=200, min_length=0)] = None
+    language: Annotated[str | None, Field(max_length=100, min_length=0)] = None
+    page: Annotated[str | None, Field(max_length=4000, min_length=0)] = None
+    site: Annotated[str | None, Field(max_length=50, min_length=0)] = None
+    system: Annotated[str | None, Field(max_length=2000, min_length=0)] = None
+    trace_id: Annotated[str | None, Field(alias="traceId", max_length=100, min_length=0)] = None
+    window_size: Annotated[str | None, Field(alias="windowSize", max_length=50, min_length=0)] = None
+
+
+class Stops(Enum):
+    blocked = "blocked"
+    workaround = "workaround"
+    small = "small"
+
+
+class BugDetails(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    context: BugContext | None = None
+    expected: Annotated[str | None, Field(max_length=2000, min_length=0)] = None
+    steps: Annotated[str | None, Field(max_length=2000, min_length=0)] = None
+    stops: Stops | None = None
+
+
 class CancelDeletion(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -312,6 +343,7 @@ class Layout(Enum):
 class Purpose(Enum):
     files = "files"
     appeal = "appeal"
+    support = "support"
 
 
 class CreatedApiKey(BaseModel):
@@ -1264,11 +1296,16 @@ class NewTicket(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    attachments: Annotated[list[UUID] | None, Field(max_length=4, min_length=0)] = None
+    bug: BugDetails | None = None
     elapsed_ms: Annotated[int, Field(alias="elapsedMs", ge=0)]
     host_id: Annotated[UUID | None, Field(alias="hostId")] = None
     message: Annotated[str, Field(max_length=5000, min_length=0)]
+    name: Annotated[str | None, Field(max_length=80, min_length=0)] = None
+    organisation: Annotated[str | None, Field(max_length=120, min_length=0)] = None
     reply_to: Annotated[str, Field(alias="replyTo", max_length=254, min_length=0)]
     session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
+    subject: Annotated[str | None, Field(max_length=120, min_length=0)] = None
     topic: Annotated[str, Field(min_length=1)]
     website: Annotated[str | None, Field(max_length=200, min_length=0)] = None
 
@@ -1979,6 +2016,7 @@ class Reply(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    attachments: Annotated[list[UUID] | None, Field(max_length=4, min_length=0)] = None
     message: Annotated[str, Field(max_length=5000, min_length=0)]
 
 
@@ -2352,13 +2390,39 @@ class SubmitPan(BaseModel):
     pan: Annotated[str, Field(max_length=20, min_length=0)]
 
 
+class SupportAttachment(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: UUID
+    kind: str
+    name: str
+    size_bytes: Annotated[int, Field(alias="sizeBytes")]
+
+
+class SupportFileLink(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    expires_at: Annotated[AwareDatetime, Field(alias="expiresAt")]
+    url: AnyUrl
+
+
 class SupportMessage(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    attachments: list[SupportAttachment]
     author: str
     body: str
     created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+
+
+class Progress(Enum):
+    received = "received"
+    working = "working"
+    fixed = "fixed"
+    closed = "closed"
 
 
 class SupportTicket(BaseModel):
@@ -2370,8 +2434,10 @@ class SupportTicket(BaseModel):
     host_id: Annotated[UUID | None, Field(alias="hostId")] = None
     id: UUID
     number: int
+    progress: Progress | None = None
     session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
     status: str
+    subject: str | None = None
     topic: str
     updated_at: Annotated[AwareDatetime, Field(alias="updatedAt")]
 
