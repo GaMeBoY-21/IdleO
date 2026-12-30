@@ -32,9 +32,13 @@ RUN python3.12 -m venv /opt/idleo/venv \
 FROM ${BASE}
 ARG PYTHON_VERSION
 ENV DEBIAN_FRONTEND=noninteractive
-# python3.12-venv is what lets "Run your code" make its own environment for a renter's requirements.txt.
+# python3.12-venv is what lets "Run your code" make its own environment for a renter's requirements.txt. Ubuntu's security
+# fixes since the base was made go on first (the scan fails on a fixable one); NVIDIA's package list goes before that, so
+# CUDA stays exactly the base's.
 RUN set -eux; \
+    rm -f /etc/apt/sources.list.d/cuda.list; \
     apt-get update; \
+    apt-get upgrade -y --no-install-recommends; \
     apt-get install -y --no-install-recommends ca-certificates "python3.12=${PYTHON_VERSION}" "python3.12-venv=${PYTHON_VERSION}"; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log /usr/share/doc /usr/share/man; \
     groupadd --gid 10001 job; \
