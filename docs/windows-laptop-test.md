@@ -317,6 +317,21 @@ Everything above holds, and these are what only a real small card shows. Needs t
 
 The Windows CI job installs, updates, rolls back and uninstalls the real programs on every push, with WSL and the GPU stood in for. Only a real laptop shows: WSL's own install, its administrator prompt and its restart; the real kernel, encryption and GPU; sleep, hibernate, the lid and Fast Startup; a hybrid-graphics laptop; mirrored networking; and the Linux space's disk being deleted.
 
+## Stop, checks, health, restarts and disk (ADR 0107)
+
+| Do | You should see | If not |
+| --- | --- | --- |
+| Press **Stop now** in the window while a job runs, then again with Wi-Fi off | The job ends at once both times, and no job is taken until **Turn back on**. | Note how long it took. |
+| Leave it idle and plugged in for 20 minutes | **This laptop's health** appears. **Write down** the first minute, the steady speed, the power and its limit. | Send diagnostics. |
+| Unplug it while a measurement or a job runs | The health line says battery, or the job stops as it already did. | **Write it down**: NVML's reason may differ by card. |
+| Turn on mirrored networking in `.wslconfig` after setup, then `wsl --shutdown` | No new job, and the window says how to turn it back. Turn it off again. | |
+| With a Windows update waiting for a restart | The window and the host site say a restart is waiting. | Note what Windows Update showed. |
+| Restart Windows during a job | The job saves and moves; after sign-in IdleO comes back by itself. | **Write down** whether a checkpoint landed first. |
+| End `idleo-launcher` in Task Manager during a job, then start IdleO | One `idleo-hostd` runs, not two, and the job carries on. | |
+| `wsl --terminate` our distribution during a job | The job moves to another laptop within half a minute; the unsaved minutes aren't charged. | |
+| **Clean up**, with no job running | It ends with what it freed, the Linux disk is smaller, and the self-test still passes. **Write down** the sizes and the minutes it took. | Keep `%LOCALAPPDATA%\IdleO\shrink\` and send diagnostics. |
+| End `idleo-hostd` in Task Manager during a Clean up | At its next start the Linux space is there again. | Keep the `shrink` folder. |
+
 ## If there's time: the window, the tray and notifications (ADR 0061)
 
 Set Windows to dark, then light, and the display to 100%, 150% and 200% (Settings → System → Display) for the first rows.
