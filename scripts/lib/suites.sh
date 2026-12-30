@@ -60,6 +60,12 @@ cross_cutting_change() {
   esac
 }
 
+# template_tests ROOT: the control plane's tests that read the job catalogs (templates/) or the code that parses them, one
+# class a line. Found by looking, so a new test can't be left off a list.
+template_tests() {
+  grep -rlE '\.\./templates/|TemplateCatalog\b' "$1/control-plane/src/test/java" | sed 's|.*/||; s|\.java$||' | grep -E 'Tests?$' | sort -u
+}
+
 # suites_for_path PATH: the suites a changed file (relative to the root) puts in play, one per line. First match wins
 # for the directory a file lives in; the prefixes below are the whole map.
 suites_for_path() {

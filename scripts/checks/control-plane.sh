@@ -11,7 +11,8 @@ set -- ${QUIET_ARGS[@]+"${QUIET_ARGS[@]}"}
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root/control-plane"
 # --fast (scripts/check-changed.sh): a clean compile of the sources and tests (so a warning can't hide), the formatting, and
-# the tests of the classes that changed (a changed class's own tests, by name, and a changed test), and the
+# the tests of the classes that changed (a changed class's own tests, by name, and a changed test), the template tests
+# when a job catalog changes, and the
 # cross-cutting tests when a change touches a migration, an endpoint, a notification kind or the personal-data map;
 # no full verify.
 if [[ -n "${IDLEO_FAST:-}" ]]; then
@@ -41,6 +42,10 @@ print(",".join(sorted(names)))
       break
     fi
   done <<<"${IDLEO_CHANGED_FILES:-}"
+  # And the template tests, when a job catalog changes: they read templates/, which no class is named after.
+  if grep -qE '^templates/.*\.ya?ml$' <<<"${IDLEO_CHANGED_FILES:-}"; then
+    tests="$( { [[ -z "$tests" ]] || tr , '\n' <<<"$tests"; template_tests "$root"; } | sort -u | paste -sd, -)"
+  fi
   if [[ -n "$tests" ]]; then
     ./mvnw -B -q clean spotless:check test -Dtest="$tests" -Dsurefire.failIfNoSpecifiedTests=false
   else
