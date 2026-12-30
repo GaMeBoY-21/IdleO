@@ -1,13 +1,16 @@
+import { useState } from "react";
 import { useDemand, usePriceBand, type Host, type OwnerEarnings } from "@/api/hosting";
+import type { components } from "@/api/schema.gen";
 import { usePayoutHistory, usePayoutSummary } from "@/api/payouts";
 import { StatGrid, StatTile } from "@/components/ui/KeyValues";
 import { SectionHeader } from "@/components/ui/Headers";
 import { AppLink } from "@/components/ui/AppLink";
+import { Select } from "@/components/ui/Inputs";
 import { Bars, BarsSkeleton } from "@/components/ui/Bars";
 import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import { reliabilityRaisers, reliabilityWord } from "@/lib/hosting";
+import { HOURS_OFFERED, reliabilityRaisers, reliabilityWord, weekEstimate } from "@/lib/hosting";
 import { formatMoney, formatMoneyRange } from "@/lib/money";
 import { nextPayoutDay, payoutStatus } from "@/lib/payouts";
 import { siteLink } from "@/lib/site-links";
@@ -91,6 +94,10 @@ export function EarningsStrip({
 const hourLabel = (hour: number) =>
   hour === 0 ? "12a" : hour === 12 ? "12p" : hour < 12 ? `${hour}` : `${hour - 12}`;
 
+type DemandData = components["schemas"]["Demand"];
+
+const clockHour = (hour: number) => `${hour % 12 || 12} ${hour < 12 ? "am" : "pm"}`;
+
 /** What to expect, in one frame: the demand for the first laptop's GPU, its score, and the last payouts where asked. */
 export function OutlookStrip({
   host,
@@ -119,7 +126,7 @@ function Demand({ host, enabled }: { host: Host | undefined; enabled: boolean })
   const vram = host?.gpus[0]?.vramMb;
   const demand = useDemand(vram, enabled);
   const band = usePriceBand(host?.id ?? "", enabled && host !== undefined);
-  const busiest = demand.data?.hours.reduce((top, hour) => (hour.asked > top.asked ? hour : top));
+  const busiest = [...(demand.data?.hours ?? [])].sort((a, b) => b.asked - a.asked).slice(0, 3);
   return (
     <section aria-labelledby="demand-title" className="figure-wide">
       <SectionHeader id="demand-title">Demand for your GPU</SectionHeader>
@@ -127,8 +134,8 @@ function Demand({ host, enabled }: { host: Host | undefined; enabled: boolean })
         <>
           {/* Two lines kept, so whichever sentence it is, the bars stay put. */}
           <p className="min-h-10 text-small text-ink-subtle">
-            {demand.data.enough && busiest
-              ? `In the last ${demand.data.days} days renters asked for a GPU like this ${demand.data.asked} times, most around ${hourLabel(busiest.hour)}${busiest.hour < 12 ? " am" : " pm"}; ${demand.data.unmet} found no host free.`
+            {demand.data.enough
+              ? `In the last ${demand.data.days} days renters asked for a GPU like this ${demand.data.asked} times, most around ${busiest.map((hour) => clockHour(hour.hour)).join(", ")}; ${demand.data.unmet} found no host free.`
               : `Too few bookings in the last ${demand.data.days} days to show a pattern yet (${demand.data.asked}).`}
           </p>
           <Bars
@@ -140,6 +147,7 @@ function Demand({ host, enabled }: { host: Host | undefined; enabled: boolean })
               spoken: `${hour.hour}:00, ${hour.asked} asked, ${hour.unmet} found no host`,
             }))}
           />
+          {demand.data.enough && <Week demand={demand.data} price={host?.listing} />}
           <p className="min-h-5 text-small text-ink-subtle">
             {band.data && band.data.sampleSize > 0
               ? `Similar laptops ask ${formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)} an hour.`
@@ -156,6 +164,34 @@ function Demand({ host, enabled }: { host: Host | undefined; enabled: boolean })
         </div>
       )}
     </section>
+  );
+}
+
+/** What a week at the owner's hours might bring, at their price (ADR 0107). */
+function Week({ demand, price }: { demand: DemandData; price: Host["listing"] }) {
+  const [chosen, setChosen] = useState(HOURS_OFFERED[0]!.id);
+  const hours = HOURS_OFFERED.find((offered) => offered.id === chosen) ?? HOURS_OFFERED[0]!;
+  const week = price ? weekEstimate(demand, hours, price.pricePerHour) : null;
+  return (
+    <div className="flex flex-col gap-1">
+      <Select
+        label="Your hours"
+        data-testid="demand-hours"
+        value={chosen}
+        onChange={(event) => setChosen(event.target.value)}
+      >
+        {HOURS_OFFERED.map((offered) => (
+          <option key={offered.id} value={offered.id}>
+            {offered.label}
+          </option>
+        ))}
+      </Select>
+      <p className="text-small text-ink-subtle" data-testid="demand-week">
+        {week && price
+          ? `About ${week.asked} requests a week in those hours. Estimate: ${formatMoney(week.keep, price.currency)} a week to you, before electricity, if ${Math.max(1, demand.laptops)} laptops like yours share them equally.`
+          : "Set a price to see what a week might bring."}
+      </p>
+    </div>
   );
 }
 

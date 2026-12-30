@@ -33,7 +33,7 @@ export function showCountries(): void {
       .then((kept) => {
         const outcome = kept
           ? `We'll email you when it opens in ${name}.`
-          : "That didn't work. Check your email and try again.";
+          : "Check your email and try again.";
         said!.textContent = say(outcome);
       });
   };

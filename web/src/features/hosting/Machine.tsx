@@ -19,9 +19,12 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { MessageRow } from "@/features/messages/MessageRow";
 import { GpuLine, PrivacyLine, RatingLine, ReliabilityLine, RightNow } from "./MachineFigures";
 import { RatingsCard } from "./RatingsCard";
+import { HealthCard } from "./HealthCard";
+import { LaptopNotices } from "./LaptopNotices";
 import { MachineLink } from "./MachineLink";
 import { ManageMachine } from "./ManageMachine";
 import { PauseControl } from "./PauseControl";
+import { StopControls } from "./StopControls";
 import { useHostId } from "@/lib/use-host-id";
 import { HOST_PATHS, laptopSessionsPath, pricePath } from "@/sites/host/paths";
 
@@ -153,6 +156,7 @@ export function Machine() {
         }
       >
         {since !== null && <StaleNotice updatedAt={since} />}
+        <LaptopNotices host={machine} />
         <div className="grid grid-cols-1 items-start gap-4 xl:cols-ended">
           <div className="flex min-w-0 flex-col gap-4">
             <div className="figures machine-figures">
@@ -160,12 +164,14 @@ export function Machine() {
               <GpuLine host={machine} />
             </div>
             {ruledOut}
+            <HealthCard key={machine.id} host={machine} />
             <RatingsCard host={machine} />
             {selfTest}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <div className="stack">
               <PauseControl host={machine} />
+              <StopControls host={machine} />
               {message}
               {links}
               <div className="p-4">
@@ -194,7 +200,9 @@ export function Machine() {
       }
     >
       {since !== null && <StaleNotice updatedAt={since} />}
+      <LaptopNotices host={machine} />
       <PauseControl host={machine} />
+      <StopControls host={machine} />
       <GpuLine host={machine} />
       <RightNow host={machine} />
       {ruledOut}
@@ -203,6 +211,7 @@ export function Machine() {
         {links}
         <PrivacyLine host={machine} />
       </div>
+      <HealthCard key={machine.id} host={machine} />
       <RatingsCard host={machine} />
       {selfTest}
     </HostFlow>

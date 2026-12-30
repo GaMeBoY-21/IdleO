@@ -318,12 +318,12 @@ test.describe("the earnings calculator", () => {
     await field(page, "calc-class").selectOption("8");
     await expect(field(page, "calc-price")).toHaveValue("6.60");
     await expect(field(page, "calc-price-hint")).toHaveText(
-      words("Typically asked for a GPU this size: ₹4.80–8.40 an hour"),
+      words("Typical for a GPU this size: ₹4.80–8.40 an hour"),
     );
     await field(page, "calc-price").fill("six");
     await expect(page.locator('[data-role="per-day"]')).toHaveText("–");
     await expect(page.locator('[data-role="detail"]')).toHaveText(
-      words("Enter a price, 1 to 24 hours, and a share to see an estimate."),
+      words("Enter a price, 1 to 24 hours and a share."),
     );
   });
 });

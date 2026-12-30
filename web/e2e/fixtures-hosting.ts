@@ -192,6 +192,8 @@ const base = (machine: { id: string; name: string; price: number }): Host => ({
   updateWaiting: false,
   newJobsStopped: false,
   mirroredNetwork: false,
+  failedChecks: [],
+  restartPending: false,
   currentSession: null,
   gpus: [gpu("NVIDIA GeForce RTX 4080 Laptop GPU", 12282)],
   listing: listing(machine.price),
@@ -455,6 +457,38 @@ const monthEntries = earningsEntries.filter(
   (e) => istDate(Date.parse(e.createdAt)).slice(0, 7) === today.slice(0, 7),
 );
 
+/** A period's line: a fifth on top for our share, and 120 W for each minute at ₹8 a unit. */
+function takeHome(earned: number, minutes: number): OwnerEarnings["costs"]["today"] {
+  const fee = Math.round(earned / 4);
+  const electricity = Math.round((minutes * 120 * 800) / 60_000);
+  return {
+    renterPaidPaise: earned + fee,
+    feePaise: fee,
+    earnedPaise: earned,
+    taxPaise: 0,
+    electricityPaise: electricity,
+    leftPaise: earned - electricity,
+    wattHours: Math.round((minutes * 120) / 60),
+    minutes,
+    assumedMinutes: minutes,
+  };
+}
+
+const costsOf = (periods: {
+  today: [number, number];
+  week: [number, number];
+  month: [number, number];
+}): OwnerEarnings["costs"] => ({
+  pricePaisePerKwh: 800,
+  suggested: true,
+  restWatts: 40,
+  assumedGpuWatts: 80,
+  commissionPercent: 20,
+  today: takeHome(...periods.today),
+  week: takeHome(...periods.week),
+  month: takeHome(...periods.month),
+});
+
 /** GET /v1/earnings: every figure a sum of the entries above. */
 export const earnings: OwnerEarnings = {
   totalPaise: net(earningsEntries),
@@ -495,6 +529,11 @@ export const earnings: OwnerEarnings = {
     nextCursor: earningsEntries.length > 20 ? "page-2" : null,
   },
   payoutsStart: "weekly",
+  costs: costsOf({
+    today: [net(todayEntries), rented(todayEntries)],
+    week: [net(weekEntries), rented(weekEntries)],
+    month: [net(monthEntries), rented(monthEntries)],
+  }),
   // The last 8 weeks from Monday, each the sum of its entries; this week's is weekPaise.
   weeks: Array.from({ length: 8 }, (_, index) => {
     const startsAt = new Date(Date.parse(WEEK_STARTS_AT) - (7 - index) * 7 * DAY).toISOString();
@@ -520,6 +559,7 @@ export const noEarnings: OwnerEarnings = {
   machines: [],
   history: { entries: [], nextCursor: null },
   payoutsStart: "weekly",
+  costs: costsOf({ today: [0, 0], week: [0, 0], month: [0, 0] }),
   weeks: earnings.weeks.map((week) => ({ ...week, earnedPaise: 0 })),
 };
 
@@ -613,7 +653,9 @@ export const demand = {
     asked,
     served: asked - DEMAND_UNMET[hour]!,
     unmet: DEMAND_UNMET[hour]!,
+    minutes: (asked - DEMAND_UNMET[hour]!) * 45,
   })),
+  laptops: 3,
 };
 
 /** Too few bookings to show a pattern. */

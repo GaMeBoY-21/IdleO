@@ -15,6 +15,11 @@ export const DEFAULT_OCCUPANCY = 20;
 export const OCCUPANCY_CHOICES = [5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
 /** A month, for the monthly figure, is 30 days. */
 export const DAYS_IN_A_MONTH = 30;
+/**
+ * What an hour rented takes in electricity, in paise: a laptop's 120 W while a job runs, at ₹8 a unit (ADR 0107). Only in
+ * rupees, where we have a price a unit to suggest.
+ */
+export const PAISE_OF_ELECTRICITY_AN_HOUR = 96;
 
 export interface Earnings {
   /** The price an hour, as a host sets it: in whole steps, ₹0.60 at a time in rupees. */
@@ -82,10 +87,13 @@ export function middlePrice(range: HourlyRange): string {
 
 /** Under the price: what hosts with this size ask, live, or typically. */
 export function priceHint(range: HourlyRange, kind: "live" | "typical"): string {
-  return `${kind === "live" ? "Hosts with a GPU this size ask" : "Typically asked for a GPU this size"}: ${formatRange(range)}`;
+  return `${kind === "live" ? "Hosts with a GPU this size ask" : "Typical for a GPU this size"}: ${formatRange(range)}`;
 }
 
-/** Under the result: what renters pay and what the platform keeps of it. */
+/** Under the result, the money in one line: what renters pay, less our share and the electricity, is what's left. */
 export function earningsDetail(result: Earnings): string {
-  return `Renters would pay ${formatMoney(result.paidByRentersPerDay)} a day; we keep ${COMMISSION_PERCENT}% of it, ${formatMoney(result.feePerDay)}. Priced at ${formatMoney(result.pricePerHour)} an hour.`;
+  const { paidByRentersPerDay: paid, pricePerHour: price, hostPerDay } = result;
+  const power = region().currency === "INR" ? Math.round((PAISE_OF_ELECTRICITY_AN_HOUR * paid) / price) : 0;
+  const electricity = power ? ` and ${formatMoney(power)} power` : "";
+  return `Renters pay ${formatMoney(paid)} a day at ${formatMoney(price)} an hour. Less our ${COMMISSION_PERCENT}%${electricity}: ${formatMoney(hostPerDay - power)} before tax.`;
 }

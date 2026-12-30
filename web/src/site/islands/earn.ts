@@ -45,7 +45,7 @@ if (root) {
     if (!result) {
       perDay.textContent = "–";
       perMonth.textContent = "–";
-      detail.textContent = say("Enter a price, 1 to 24 hours, and a share to see an estimate.");
+      detail.textContent = say("Enter a price, 1 to 24 hours and a share.");
       return;
     }
     perDay.textContent = formatMoney(result.hostPerDay);

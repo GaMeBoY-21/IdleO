@@ -1,6 +1,8 @@
 import { dateFormat, dateFormatParts } from "./region";
+import { checkTitles } from "./laptop-checks";
 import type { components } from "@/api/schema.gen";
 import { formatMoney } from "@/lib/money";
+import { formatDateTime } from "@/lib/time";
 
 type Host = components["schemas"]["HostResponse"];
 
@@ -37,6 +39,32 @@ export function priceSteps(currency: string, typicalLow: number | undefined): Pr
 /** One step up or down, never past either end. */
 export const stepPrice = (perHour: number, direction: 1 | -1, { step, max }: PriceSteps): number =>
   Math.min(max, Math.max(step, perHour + direction * step));
+
+/** The hours an owner can ask about, as the hours of the day they cover. */
+export const HOURS_OFFERED = [
+  { id: "evening", label: "Evenings, 6 pm to midnight", from: 18, to: 24 },
+  { id: "night", label: "Nights, midnight to 8 am", from: 0, to: 8 },
+  { id: "day", label: "Days, 9 am to 6 pm", from: 9, to: 18 },
+  { id: "all", label: "All day and night", from: 0, to: 24 },
+];
+
+/**
+ * What a week of those hours might bring (ADR 0107), from real bookings only: the time that bookings asked in those hours ran,
+ * a week, shared equally between the laptops that could run them, at this price less our share. An estimate.
+ */
+export function weekEstimate(
+  demand: { days: number; laptops: number; hours: { hour: number; asked: number; minutes: number }[] },
+  hours: { from: number; to: number },
+  perHour: number,
+) {
+  const chosen = demand.hours.filter((hour) => hour.hour >= hours.from && hour.hour < hours.to);
+  const weeks = demand.days / 7;
+  const minutes = chosen.reduce((sum, hour) => sum + hour.minutes, 0) / weeks / Math.max(1, demand.laptops);
+  return {
+    asked: Math.round(chosen.reduce((sum, hour) => sum + hour.asked, 0) / weeks),
+    keep: Math.floor((youKeep(perHour).keep * minutes) / 60),
+  };
+}
 
 /** What a price pays the host in an hour, what they keep of it and the platform's fee: minor units, never fractions. */
 export function youKeep(perHour: number): { perHour: number; keep: number; fee: number } {
@@ -130,6 +158,7 @@ export const TEMP_MAX = 95;
 export const KEEP_FREE_MIN = 10;
 export const KEEP_FREE_MAX = 500;
 
+const DAY_MS = 86_400_000;
 const HOUR_MS = 60 * 60_000;
 const TONIGHT_HOUR = 18;
 const MORNING_HOUR = 8;
@@ -186,6 +215,26 @@ export function formatPauseEnd(until: string, now: number): string {
   return sameDay ? time : `${weekday(until)} ${time}`;
 }
 
+/** A time within the week as "Wed 8 am"; one further off with its date, as a weekday alone would mislead. */
+const maintenanceWhen = (at: string, now: number): string =>
+  new Date(at).getTime() - now < 6 * DAY_MS ? formatPauseEnd(at, now) : formatDateTime(at);
+
+/** Planned maintenance in words, while it is ahead or on; null when there's none. */
+export function maintenanceLine(host: Host, now: number): string | null {
+  const { maintenanceFrom: from, maintenanceUntil: until } = host;
+  if (!from || (until && new Date(until).getTime() <= now)) {
+    return null;
+  }
+  if (new Date(from).getTime() > now) {
+    return until
+      ? `No new jobs from ${maintenanceWhen(from, now)} until ${maintenanceWhen(until, now)}.`
+      : `No new jobs from ${maintenanceWhen(from, now)}, until you end it.`;
+  }
+  return until
+    ? `No new jobs until ${maintenanceWhen(until, now)}.`
+    : "No new jobs until you end maintenance.";
+}
+
 /** An enrolment code's countdown, "58:12", or null once it has expired. */
 export function formatCountdown(expiresAt: string, now: number): string | null {
   const seconds = Math.floor((new Date(expiresAt).getTime() - now) / 1000);
@@ -217,6 +266,9 @@ export interface MachineState {
  */
 export function machineState(host: Host, now: number): MachineState {
   const gpu = host.gpus.find((candidate) => !candidate.gone);
+  if (host.emergencyStoppedAt) {
+    return { kind: "paused", label: "Stopped", detail: "Stopped until you turn it back on", active: false };
+  }
   if (host.currentSession) {
     return {
       kind: "running",
@@ -225,6 +277,14 @@ export function machineState(host: Host, now: number): MachineState {
         host.paused ? " · paused after it" : ""
       }`,
       active: true,
+    };
+  }
+  if (host.maintenanceFrom && new Date(host.maintenanceFrom).getTime() <= now) {
+    return {
+      kind: "paused",
+      label: "Maintenance",
+      detail: maintenanceLine(host, now) ?? "Maintenance",
+      active: false,
     };
   }
   if (host.paused) {
@@ -242,6 +302,14 @@ export function machineState(host: Host, now: number): MachineState {
       label: "Update needed",
       // Why, in the control plane's words (ADR 0094).
       detail: host.updateNotice ?? "Update the host app to get work",
+      active: false,
+    };
+  }
+  if (host.failedChecks.length > 0) {
+    return {
+      kind: "update",
+      label: "A check failed",
+      detail: `No new jobs until it passes: ${checkTitles(host.failedChecks)}`,
       active: false,
     };
   }

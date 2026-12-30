@@ -2,7 +2,14 @@ import { Minus, Plus } from "lucide-react";
 import { useId, useState, type CSSProperties } from "react";
 import { KeyValueList } from "@/components/ui/KeyValues";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { usePriceBand, useSaveListing, type Host, type Listing, type PriceBand } from "@/api/hosting";
+import {
+  useEarnings,
+  usePriceBand,
+  useSaveListing,
+  type Host,
+  type Listing,
+  type PriceBand,
+} from "@/api/hosting";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -75,6 +82,17 @@ export function useListingDraft(
 
 export type ListingDraft = ReturnType<typeof useListingDraft>;
 
+/** What an hour's work costs in electricity, in minor units, by the earnings page's own figures; null until known. */
+function useElectricityPerHour(): number | null {
+  const costs = useEarnings().data?.pages[0]?.costs;
+  if (!costs?.pricePaisePerKwh) {
+    return null;
+  }
+  const { minutes, wattHours } = costs.month;
+  const watts = minutes > 0 ? (wattHours * 60) / minutes : costs.restWatts + costs.assumedGpuWatts;
+  return Math.round((watts * costs.pricePaisePerKwh) / 1000);
+}
+
 /** The price, the temperature limit and the disk to keep free, as three parts of one frame. */
 export function ListingFields({
   draft,
@@ -99,6 +117,7 @@ export function ListingFields({
   };
   const { keep, fee } = price === null ? { keep: 0, fee: 0 } : youKeep(price);
   const gstPercent = band.data?.gstPercent ?? 0;
+  const electricity = useElectricityPerHour();
   return (
     <div className="stack">
       <section aria-labelledby="price-title" className="price-parts p-4">
@@ -194,6 +213,16 @@ export function ListingFields({
             ],
           ]}
         />
+        {price !== null && electricity !== null && keep < electricity && (
+          <p
+            className="col-span-full text-small font-medium text-danger"
+            role="alert"
+            data-testid="below-cost"
+          >
+            At this price you keep less than the electricity an hour&apos;s work uses, about{" "}
+            <Money paise={electricity} />.
+          </p>
+        )}
       </section>
 
       <section aria-label="Temperature limit" className="flex flex-col gap-2 p-4">

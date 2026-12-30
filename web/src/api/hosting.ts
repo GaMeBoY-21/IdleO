@@ -13,6 +13,7 @@ export type Host = components["schemas"]["HostResponse"];
 export type HostList = components["schemas"]["HostList"];
 export type Listing = components["schemas"]["Listing"];
 export type Telemetry = components["schemas"]["Telemetry"];
+export type HealthDay = components["schemas"]["HealthDay"];
 export type PriceBand = components["schemas"]["PriceBand"];
 export type HostSession = components["schemas"]["HostSession"];
 export type OwnerEarnings = components["schemas"]["OwnerEarnings"];
@@ -38,6 +39,7 @@ export const hostKeys = {
   hosts: ["hosts"] as const,
   host: (id: string) => ["host", id] as const,
   telemetry: (id: string) => ["host", id, "telemetry"] as const,
+  health: (id: string) => ["host", id, "health"] as const,
   selfTest: (id: string) => ["host", id, "self-test"] as const,
   priceBand: (id: string) => ["host", id, "price-band"] as const,
   sessions: (id: string) => ["host", id, "sessions"] as const,
@@ -166,6 +168,14 @@ export function usePriceBand(id: string, enabled = true) {
   });
 }
 
+/** A laptop's last 30 days, read when its owner asks to see them. */
+export function useHostHealth(id: string) {
+  return useQuery({
+    queryKey: hostKeys.health(id),
+    queryFn: () => data(api.GET("/v1/hosts/{id}/health", { params: { path: { id } } })),
+  });
+}
+
 /** The sessions a machine ran, newest first, a page at a time. */
 export function useHostSessions(id: string, enabled = true) {
   return useInfiniteQuery({
@@ -205,6 +215,16 @@ export function useEarnings(live = false, enabled = true) {
   });
 }
 
+/** The owner's price for a unit of electricity, in minor units (ADR 0107). */
+export function useSetElectricityPrice() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (pricePaisePerKwh: number) =>
+      data(api.PUT("/v1/earnings/electricity", { body: { pricePaisePerKwh } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: hostKeys.earnings }),
+  });
+}
+
 /** A machine the server has just returned: into the cache, its row in the list, and the screens that read it. */
 export function writeHost(client: QueryClient, host: Host): void {
   client.setQueryData(hostKeys.host(host.id), host);
@@ -232,6 +252,37 @@ export function useResume(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => data(api.POST("/v1/hosts/{id}/resume", { params: { path: { id } } })),
+    onSuccess: (host) => writeHost(client, host),
+  });
+}
+
+/** The emergency stop: on ends whatever runs, off takes jobs again (ADR 0107). */
+export function useEmergencyStop(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) =>
+      data(
+        on
+          ? api.POST("/v1/hosts/{id}/stop", { params: { path: { id } } })
+          : api.DELETE("/v1/hosts/{id}/stop", { params: { path: { id } } }),
+      ),
+    onSuccess: (host) => writeHost(client, host),
+  });
+}
+
+export function useMaintenance(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (window: { from: string | null; until: string | null }) =>
+      data(api.PUT("/v1/hosts/{id}/maintenance", { params: { path: { id } }, body: window })),
+    onSuccess: (host) => writeHost(client, host),
+  });
+}
+
+export function useEndMaintenance(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => data(api.DELETE("/v1/hosts/{id}/maintenance", { params: { path: { id } } })),
     onSuccess: (host) => writeHost(client, host),
   });
 }

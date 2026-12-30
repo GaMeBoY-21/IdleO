@@ -28,6 +28,7 @@ vi.mock("@/api/hosting", () => ({
   useGpuPriceBand: () => mocks.band,
   useApproveHostLink: () => mocks.approve,
   useDenyHostLink: () => mocks.deny,
+  useEarnings: () => ({ data: undefined }),
 }));
 
 const now = new Date("2026-10-17T10:00:00Z").getTime();

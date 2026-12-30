@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMMISSION_PERCENT } from "@/lib/hosting";
-import { DEFAULT_OCCUPANCY, earnings, OCCUPANCY_CHOICES, priceToAsk } from "./calculator";
+import { DEFAULT_OCCUPANCY, earnings, earningsDetail, OCCUPANCY_CHOICES, priceToAsk } from "./calculator";
 
 const base = { pricePerHour: "9.00", hoursFreePerDay: 8, occupancyPercent: 20 };
 
@@ -33,6 +33,10 @@ describe("the earnings calculator", () => {
         }
       }
     }
+  });
+
+  it("says what's left after electricity: ₹1.54 of it for 1.6 hours at 120 W and ₹8 a unit", () => {
+    expect(earningsDetail(earnings(base)!)).toContain("and ₹1.54 power: ₹9.98 before tax.");
   });
 
   it("starts at 20% occupancy, which is one of the choices", () => {

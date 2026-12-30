@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { formatMinutes } from "@/lib/hosting";
 import { dateFormat, region } from "@/lib/region";
 import { useTitle } from "@/lib/title";
+import { TakeHome } from "./TakeHome";
 import { WeeksBars } from "./WeekBars";
 import { usePayoutsLater } from "./payouts-later";
 import { HOST_PATHS } from "@/sites/host/paths";
@@ -78,6 +79,7 @@ export function Earnings() {
             <Totals owner={owner} />
             <PayoutNote />
           </div>
+          <TakeHome costs={owner?.costs} />
           <Busy days={owner?.busy} />
           <div className={cn("grid grid-cols-1 items-start gap-8 xl:gap-10", several && "xl:cols-ended")}>
             <History entries={entries} next={next} />
@@ -270,6 +272,11 @@ function EntryRow({ entry }: { entry: EarningsEntry }) {
           {entry.machineName}
           {minutes && ` · ${minutes}`} · <RelativeTime value={entry.createdAt} />
         </span>
+        {entry.electricityPaise !== null && entry.electricityPaise !== undefined && (
+          <span className="block text-caption text-ink-subtle">
+            About <Money paise={entry.electricityPaise} /> of electricity
+          </span>
+        )}
         {entry.kind === "recovered_after_payout" && (
           <span className="block text-caption text-ink-subtle">
             Taken from your unpaid earnings, never from your bank account
