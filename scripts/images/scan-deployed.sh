@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Scans what is deployed, every night (ADR 0048; .github/workflows/scan.yml), with Trivy as the images workflow runs it:
 #
-#   1. each image staging and production pin (deploy/clusters/<env>/idleo/release.yaml), by its exact digest;
+#   1. each image staging and production pin (deploy/clusters/<env>/idleo/release.yaml), by its exact digest, and the
+#      image every renter's job runs in, as templates/catalog.yaml pins it (.github/workflows/job-image.yml);
 #   2. with --cluster, the cluster the current KUBECONFIG names (the workflow's is a k3d cluster built from main under
 #      Flux, as production runs): every vendor image its pods run that staging and production may run too (a
 #      repository on deploy/policies/base's allowed list, so not the Mac's stand-ins or its own builds), by digest; and
@@ -11,7 +12,7 @@
 # CRITICAL or HIGH secret in an image, or misconfiguration, RBAC or secret finding in the cluster. The accepted ones are scripts/images/trivyignore.yaml,
 # each with its reason, scope and an expiry of at most 60 days, after which it fails; nothing on our own images is.
 # It prints one line per image, and writes the findings' count to scan-findings.txt for the alert (scan.yml). Staging
-# runs main's last build, so its three images' findings are main's: each one's first night is kept in
+# runs main's last build, so its three images' findings and the job image's are main's: each one's first night is kept in
 # private/scan-first-seen.json (scan.yml carries it from night to night), and how long the oldest has stood goes to
 # private/scan-oldest-seconds.txt, which pages once it's a week (ImageFindingOld, ops/alerts/security.yaml).
 #
@@ -66,6 +67,10 @@ for env in ("staging", "production"):
 print("\n".join(seen))
 PY
 )"
+# What renters' jobs run in: ours, so nothing on it is accepted either.
+job_images="$(grep -ohE 'ghcr\.io/gameboy-21/idleo-pytorch@sha256:[0-9a-f]{64}' templates/catalog.yaml | sort -u)"
+[[ -n "$job_images" ]] || { echo "scan-deployed: the catalog pins no job image" >&2; exit 1; }
+images+=$'\n'"$job_images"
 namespaces=idleo,flux-system,kyverno,cert-manager,cnpg-system,flagger-system,monitoring
 if [[ "${1:-}" == --cluster ]]; then
   [[ -s "${KUBECONFIG:-}" ]] || { echo "scan-deployed: --cluster needs KUBECONFIG" >&2; exit 2; }
@@ -99,6 +104,7 @@ digests = release["spec"]["values"]["images"]["digests"]
 print("\n".join(f"ghcr.io/gameboy-21/idleo-{name}@{digests[name]}" for name in ("control-plane", "web", "scanner")))
 PY
 )"
+main_images+=$'\n'"$job_images"
 main_reports=()
 mkdir -p "$root/private/scan-main"
 

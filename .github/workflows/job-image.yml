@@ -2,7 +2,7 @@ name: job image
 
 # The image every renter's job runs in (ADR 0035, agent/images/pytorch/), built from the committed Dockerfile and lock file,
 # pushed to ghcr.io/gameboy-21/idleo-pytorch tagged with the commit, signed keylessly with cosign and given a build provenance
-# attestation, as the server's images are (images.yml). About 7 GB, so by hand only, when something in that folder changed.
+# attestation, and scanned first, as the server's images are (images.yml). About 7 GB, so by hand only, when something in that folder changed.
 # Laptops download it with no sign-in, so its package has to be public. A run changes nothing in production: the catalog
 # pins an image by digest, written by `scripts/images/publish.sh --catalog <name@digest>` with what this run's summary prints.
 on:
@@ -66,6 +66,21 @@ jobs:
       - name: The disk after the build
         if: always()
         run: df -h /
+      # The rule images.yml holds our images to (scripts/images/scan-gate.py): any fixable CRITICAL or HIGH, or a secret,
+      # fails the run here, before the image is signed or its digest printed, so it's never pinned. Read from the
+      # registry: the disk has no room for a second copy. scan.yml scans what the catalog pins again every night.
+      - name: Scan
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          docker buildx prune --all --force >/dev/null
+          trivy="$(sed -n 's/^  TRIVY_IMAGE: //p' .github/workflows/images.yml)"
+          [[ "$trivy" == *@sha256:* ]] || { echo "no pinned Trivy in images.yml"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/scan"
+          docker run --rm -v "$RUNNER_TEMP/scan:/out" "$trivy" image --no-progress --image-src remote \
+            --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --timeout 30m \
+            --format json --output /out/job-image.json "$NAME@$DIGEST"
+          python3 scripts/images/scan-gate.py "$RUNNER_TEMP/scan/job-image.json"
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
           cosign-release: v3.1.3
