@@ -70,7 +70,7 @@ class AccessMatrixTests {
         owned("/v1/payout-details/upi-checks/", "select id from payouts.methods where user_id = ?");
         owned("/v1/secrets/", "select name from sessions.secrets where user_id = ?");
         owned("/v1/sessions/", "select id from sessions.sessions where renter_id = ?");
-        owned("/v1/support/tickets/", "select id from support.tickets where user_id = ?");
+        owned("/v1/support/tickets/", "select id from support.tickets where user_id = ? order by id");
         owned("/v1/uploads/", "select id from sessions.uploads where user_id = ?");
         owned("/v1/wallet/invoices/", "select id from billing.invoices where user_id = ?");
         owned("/v1/wallet/topups/", "select id from billing.topups where user_id = ?");
@@ -341,7 +341,7 @@ class AccessMatrixTests {
         // The one path with a second id: the owner's file of the owner's ticket.
         var attachment = jdbc.queryForObject(
                 "select a.id::text from support.attachments a join support.tickets t on t.id = a.ticket_id"
-                        + " where t.user_id = ? limit 1",
+                        + " where t.user_id = ? order by t.id limit 1",
                 String.class,
                 owner.user().id());
         for (var listed : operations()) {

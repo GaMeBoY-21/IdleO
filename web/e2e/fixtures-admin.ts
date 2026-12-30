@@ -95,6 +95,8 @@ export const EVERY_PERMISSION = [
   "tags.manage",
   "tickets.read",
   "tickets.reply",
+  "bugs.read",
+  "bugs.manage",
   "trust.read",
   "users.pii.reveal",
   "users.read",

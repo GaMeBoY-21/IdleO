@@ -30,6 +30,8 @@ import {
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { ActionButton, useCan } from "./permissions";
+import { RecordNotes } from "./Notes";
+import { TicketFiles } from "./TicketFiles";
 import { Reveal } from "./Reveal";
 import { ListBar } from "./Lists";
 import { useListParam, useListView } from "./listView";
@@ -44,6 +46,10 @@ const TOPICS: [string, string][] = [
   ["hosting", "Hosting"],
   ["account", "Accounts"],
   ["report", "Reports about someone"],
+  ["bug", "Bugs"],
+  ["idea", "Ideas and feedback"],
+  ["business", "Business"],
+  ["security", "Security"],
 ];
 
 const STATUS: Record<string, string> = {
@@ -274,6 +280,31 @@ function Delivery({
   );
 }
 
+/** A macro's words, put into the answer to be read and changed before it's sent. */
+function Macro({ ticket, onChosen }: { ticket: string; onChosen: (words: string) => void }) {
+  const macros = useQuery({
+    queryKey: [ADMIN, "macros", "ticket"],
+    queryFn: () =>
+      adminData(adminApi.GET("/admin/v1/queue/macros", { params: { query: { type: "ticket" } } })),
+  });
+  if (!macros.data?.macros.length) {
+    return null;
+  }
+  return (
+    <SmallSelect
+      label="Start from a macro"
+      name="macro"
+      value=""
+      onChange={(macro) =>
+        void adminData(
+          adminApi.GET("/admin/v1/queue/{id}/macros/{macro}", { params: { path: { id: ticket, macro } } }),
+        ).then((preview) => onChosen(preview.body))
+      }
+      options={[["", "Choose…"], ...macros.data.macros.map((m): [string, string] => [m.id, m.name])]}
+    />
+  );
+}
+
 /** A ticket's topic, in words. */
 const topicOf = (topic: string) => say(TOPICS.find(([code]) => code === topic)?.[1] ?? topic);
 
@@ -300,7 +331,7 @@ function TicketRecord({ id }: { id: string }) {
       trail={[{ label: "Tickets", href: "/admin/tickets/" }]}
     >
       <QueryView query={thread} what="this ticket">
-        {({ ticket, messages, emails }) => (
+        {({ ticket, messages, emails, others }) => (
           <>
             <Facts
               items={[
@@ -313,6 +344,19 @@ function TicketRecord({ id }: { id: string }) {
                     "Erased"
                   ),
                 ],
+                ...(ticket.subject ? [["Subject", ticket.subject] as [string, string]] : []),
+                ...(ticket.name ? [["Name", ticket.name] as [string, string]] : []),
+                ...(ticket.organisation ? [["Organisation", ticket.organisation] as [string, string]] : []),
+                ...(ticket.topic === "bug"
+                  ? [
+                      [
+                        "Bug report",
+                        <RowLink key="bug" href={`/admin/bugs/?id=${ticket.id}`}>
+                          Open it
+                        </RowLink>,
+                      ] as [string, React.ReactNode],
+                    ]
+                  : []),
                 [
                   "Person",
                   ticket.userId ? (
@@ -391,6 +435,7 @@ function TicketRecord({ id }: { id: string }) {
                       <Moment value={message.createdAt} />
                     </p>
                     <p className="whitespace-pre-wrap break-words text-body">{message.body || "(erased)"}</p>
+                    <TicketFiles ticket={ticket.id} files={message.attachments} />
                     {/* The acknowledgement belongs to no message of ours: it's shown under the first. */}
                     {emailsOf(emails, at === 0 ? [message.id, null] : [message.id]).map((email) => (
                       <Delivery key={email.id} ticket={ticket} email={email} onSent={refresh} />
@@ -436,6 +481,7 @@ function TicketRecord({ id }: { id: string }) {
                   error={answerError ?? undefined}
                   hint="The person reads exactly this. The audit log records that it was answered, not the words."
                 />
+                {can("queues.claim") && <Macro ticket={ticket.id} onChosen={setAnswer} />}
                 <SmallSelect
                   label="Then"
                   value={after}
@@ -458,6 +504,21 @@ function TicketRecord({ id }: { id: string }) {
                 </ActionButton>
               </form>
             </Section>
+            {others.length > 0 && (
+              <Section title="Their other tickets">
+                <ul className="flex flex-col gap-1">
+                  {others.map((other) => (
+                    <li key={other.id} className="flex flex-wrap items-center gap-2 text-small">
+                      <RowLink href={`/admin/tickets/?id=${other.id}`}>
+                        {ticketNumber(other.number)} · {topicOf(other.topic)}
+                      </RowLink>
+                      <StatusChip size="sm" domain="ticket" state={other.status} />
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+            {can("notes.read") && <RecordNotes subject="ticket" id={ticket.id} />}
             <ActionSheet
               open={changing !== null}
               onOpenChange={(open) => !open && setChanging(null)}

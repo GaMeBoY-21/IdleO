@@ -1,4 +1,4 @@
-import { ArrowUpRight, LogOut, Monitor, Moon, Sun, User } from "lucide-react";
+import { ArrowUpRight, Bug, LogOut, Monitor, Moon, Sun, User } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
 import { Link } from "wouter";
@@ -73,6 +73,12 @@ export function UserMenu({
                 </Link>
               </DropdownMenu.Item>
             ))}
+          <DropdownMenu.Item asChild className={item}>
+            <Link href={`/account/help/?bug=${location.pathname}`}>
+              <Bug aria-hidden="true" className="size-4" strokeWidth={1.75} />
+              Report a bug
+            </Link>
+          </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
           <DropdownMenu.Label className="px-2 pt-1 pb-1 text-caption font-medium text-ink-subtle">
             Appearance

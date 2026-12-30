@@ -47,6 +47,7 @@ export const ADMIN_SCREENS = [
   { href: "/admin/appeals/", label: "Appeals", needs: "enforcement.read" },
   { href: "/admin/images/", label: "Images", needs: "images.read" },
   { href: "/admin/tickets/", label: "Tickets", needs: "tickets.read" },
+  { href: "/admin/bugs/", label: "Bugs", needs: "bugs.read" },
   { href: "/admin/money/", label: "Money", needs: "money.read" },
   { href: "/admin/ledger/", label: "Ledger", needs: "ledger.read" },
   { href: "/admin/adjustments/", label: "Adjustments", needs: "ledger.read" },
@@ -127,6 +128,7 @@ const GROUPS: { label: string; hrefs: readonly string[] }[] = [
       "/admin/appeals/",
       "/admin/sanctions/",
       "/admin/tickets/",
+      "/admin/bugs/",
     ],
   },
   {

@@ -8,7 +8,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
+import { ErrorState as Reportable, StaleNotice, staleSince } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
 
 import { recordHref } from "./links";
@@ -17,7 +17,10 @@ import { refusal } from "./ActionSheet";
 import { word } from "./words";
 
 export { Cell, Row, Table } from "./Table";
-export { ErrorState };
+/** The console has no Help screen to report to. */
+export function ErrorState(props: Parameters<typeof Reportable>[0]) {
+  return <Reportable {...props} unreportable />;
+}
 
 /**
  * The console's building blocks (ADR 0027, ADR 0043): the same tokens as the app, but dense (smaller type, tighter

@@ -27,6 +27,7 @@ export const SCREENS: Record<string, string | null> = {
   "/admin/abuse/": CONSOLE_MODULE,
   "/admin/images/": CONSOLE_MODULE,
   "/admin/tickets/": CONSOLE_MODULE,
+  "/admin/bugs/": CONSOLE_MODULE,
   "/admin/notices/": CONSOLE_MODULE,
   "/admin/money/": CONSOLE_MODULE,
   "/admin/ledger/": CONSOLE_MODULE,

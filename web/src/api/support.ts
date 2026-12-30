@@ -60,8 +60,8 @@ export function useOpenTicket() {
 export function useReplyTicket(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (message: string) =>
-      data(api.POST("/v1/support/tickets/{id}/messages", { params: { path: { id } }, body: { message } })),
+    mutationFn: (body: { message: string; attachments: string[] }) =>
+      data(api.POST("/v1/support/tickets/{id}/messages", { params: { path: { id } }, body })),
     onSuccess: (thread) => {
       client.setQueryData(supportKeys.ticket(id), thread);
       void client.invalidateQueries({ queryKey: supportKeys.tickets });

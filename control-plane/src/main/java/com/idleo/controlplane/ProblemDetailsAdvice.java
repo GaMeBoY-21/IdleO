@@ -1,5 +1,6 @@
 package com.idleo.controlplane;
 
+import io.opentelemetry.api.trace.Span;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -237,6 +238,12 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         var body = ProblemDetail.forStatusAndDetail(status, detail);
         body.setType(problem.type());
         body.setTitle(problem.title());
+        // Ours to find in the traces: a bug report sends the last one back (ADR 0106). Never on a refusal of ours (a
+        // pause is one), where another person's thing and no thing at all must read the same.
+        var trace = Span.current().getSpanContext();
+        if (problem == Problem.INTERNAL_ERROR && trace.isValid()) {
+            body.setProperty("reference", trace.getTraceId());
+        }
         return body;
     }
 }

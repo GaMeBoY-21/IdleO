@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { siteContext } from "../../scripts/site/context";
+import { TOPIC_LINKS } from "@/lib/support";
 import { GPU_CLASSES } from "./gpus";
 import { pages, renderPage } from "./render";
 
@@ -139,6 +140,20 @@ describe("the public pages", () => {
     for (const path of ["/contact/", "/privacy/"]) {
       // The officer's details come from the control plane, never from the page.
       expect(all.find(({ page }) => page.path === path)!.html).toContain("data-grievance");
+    }
+  });
+
+  it("have the page and heading of every link a support topic offers", () => {
+    for (const [topic, links] of Object.entries(TOPIC_LINKS)) {
+      expect(links.length, topic).toBeLessThanOrEqual(3);
+      for (const [, path] of links) {
+        const [address, anchor] = path.split("#");
+        const found = all.find(({ page }) => page.path === address);
+        expect(found, `${topic}: ${path}`).toBeDefined();
+        if (anchor) {
+          expect(found!.html, `${topic}: ${path}`).toContain(`id="${anchor}"`);
+        }
+      }
     }
   });
 

@@ -18,6 +18,10 @@ export const contact = () => ({
     { code: "privacy", label: "A privacy request" },
     { code: "report", label: "Report a problem with a host or renter" },
     { code: "grievance", label: "A grievance" },
+    { code: "bug", label: "A bug in IdleO" },
+    { code: "idea", label: "An idea or feedback" },
+    { code: "business", label: "Business" },
+    { code: "security", label: "A security problem" },
   ],
   grievanceOfficer: {
     name: "Grievance Officer (development placeholder)",
@@ -44,6 +48,8 @@ const ticket = (
   status,
   sessionId: null,
   hostId: null,
+  subject: null,
+  progress: null,
   createdAt: ago(days),
   updatedAt: ago(days / 2),
   dueAt: due === null ? null : ahead(due),
@@ -59,11 +65,17 @@ export const tickets = () => ({
 export const thread = () => ({
   ticket: ticket(MONEY_TICKET, 1017, "money", "waiting", 12, null),
   messages: [
-    { author: "person", body: "My credit shows ₹5 less than I expected.", createdAt: ago(12) },
+    {
+      author: "person",
+      body: "My credit shows ₹5 less than I expected.",
+      createdAt: ago(12),
+      attachments: [],
+    },
     {
       author: "admin",
       body: "Thanks. That was the hold for your running session; it came back when it ended.",
       createdAt: ago(11),
+      attachments: [],
     },
   ],
 });
@@ -75,6 +87,8 @@ const adminTicket = (id: string, number: number, topic: string, due: number | nu
   ...ticket(id, number, topic, "open", overdue ? 35 : 3, due),
   userId: me().id,
   replyTo: me().email,
+  name: null,
+  organisation: null,
   resolvedAt: null,
   overdue,
 });
@@ -95,8 +109,10 @@ export const adminThread = () => ({
       author: "person",
       body: "Please send me everything you hold about me.",
       createdAt: ago(35),
+      attachments: [],
     },
   ],
+  others: [],
   emails: [
     {
       id: "0197a000-0000-7000-8000-00000000c002",
@@ -110,6 +126,62 @@ export const adminThread = () => ({
       nextAttemptAt: null,
     },
   ],
+});
+
+export const BUG_ID = "01a11300-0000-7000-8000-0000000f0003";
+
+const bugRow = {
+  id: BUG_ID,
+  number: 1050,
+  title: "The log stops moving while the job still runs",
+  severity: "major",
+  state: "new",
+  area: "sessions",
+  reported: 2,
+  assignee: null,
+  duplicateOf: null,
+  createdAt: ago(2),
+  updatedAt: ago(1),
+};
+
+/** The console's Bugs (ADR 0106): one report, reported twice. */
+export const adminBugs = () => ({ bugs: [bugRow], nextCursor: null });
+
+export const adminBug = () => ({
+  id: BUG_ID,
+  number: 1050,
+  userId: me().id,
+  title: bugRow.title,
+  description: "The log stops moving while the job still runs.",
+  stops: "workaround",
+  expected: "New lines every few seconds.",
+  steps: "Start a job and leave the page open.",
+  context: {
+    page: "/session/",
+    site: "app",
+    appVersion: "development",
+    browser: "Mozilla/5.0",
+    system: "Win32",
+    windowSize: "1440x900",
+    language: "en-IN",
+    errorType: null,
+    traceId: null,
+  },
+  severity: "major",
+  state: "new",
+  reason: null,
+  fixedIn: null,
+  area: "sessions",
+  assignee: null,
+  main: null,
+  link: null,
+  createdAt: ago(2),
+  updatedAt: ago(1),
+  version: 1,
+  duplicates: [{ id: MONEY_TICKET, number: 1051, title: "Logs freeze" }],
+  likely: [],
+  assignees: [{ id: me().id, name: "Asha" }],
+  attachments: [],
 });
 
 export const adminDeletion = () => ({ request: null, blockers: [] });

@@ -57,6 +57,10 @@ const FILTER_NAMES = {
   driverVersion: "Driver version",
   blocklistVersion: "Blocklist version",
   offline: "Offline",
+  severity: "Severity",
+  area: "Area",
+  assignee: "Assignee",
+  reported: "Reported",
 } as const;
 
 export type FilterName = keyof typeof FILTER_NAMES;

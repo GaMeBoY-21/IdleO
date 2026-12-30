@@ -8,7 +8,7 @@ import { ADMIN, adminApi, adminData, asAction, type AdminNote } from "./api";
 import { useCan } from "./permissions";
 import { Empty, Id, QueryView, Section, Problem } from "./ui";
 
-export type NoteSubject = "user" | "host" | "session" | "payment";
+export type NoteSubject = "user" | "host" | "session" | "payment" | "ticket";
 
 /** Markdown-lite: **bold**, *italic*, `code` and new lines. Everything else is text: nothing a note says becomes HTML. */
 export function NoteBody({ body }: { body: string }) {

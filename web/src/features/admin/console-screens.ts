@@ -18,6 +18,7 @@ export const CONSOLE_SCREENS: Record<string, Screen> = {
   "/admin/abuse/": screen(() => import("./Abuse").then((m) => m.Abuse)),
   "/admin/images/": screen(() => import("./Images").then((m) => m.Images)),
   "/admin/tickets/": screen(() => import("./Tickets").then((m) => m.Tickets)),
+  "/admin/bugs/": screen(() => import("./Bugs").then((m) => m.Bugs)),
   "/admin/notices/": screen(() => import("./Notices").then((m) => m.Notices)),
   "/admin/money/": screen(() => import("./Money").then((m) => m.Money)),
   "/admin/ledger/": screen(() => import("./Ledger").then((m) => m.Ledger)),

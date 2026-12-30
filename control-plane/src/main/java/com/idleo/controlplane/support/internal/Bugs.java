@@ -152,7 +152,7 @@ class Bugs {
                 path(given.page()),
                 kept(given.site(), 20),
                 kept(given.appVersion(), 64),
-                kept(given.browser(), 80),
+                kept(given.browser(), 200),
                 kept(given.system(), 80),
                 kept(given.windowSize(), 20),
                 kept(given.language(), 35),
@@ -163,7 +163,7 @@ class Bugs {
     /** A new bug beside its ticket, in the ticket's transaction. Its severity starts from the person's answer. */
     @Transactional(propagation = Propagation.MANDATORY)
     void create(UUID ticket, String title, @Nullable Report report) {
-        var stops = report == null ? null : report.stops();
+        var stops = report == null ? null : blank(report.stops());
         var severity = stops == null
                 ? "minor"
                 : switch (stops) {

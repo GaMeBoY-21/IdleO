@@ -222,7 +222,7 @@ const CONSOLE_STATES = {
   },
 } satisfies Record<string, Record<string, StateWord>>;
 
-/** And "email", which the tickets screen adds itself. */
-export type ConsoleStateDomain = keyof typeof CONSOLE_STATES | "email";
+/** And "email", which the tickets screen adds itself, and the bugs screen's "bug" and "severity". */
+export type ConsoleStateDomain = keyof typeof CONSOLE_STATES | "email" | "bug" | "severity";
 
 addStates(CONSOLE_STATES);

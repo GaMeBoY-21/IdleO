@@ -192,6 +192,7 @@ export const PLACES: Place[] = [
     `/admin/abuse/?id=${admin.ABUSE_OPEN_ID}`,
     `/admin/appeals/?id=${admin.appeal.id}`,
     `/admin/tickets/?id=${support.PRIVACY_TICKET}`,
+    `/admin/bugs/?id=${support.BUG_ID}`,
     `/admin/payouts/?batch=${admin.BATCH_ID}`,
   ].map((path) => ({ site: "admin" as const, path, screen: `${path.split("?")[0]} a record` })),
   ...pagesOf("app", APP_SCREENS),

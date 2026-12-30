@@ -45,6 +45,7 @@ const KINDS: [string, string][] = [
   ["verification", "Verification"],
   ["approval", "Approvals"],
   ["appeal", "Appeals"],
+  ["security", "Security"],
 ];
 
 const KIND_WORDS = Object.fromEntries(KINDS);
@@ -603,6 +604,7 @@ const minutes = (value: number | null | undefined) => {
 /** What each target is for, in words; a target the console doesn't know yet is read out from its name. */
 const TARGET_WORDS: Record<string, string> = {
   grievance: "A grievance",
+  security: "A security report",
   ticket: "A support ticket",
   chargeback: "A chargeback",
   sanctions: "A name on a sanctions list",

@@ -1,5 +1,6 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "wouter";
 import { ApiError } from "@/api/errors";
 import { Button } from "./Button";
 import { Hint } from "./Hint";
@@ -77,11 +78,14 @@ export function ErrorState({
   what,
   onRetry,
   retrying,
+  unreportable = false,
 }: {
   error: unknown;
   what: string;
   onRetry: () => void;
   retrying?: boolean;
+  /** Where there's no Help screen to report it on: the admin console. */
+  unreportable?: boolean;
 }) {
   return (
     <div className="flex flex-col items-start gap-2 py-2" data-testid="error">
@@ -89,10 +93,17 @@ export function ErrorState({
         <AlertTriangle aria-hidden="true" className="mt-px size-4 shrink-0 text-warning" strokeWidth={1.75} />
         {errorSentence(error, what)}
       </p>
-      <Button variant="ghost" className="btn-start" onClick={onRetry} busy={retrying ?? false}>
-        {!retrying && <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />}
-        Try again
-      </Button>
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" className="btn-start" onClick={onRetry} busy={retrying ?? false}>
+          {!retrying && <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />}
+          Try again
+        </Button>
+        {!unreportable && (
+          <Link href={`/account/help/?bug=${location.pathname}`} className="link-target text-small underline">
+            Report this
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

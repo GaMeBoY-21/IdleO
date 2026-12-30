@@ -45,6 +45,12 @@ export const RECORDS = {
       queryFn: () => adminData(adminApi.GET("/admin/v1/tickets/{id}", { params: { path: { id } } })),
       staleTime: FRESH_MS,
     }),
+  bug: (id: string) =>
+    queryOptions({
+      queryKey: [ADMIN, "bug", id],
+      queryFn: () => adminData(adminApi.GET("/admin/v1/bugs/{id}", { params: { path: { id } } })),
+      staleTime: FRESH_MS,
+    }),
   appeal: (id: string) =>
     queryOptions({
       queryKey: [ADMIN, "appeal", id],
@@ -61,6 +67,7 @@ const ASK: Record<string, (client: QueryClient, id: string) => Promise<unknown>>
   "/admin/disputes/": (client, id) => client.query(RECORDS.dispute(id)),
   "/admin/chargebacks/": (client, id) => client.query(RECORDS.chargeback(id)),
   "/admin/tickets/": (client, id) => client.query(RECORDS.ticket(id)),
+  "/admin/bugs/": (client, id) => client.query(RECORDS.bug(id)),
   "/admin/appeals/": (client, id) => client.query(RECORDS.appeal(id)),
 };
 

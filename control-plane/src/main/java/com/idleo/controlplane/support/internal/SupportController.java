@@ -109,11 +109,11 @@ class SupportController {
 
     /** Where a bug happened: the page's path alone, the app, the browser and the last error, never anything typed. */
     record BugContext(
-            @Nullable @Size(max = 500) String page,
+            @Nullable @Size(max = 4000) String page,
             @Nullable @Size(max = 50) String site,
             @Nullable @Size(max = 100) String appVersion,
-            @Nullable @Size(max = 300) String browser,
-            @Nullable @Size(max = 300) String system,
+            @Nullable @Size(max = 2000) String browser,
+            @Nullable @Size(max = 2000) String system,
             @Nullable @Size(max = 50) String windowSize,
             @Nullable @Size(max = 100) String language,
             @Nullable @Size(max = 200) String errorType,

@@ -105,6 +105,8 @@ export const routes = (overrides: Record<string, Answer> = {}): Record<string, A
   "/admin/v1/images": { json: images.adminImages() },
   "/admin/v1/tickets": { json: support.adminTickets() },
   [`/admin/v1/tickets/${support.PRIVACY_TICKET}`]: { json: support.adminThread() },
+  "/admin/v1/bugs": { json: support.adminBugs() },
+  [`/admin/v1/bugs/${support.BUG_ID}`]: { json: support.adminBug() },
   [`/admin/v1/users/${data.me().id}/deletion`]: { json: support.adminDeletion() },
   "/admin/v1/payments": { json: admin.payments },
   "/admin/v1/payments/reconciliation": { json: admin.paymentReconciliation },

@@ -1,22 +1,38 @@
 /**
- * The Contact page's form (ADR 0037): fills the topics from GET /v1/public/contact, then sends the message to POST
- * /v1/support/tickets with no sign-in, with how long the page has been open and the hidden field a machine fills, and
- * says what happened: the message's number, or the server's reason in plain words. The grievance officer's block is
+ * The Contact page's form (ADR 0037, ADR 0106): fills the topics from GET /v1/public/contact, shows what the chosen one
+ * needs (every field is in the page's HTML, marked with its topics), then sends to POST /v1/support/tickets with no
+ * sign-in, with how long the page has been open and the hidden field a machine fills, and says what happened: the
+ * message's number, or why not. The browser checks the fields and says so beside them. The grievance officer's block is
  * src/site/islands/grievance.ts.
  */
 import { say } from "virtual:words";
 import { brand } from "@/brand/brand";
-import { MAX_MESSAGE } from "@/lib/support";
 import { contact } from "./grievance";
 
 const form = document.querySelector<HTMLFormElement>("[data-contact]");
 
 if (form) {
-  const opened = performance.now();
   const api = form.dataset.api ?? "";
   const topic = form.querySelector<HTMLSelectElement>('[name="topic"]')!;
   const outcome = form.querySelector<HTMLElement>('[data-role="outcome"]')!;
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  // What a bug report adds, shown before it's sent. Never a cookie or anything typed.
+  const context = {
+    site: "website",
+    page: document.referrer && new URL(document.referrer).pathname,
+    appVersion: import.meta.env.IDLEO_RELEASE,
+    browser: navigator.userAgent,
+    windowSize: `${innerWidth}x${innerHeight}`,
+    language: navigator.language,
+  };
+  form.querySelector('[data-role="details"]')!.textContent = Object.values(context).join(" · ");
+
+  const show = () => {
+    for (const part of form.querySelectorAll<HTMLElement>("[data-for]")) {
+      part.hidden = !part.dataset.for!.split(" ").includes(topic.value || "-");
+    }
+  };
+  topic.onchange = show;
 
   void contact(api).then((details) => {
     for (const option of details?.topics ?? []) {
@@ -26,60 +42,46 @@ if (form) {
 
   // One key for the message as it stands, so sending again after a lost answer makes one ticket.
   let key = "";
-  form.oninput = form.onreset = () => (key = "");
+  form.oninput = () => (key = "");
 
-  const tell = (text: string, failed: boolean) => {
+  const tell = (text: string, failed = true) => {
     outcome.textContent = say(text);
     outcome.classList.toggle("text-danger", failed);
   };
 
   form.onsubmit = (event) => {
     event.preventDefault();
-    const fields = new FormData(form);
     // Every field here is text: the form takes no file.
-    const value = (name: string) => (fields.get(name) as string | null) ?? "";
-    const message = value("message").trim();
-    const replyTo = value("replyTo").trim();
-    if (!topic.value || !message || !replyTo || message.length > MAX_MESSAGE) {
-      tell("Choose what it's about, write your message, and give your email.", true);
-      return;
-    }
+    const sent = Object.fromEntries(new FormData(form)) as Record<string, string>;
     button.disabled = true;
     key ||= crypto.randomUUID();
+    tell("Sending…", false);
     void fetch(`${api}/v1/support/tickets`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
       body: JSON.stringify({
-        topic: topic.value,
-        message,
-        replyTo,
-        website: value("website"),
-        elapsedMs: Math.round(performance.now() - opened),
+        ...sent,
+        // How long the page has been open.
+        elapsedMs: Math.round(performance.now()),
+        // Read only when the topic is a bug's.
+        bug: { ...sent, context: sent.details && context },
       }),
     })
       .then(async (response) => {
-        const body = (await response.json().catch(() => ({}))) as {
-          number?: number;
-          emailComing?: boolean;
-          type?: string;
-        };
-        if (response.ok && body.number) {
+        const body = (await response.json().catch(() => ({}))) as { number?: number };
+        if (body.number) {
+          key = "";
           form.reset();
-          tell(
-            body.emailComing
-              ? `Sent as #${body.number}. We'll email to confirm.`
-              : `Sent as #${body.number}. We answer by email.`,
-            false,
-          );
-        } else if (body.type === "/problems/rate-limited") {
-          tell("That's a lot of messages at once. Wait a while, then send it again.", true);
-        } else if (body.type === "/problems/message-looks-automated") {
-          tell("That was sent faster than a person writes. Wait a moment, then send it again.", true);
+          show();
+          // Nothing is said of a confirmation: one isn't always sent (ADR 0105).
+          tell(`Sent as #${body.number}. We answer by email.`, false);
+        } else if (response.status === 429 || response.status === 422) {
+          tell("Too quick, or too many. Wait a moment, then send again.");
         } else {
-          tell("We couldn't send that. Check your email address, then try again.", true);
+          tell("We couldn't send that. Check your email address.");
         }
       })
-      .catch(() => tell(`We couldn't reach ${brand.name}. Try again in a moment.`, true))
+      .catch(() => tell(`Couldn't reach ${brand.name}. Try again soon.`))
       .finally(() => {
         button.disabled = false;
       });

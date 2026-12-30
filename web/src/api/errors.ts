@@ -12,6 +12,9 @@ export interface FieldError {
   detail: string;
 }
 
+/** The last refusal or failure, for a bug report: what kind, and a server error's reference, its trace id (ADR 0106). */
+export let lastProblem: { errorType: string | null; traceId: unknown } | undefined;
+
 /** An RFC 9457 problem detail from the API (api/openapi.yaml, ProblemDetail), as an error the views can read. */
 export class ApiError extends Error {
   readonly status: number;
@@ -41,6 +44,10 @@ export class ApiError extends Error {
   /** From the body openapi-fetch parsed, which is a problem detail unless something in between answered. */
   static of(status: number, body: unknown): ApiError {
     const problem = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    lastProblem = {
+      errorType: typeof problem.type === "string" ? problem.type : null,
+      traceId: problem.reference,
+    };
     return new ApiError(
       status,
       typeof problem.type === "string" && problem.type.startsWith("/problems/")

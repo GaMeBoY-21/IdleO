@@ -21018,7 +21018,7 @@ components:
           type:
           - string
           - "null"
-          maxLength: 300
+          maxLength: 2000
           minLength: 0
         errorType:
           type:
@@ -21036,7 +21036,7 @@ components:
           type:
           - string
           - "null"
-          maxLength: 500
+          maxLength: 4000
           minLength: 0
         site:
           type:
@@ -21048,7 +21048,7 @@ components:
           type:
           - string
           - "null"
-          maxLength: 300
+          maxLength: 2000
           minLength: 0
         traceId:
           type:
