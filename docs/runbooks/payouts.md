@@ -105,6 +105,8 @@ A batch is released once. Prepare a batch now makes one at once, with a reason; 
 its way stops the next. Closing a month waits until its batches are released and their payouts settled
 (docs/runbooks/month-close.md).
 
+A payout, like a refund, leaves only once its row is in the database's backups (`BackedUp`, ADR 0101): usually within a minute. While the database can't archive its log (the alert DatabaseArchivingFailing), payouts and refunds wait, and go out once it can.
+
 ## Funding payouts
 
 The run pays from `RAZORPAYX_ACCOUNT_NUMBER`'s balance. When the balance check finds too little (PayoutBalanceLow),

@@ -46,6 +46,8 @@ class KernelTests {
     private static final Set<String> IDEMPOTENCY_AND_EVENTS = Set.of(
             "IdempotentRequests",
             "AfterCommit",
+            // Whether a row is in the database's backups: payouts and billing both hold money back until it is.
+            "BackedUp",
             "EventPublicationMetrics",
             "EventPublicationRetry",
             "EventPublicationsPersonalData",

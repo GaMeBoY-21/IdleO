@@ -2,6 +2,7 @@ package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.AccountLimits;
 import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.BackedUp;
 import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
@@ -93,6 +94,7 @@ class PayoutService {
     private final AccountProfiles profiles;
 
     private final LiveMoney liveMoney;
+    private final BackedUp backups;
 
     PayoutService(
             JdbcClient jdbc,
@@ -115,7 +117,9 @@ class PayoutService {
             Flags flags,
             SanctionsScreening sanctions,
             AccountProfiles profiles,
-            LiveMoney liveMoney) {
+            LiveMoney liveMoney,
+            BackedUp backups) {
+        this.backups = backups;
         this.liveMoney = liveMoney;
         this.profiles = profiles;
         this.sanctions = sanctions;
@@ -420,6 +424,15 @@ class PayoutService {
             // Real money, and not every approval is on record (ADR 0099): it waits as one made while payouts are
             // paused.
             log.warn("Payout {} waits: live payouts aren't approved on record", payoutId);
+            return;
+        }
+        if (!backups.holds(jdbc.sql("select made_at_lsn::text from payouts.payouts where id = :id")
+                .param("id", payoutId)
+                .query(String.class)
+                .optional()
+                .orElse(null))) {
+            // Not in the backups yet: resend() sends it once it is (BackedUp).
+            log.debug("Payout {} waits for the backups", payoutId);
             return;
         }
         if (!claim(payoutId)) {

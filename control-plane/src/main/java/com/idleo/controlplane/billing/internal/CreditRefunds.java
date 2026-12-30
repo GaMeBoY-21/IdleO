@@ -2,6 +2,7 @@ package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.BackedUp;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
@@ -74,6 +75,7 @@ class CreditRefunds {
     private final PaymentMetrics metrics;
     private final CreditReservationService reservations;
     private final AccountProfiles profiles;
+    private final BackedUp backups;
 
     CreditRefunds(
             Ledger ledger,
@@ -89,7 +91,9 @@ class CreditRefunds {
             AuditTrail audit,
             PaymentMetrics metrics,
             CreditReservationService reservations,
-            AccountProfiles profiles) {
+            AccountProfiles profiles,
+            BackedUp backups) {
+        this.backups = backups;
         this.reservations = reservations;
         this.profiles = profiles;
         this.ledger = ledger;
@@ -436,6 +440,13 @@ class CreditRefunds {
                 .query(CreditRefunds::part)
                 .list();
         for (var part : sending) {
+            if (!backups.holds(jdbc.sql("select made_at_lsn::text from billing.refund_parts where id = :id")
+                    .param("id", part.id())
+                    .query(String.class)
+                    .optional()
+                    .orElse(null))) {
+                continue; // Not in the backups yet: the next turn sends it (BackedUp).
+            }
             var provider = providers.of(part.provider());
             PaymentProvider.Refund answer;
             try {
