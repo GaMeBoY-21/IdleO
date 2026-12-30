@@ -44,6 +44,7 @@ A session the renter stopped says nothing: they did it themselves. "Agent update
 - Each message has a dedupe key naming the event that caused it (`session-ended:<session>`, `low-credit:<session>`, `host-lost:<session>:<attempt>`); a second delivery finds it and makes nothing. Low credit is therefore once for each session, however often credit dips.
 - The person's choices decide it when it is made: in the app, by email, both or neither; locked kinds are both whatever was stored.
 - The email is claimed (`email_claimed_at`) in a transaction of its own before it is handed to the mail server, marked sent after, and the claim is given back only if the server refuses it, so the retry sends it. The price is that a crash between the claim and the hand-over loses one email, never sends two. In-app messages are never lost.
+- *Amended 2026-12-30:* a claim now runs out after 5 minutes, so an email claimed by a process that was killed is sent again rather than lost. Resend is given the message's id as its `Resend-Idempotency-Key`, so it sends it once; a plain SMTP server may get it twice, which we accept over losing it.
 - An owner's email never names the renter, the session or what ran (ADR 0023).
 
 **One `EmailSender`, SMTP today.**
