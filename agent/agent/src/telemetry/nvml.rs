@@ -2,9 +2,10 @@
 //! `libnvidia-ml.so`).
 
 use nvml_wrapper::Nvml;
-use nvml_wrapper::enum_wrappers::device::{PcieUtilCounter, TemperatureSensor};
+use nvml_wrapper::bitmasks::device::ThrottleReasons;
+use nvml_wrapper::enum_wrappers::device::{Clock, PcieUtilCounter, TemperatureSensor};
 
-use super::{GpuError, GpuInfo, GpuReading, GpuSource};
+use super::{GpuDetail, GpuError, GpuInfo, GpuReading, GpuSource, Slowdown};
 
 const MB: u64 = 1024 * 1024;
 
@@ -94,6 +95,36 @@ impl GpuSource for NvmlGpus {
                 })
             })
             .collect()
+    }
+
+    fn detail(&self, uuid: &str) -> Option<GpuDetail> {
+        let device = self.0.device_by_uuid(uuid).ok()?;
+        let watts = |milliwatts: u32| milliwatts / 1000;
+        let reasons = device.current_throttle_reasons().unwrap_or(ThrottleReasons::empty());
+        let mut slowed = Vec::new();
+        let brake = reasons.contains(ThrottleReasons::HW_POWER_BRAKE_SLOWDOWN);
+        if reasons.intersects(ThrottleReasons::SW_THERMAL_SLOWDOWN | ThrottleReasons::HW_THERMAL_SLOWDOWN)
+            || (reasons.contains(ThrottleReasons::HW_SLOWDOWN) && !brake)
+        {
+            slowed.push(Slowdown::Heat);
+        }
+        if reasons.contains(ThrottleReasons::SW_POWER_CAP) {
+            slowed.push(Slowdown::PowerLimit);
+        }
+        if brake {
+            slowed.push(Slowdown::Battery);
+        }
+        if device.running_compute_processes().is_ok_and(|processes| processes.len() > 1) {
+            slowed.push(Slowdown::OtherProgram);
+        }
+        Some(GpuDetail {
+            temp_c: device.temperature(TemperatureSensor::Gpu).ok()?,
+            clock_mhz: device.clock_info(Clock::SM).unwrap_or(0),
+            power_w: device.power_usage().ok().map(watts),
+            power_limit_w: device.enforced_power_limit().ok().map(watts),
+            default_power_limit_w: device.power_management_limit_default().ok().map(watts),
+            slowed,
+        })
     }
 }
 

@@ -485,6 +485,7 @@ impl Manager {
         };
         let interval = policy.heartbeat_interval;
         let welcomed_at = Instant::now();
+        self.options.host.set_server_time(policy.server_time);
         tracing::info!(%host_id, heartbeat_interval = ?interval, "connected");
         self.emit(Event::Welcomed { heartbeat_interval: interval });
         self.options.host.set_reachable(true);
@@ -548,6 +549,9 @@ impl Manager {
                         out_of_date: self.options.host.out_of_date().into(),
                         mirrored_network: self.options.host.mirrored_network(),
                         machine,
+                        windows_restart_pending: self.options.host.restart_pending(),
+                        too_hot: self.options.host.too_hot(),
+                        failed_checks: self.options.host.failed_checks(),
                     };
                     // A send fails only once the stream has ended; the next read says why.
                     let _ = outbound.send(envelope(AgentBody::Heartbeat(heartbeat))).await;
@@ -597,22 +601,32 @@ impl Manager {
                                 let linux_mb = self.options.runner.as_ref().and_then(|runner| runner.linux_memory_mb());
                                 i32::try_from(limits.memory_to_offer_mb(total, linux_mb)).unwrap_or(i32::MAX)
                             });
-                        let facts = |vram_needed_mb, memory_needed_mb, expired| OfferFacts {
+                        let holds = self.options.host.holds();
+                        let now = time::OffsetDateTime::now_utc();
+                        let owner_stopped = holds.emergency_stopped || holds.in_maintenance(now);
+                        let free_in = self.options.host.free_in(now);
+                        let facts = |vram_needed_mb, memory_needed_mb, expired, max_runtime| OfferFacts {
                             expired,
                             shutting_down: *shutdown.borrow() || updating,
                             can_run,
-                            self_test_running: self.requested_runs.running.load(std::sync::atomic::Ordering::SeqCst),
+                            self_test_running: self.requested_runs.running.load(std::sync::atomic::Ordering::SeqCst)
+                                || self.options.host.checking()
+                                || self.options.host.cleaning(),
                             running_sessions,
                             max_concurrent_sessions: policy.max_concurrent_sessions,
                             owner_active,
                             out_of_date: self.options.host.out_of_date() != OutOfDate::Unspecified,
                             mirrored_network: self.options.host.mirrored_network(),
+                            check_failed: !self.options.host.failed_checks().is_empty(),
                             hottest_gpu_c: self.readings.hottest_latest_c(),
                             gpu_temp_cap_c: temp_cap_c,
                             largest_gpu_vram_mb,
                             vram_needed_mb,
                             memory_cap_mb,
                             memory_needed_mb,
+                            owner_stopped,
+                            free_in,
+                            max_runtime,
                         };
                         if let Some(reply) = self.answer(offer, received_at, facts) {
                             if let Some(AgentBody::OfferReply(answer)) = &reply.body {
@@ -671,6 +685,7 @@ impl Manager {
                         let _ = outbound.send(ack_for(&message_id)).await;
                         tracing::debug!(state = ?status.state(), "the control plane said where this host stands");
                         self.options.host.on_host_status(&status);
+                        self.sessions.lock().set_emergency_stopped(self.options.host.holds().emergency_stopped);
                     }
                     Ok(Some(OpenStreamResponse { message_id, body: Some(ServerBody::UpdateAgent(update)) })) => {
                         let _ = outbound.send(ack_for(&message_id)).await;
@@ -851,7 +866,7 @@ impl Manager {
         &self,
         offer: Offer,
         received_at: Duration,
-        facts: impl Fn(i32, i32, bool) -> OfferFacts,
+        facts: impl Fn(i32, i32, bool, Option<Duration>) -> OfferFacts,
     ) -> Option<OpenStreamRequest> {
         let expires_in =
             offer.expires_in.and_then(|value| Duration::try_from(value).ok()).filter(|value| !value.is_zero());
@@ -865,7 +880,8 @@ impl Manager {
         }
         // A reply needs time to arrive: one sent with less than this left counts as too late.
         let expired = self.options.lease_clock.now() + REPLY_MARGIN >= received_at + expires_in;
-        let decision = offers::decide(&facts(spec.vram_needed_mb, spec.memory_mb, expired));
+        let max_runtime = spec.max_runtime.and_then(|longest| Duration::try_from(longest).ok());
+        let decision = offers::decide(&facts(spec.vram_needed_mb, spec.memory_mb, expired, max_runtime));
         let declined = decision.err();
         match declined {
             None => tracing::info!(offer_id = %offer.offer_id, image = %spec.image, "accepted an offer"),
@@ -966,6 +982,8 @@ struct Policy {
     max_concurrent_sessions: i32,
     /// The job images worth downloading beforehand, with the GPU memory each needs (ADR 0035).
     prefetch_images: Vec<(String, i32)>,
+    /// The control plane's time as it welcomed us, in unix seconds: what this laptop's clock is checked against.
+    server_time: Option<i64>,
 }
 
 /// Checks `Welcome` against ADR 0007 and returns its policy.
@@ -973,8 +991,12 @@ fn check_welcome(message: OpenStreamResponse) -> Result<Policy, String> {
     if message.message_id.is_empty() {
         return Err("the message has no message_id".to_owned());
     }
-    let Some(ServerBody::Welcome(Welcome { policy: Some(policy), minimum_agent_version, prefetch_images })) =
-        message.body
+    let Some(ServerBody::Welcome(Welcome {
+        policy: Some(policy),
+        minimum_agent_version,
+        prefetch_images,
+        server_time,
+    })) = message.body
     else {
         return Err("the first message isn't a Welcome with a policy".to_owned());
     };
@@ -1008,6 +1030,7 @@ fn check_welcome(message: OpenStreamResponse) -> Result<Policy, String> {
             .filter(|image| !image.image.is_empty() && image.image.contains("@sha256:"))
             .map(|image| (image.image, image.min_vram_mb))
             .collect(),
+        server_time: server_time.map(|time| time.seconds),
     })
 }
 
@@ -1103,7 +1126,9 @@ async fn install_when_idle(updater: Arc<Updater>, host: Arc<Host>, sessions: Sha
         if !updater.is_ready() {
             continue;
         }
-        let idle = sessions.lock().running().is_empty() && !host.accepted_within(updater::OFFER_SETTLES_IN);
+        let idle = sessions.lock().running().is_empty()
+            && !host.cleaning()
+            && !host.accepted_within(updater::OFFER_SETTLES_IN);
         let installing = Arc::clone(&updater);
         match tokio::task::spawn_blocking(move || installing.install_if_idle(idle)).await {
             Ok(Ok(true)) => return,
@@ -1164,6 +1189,7 @@ mod tests {
                     max_concurrent_sessions: 1,
                 }),
                 minimum_agent_version: minimum.to_owned(),
+                server_time: None,
                 prefetch_images: vec![
                     agent_proto::v1::PrefetchImage {
                         image: format!("registry.example/job@sha256:{}", "ab".repeat(32)),
@@ -1187,6 +1213,7 @@ mod tests {
                 max_concurrent_sessions: 1,
                 // Only a pinned image is worth fetching; the other two entries are dropped.
                 prefetch_images: vec![(format!("registry.example/job@sha256:{}", "ab".repeat(32)), 4096)],
+                server_time: None,
             })
         );
     }

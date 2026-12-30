@@ -245,6 +245,8 @@ const MINUTE: Duration = Duration::from_secs(60);
 
 /// Why an attempt stopped when its owner took the machine back, on its STOPPED status.
 pub const OWNER_RETURNED: &str = "owner_returned";
+/// The code of a STOPPED status after the emergency stop.
+pub const OWNER_STOPPED: &str = "owner_stopped";
 /// How much sooner than the supervisor's own deadline a runner is to kill a job, so that it's the runner that ends the job and
 /// can say it's saving the outputs before the supervisor would end the attempt.
 const KILL_MARGIN: Duration = Duration::from_secs(10);
@@ -264,6 +266,8 @@ pub struct Supervisor {
     work_root: PathBuf,
     attempts: HashMap<Uuid, Attempt>,
     seen_commands: HashSet<String>,
+    /// The owner's emergency stop is on (ADR 0107): nothing runs.
+    emergency_stopped: bool,
     outbox: Vec<Queued>,
     /// The same messages on disk, for a restart.
     kept: Arc<Outbox>,
@@ -316,6 +320,7 @@ pub fn new(
         work_root,
         attempts: HashMap::new(),
         seen_commands: HashSet::new(),
+        emergency_stopped: false,
         outbox,
         kept,
         reports,
@@ -395,6 +400,12 @@ impl Supervisor {
         // The new attempt replaces the old one's record: its last status can't wait for its logs any longer.
         self.emit_pending_end(session_id);
         let attempt = start.attempt;
+        if self.emergency_stopped {
+            tracing::info!(%session_id, attempt, "refused a StartSession: the emergency stop is on");
+            self.attempts.insert(session_id, Attempt::idle(attempt, received_at));
+            self.end(session_id, SessionState::Stopped, Some((OWNER_STOPPED, "the emergency stop is on")), None);
+            return Some(ack(message_id));
+        }
         match self.launch(session_id, start, received_at) {
             Ok(()) => tracing::info!(%session_id, attempt, "started an attempt"),
             Err(reason) => {
@@ -633,6 +644,26 @@ impl Supervisor {
             stopping += 1;
         }
         stopping
+    }
+
+    /// The owner's emergency stop (ADR 0107). While it's on, every attempt ends at once, reporting STOPPED with
+    /// [`OWNER_STOPPED`]: no checkpoint, no outputs, and nothing new starts. One already stopping gracefully stops now too.
+    pub fn set_emergency_stopped(&mut self, on: bool) {
+        self.emergency_stopped = on;
+        if !on {
+            return;
+        }
+        let live: Vec<Uuid> =
+            self.attempts.iter().filter(|(_, attempt)| attempt.is_live()).map(|(session_id, _)| *session_id).collect();
+        for session_id in live {
+            self.end(
+                session_id,
+                SessionState::Stopped,
+                Some((OWNER_STOPPED, "the owner used the emergency stop")),
+                None,
+            );
+            tracing::info!(%session_id, "the emergency stop: the job is stopped");
+        }
     }
 
     /// An `InputPieces`: more of a preparing attempt's inputs are in storage. Acked; one for any other attempt changes
@@ -884,6 +915,7 @@ impl Supervisor {
             network_in_bytes: behaviour.map_or(0, |b| b.network_in_bytes),
             printed_lines: behaviour.map_or(0, |b| b.printed_lines),
             connections_dropped: behaviour.map_or(0, |b| b.connections_dropped),
+            gpu_power_w: gpu.power_w,
         };
         self.queue(session_id, AgentBody::UsageReport(report));
     }
@@ -1840,6 +1872,57 @@ mod tests {
         let last = statuses(&setup.shared).pop().unwrap();
         assert_eq!(last.state(), SessionState::Stopped);
         assert_eq!(last.error.unwrap().code, OWNER_RETURNED);
+    }
+
+    #[tokio::test]
+    async fn the_emergency_stop_ends_every_job_at_once_and_none_starts_until_its_off() {
+        let mut setup = setup();
+        let session = Uuid::now_v7();
+        setup.shared.lock().start("m1", start(session, 1, "c1"), Duration::ZERO);
+        let fence = setup.runner.started.lock().unwrap()[0].0.clone();
+        // Already stopping after a checkpoint, as when the owner came back: the emergency stop waits for neither.
+        setup.shared.lock().owner_stop(Duration::from_secs(60));
+
+        setup.shared.lock().set_emergency_stopped(true);
+        settle(&mut setup).await;
+        assert!(!fence.is_up(), "stopped at once");
+        let last = statuses(&setup.shared).pop().unwrap();
+        assert_eq!((last.state(), last.error.unwrap().code), (SessionState::Stopped, OWNER_STOPPED.to_owned()));
+
+        let next = Uuid::now_v7();
+        assert!(acked(setup.shared.lock().start("m2", start(next, 1, "c2"), Duration::ZERO), "m2"));
+        settle(&mut setup).await;
+        assert_eq!(setup.runner.started.lock().unwrap().len(), 1, "nothing new runs");
+        let refused = statuses(&setup.shared).pop().unwrap();
+        assert_eq!(refused.error.unwrap().code, OWNER_STOPPED);
+
+        setup.shared.lock().set_emergency_stopped(false);
+        setup.shared.lock().start("m3", start(Uuid::now_v7(), 1, "c3"), Duration::ZERO);
+        assert_eq!(setup.runner.started.lock().unwrap().len(), 2);
+    }
+
+    /// Windows restarts under a job: the job is told to save as Windows ends, its end is reported, and the agent that comes back
+    /// says so again until it's heard, never running it a second time.
+    #[tokio::test]
+    async fn a_restart_during_a_job_keeps_what_it_saved_and_never_runs_it_again() {
+        let mut before = setup();
+        let session = Uuid::now_v7();
+        running(&mut before, session, 0).await;
+        assert_eq!(before.shared.lock().owner_stop(OWNER_STOP_GRACE), 1);
+        let reports = before.runner.started.lock().unwrap()[0].1.clone();
+        reports.send(Report::Checkpoint(4)).unwrap();
+        reports.send(Report::Stopped).unwrap();
+        settle(&mut before).await;
+
+        let Setup { shared, work, .. } = before;
+        drop(shared);
+        let after = setup_in(work);
+        let last = statuses(&after.shared).pop().unwrap();
+        assert_eq!(last.state(), SessionState::Stopped);
+        assert_eq!(last.latest_checkpoint_seq, 4, "what it saved goes with it");
+        assert_eq!(last.error.unwrap().code, OWNER_RETURNED, "not counted against the laptop");
+        assert!(acked(after.shared.lock().start("m2", start(session, 1, "c1"), Duration::ZERO), "m2"));
+        assert!(after.runner.started.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

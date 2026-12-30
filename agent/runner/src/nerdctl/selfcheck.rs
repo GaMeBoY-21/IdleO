@@ -31,35 +31,39 @@ assert torch.allclose((a @ b).cpu(), a.cpu() @ b.cpu(), rtol=1e-3, atol=1e-2), '
 print('matmul ok on', torch.cuda.get_device_name(0))";
 
 /// The speed measurement finishes within this, starting `PyTorch` included, or it's a failure.
-const SPEED_LIMIT: Duration = Duration::from_secs(150);
+const SPEED_LIMIT: Duration = Duration::from_mins(13);
 /// What the speed measurement's container is called.
 const SPEED_NAME: &str = "speed";
 
-/// How fast the GPU calculates (method 1, [`SPEED_METHOD`]): two 4096 by 4096 matrices of 32-bit numbers multiplied over and
-/// over for 75 seconds, as training and running a model mostly do. The first 45 only warm the laptop up; what it does in the last
-/// 30 is its speed, so one that slows down once it's hot shows what a job of an hour would get. Each multiplication is 2 n^3
-/// calculations. It needs 200 MB of the GPU's memory, which every card that may host has.
+/// How fast the GPU calculates (method 2, [`SPEED_METHOD`]): two 4096 by 4096 matrices of 32-bit numbers multiplied over and
+/// over for ten minutes, as training and running a model mostly do, which is long enough for a laptop to get as hot as it gets.
+/// The first minute, after five seconds to get going, shows what it does cold; the last two minutes are the speed it keeps.
+/// Each multiplication is 2 n^3 calculations. It needs 200 MB of the GPU's memory, which every card that may host has.
 const SPEED: &str = "import time, torch\n\
 torch.backends.cuda.matmul.allow_tf32 = False\n\
-n, warm, total = 4096, 45.0, 75.0\n\
+n, total = 4096, 600.0\n\
 a = torch.randn(n, n, device='cuda')\nb = torch.randn(n, n, device='cuda')\nc = torch.empty(n, n, device='cuda')\n\
 torch.mm(a, b, out=c)\ntorch.cuda.synchronize()\n\
-start = time.monotonic()\ncounting, done = None, 0\n\
+start = time.monotonic()\nfirst, last = [None, 0, None], [None, 0, None]\n\
 while True:\n\
     for _ in range(8): torch.mm(a, b, out=c)\n\
     torch.cuda.synchronize()\n\
     now = time.monotonic()\n\
-    if counting is not None: done += 8\n\
-    elif now - start >= warm: counting = now\n\
-    if now - start >= total and done: break\n\
-print('speed', round(done * 2 * n ** 3 / (now - counting) / 1e9), int(now - start))";
+    for window, from_, to in ((first, 5.0, 60.0), (last, total - 120.0, total)):\n\
+        if from_ <= now - start <= to + 1.0:\n\
+            if window[0] is None: window[0] = now\n\
+            else: window[1], window[2] = window[1] + 8, now\n\
+    if now - start >= total and last[1]: break\n\
+speed = lambda w: round(w[1] * 2 * n ** 3 / (w[2] - w[0]) / 1e9) if w[1] else 0\n\
+print('speed', speed(last), int(now - start), speed(first))";
 
-/// What [`SPEED`] printed: `speed 9120 75`.
+/// What [`SPEED`] printed: `speed 9120 600 9800`.
 fn speed_of(printed: &str) -> Option<GpuSpeed> {
     let mut words = printed.lines().find_map(|line| line.strip_prefix("speed "))?.split_whitespace();
     let gflops = words.next()?.parse().ok().filter(|gflops| *gflops > 0)?;
-    let seconds = words.next()?.parse().ok().filter(|seconds| *seconds >= 60)?;
-    Some(GpuSpeed { gflops, method: SPEED_METHOD, seconds })
+    let seconds = words.next()?.parse().ok().filter(|seconds| *seconds >= 540)?;
+    let first_gflops = words.next()?.parse().ok()?;
+    Some(GpuSpeed { gflops, first_gflops, method: SPEED_METHOD, seconds })
 }
 
 fn check(name: &str, status: CheckStatus, detail: impl Into<String>) -> Check {
@@ -483,9 +487,12 @@ mod tests {
 
     #[test]
     fn a_speed_is_read_only_from_a_whole_measurement() {
-        assert_eq!(speed_of("speed 9120 75\n"), Some(GpuSpeed { gflops: 9120, method: SPEED_METHOD, seconds: 75 }));
-        assert_eq!(speed_of("speed 9120 12"), None, "too short to have warmed up");
-        assert_eq!(speed_of("speed 0 75"), None);
+        assert_eq!(
+            speed_of("speed 9120 600 9800\n"),
+            Some(GpuSpeed { gflops: 9120, first_gflops: 9800, method: SPEED_METHOD, seconds: 600 })
+        );
+        assert_eq!(speed_of("speed 9120 75 9800"), None, "too short to have got hot");
+        assert_eq!(speed_of("speed 0 600 9800"), None);
         assert_eq!(speed_of("Traceback"), None);
     }
 }

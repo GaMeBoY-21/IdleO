@@ -60,6 +60,8 @@ pub struct GpuUsage {
     pub memory_pct: i32,
     /// Mean `PCIe` traffic, KB/s.
     pub pcie_kb_per_s: i32,
+    /// Mean power drawn by the session's GPUs, added up, in watts; none unless every one of them says.
+    pub power_w: Option<u32>,
 }
 
 impl GpuUsage {
@@ -68,6 +70,36 @@ impl GpuUsage {
     pub fn util(util_pct: i32) -> Self {
         Self { util_pct, ..Self::default() }
     }
+}
+
+/// What a GPU's driver says is slowing it (ADR 0107).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Slowdown {
+    /// It is hot.
+    Heat,
+    /// Its power limit holds it.
+    PowerLimit,
+    /// The power supply or battery can't give it more.
+    Battery,
+    /// Another program is using it.
+    OtherProgram,
+}
+
+/// One GPU looked at closely, for a health measurement.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GpuDetail {
+    /// Core temperature, °C.
+    pub temp_c: u32,
+    /// Shader clock, `MHz`; 0 where the driver doesn't say.
+    pub clock_mhz: u32,
+    /// Power drawn now, watts.
+    pub power_w: Option<u32>,
+    /// The power limit in force, watts.
+    pub power_limit_w: Option<u32>,
+    /// The maker's power limit for it, watts.
+    pub default_power_limit_w: Option<u32>,
+    /// What slows it now.
+    pub slowed: Vec<Slowdown>,
 }
 
 /// A GPU reading failed, or no GPU source is available.
@@ -96,6 +128,16 @@ pub trait GpuSource: Send + Sync {
     /// # Errors
     /// If the GPUs can't be read.
     fn read(&self) -> Result<Vec<GpuReading>, GpuError>;
+
+    /// One GPU looked at closely; `None` where it can't be.
+    fn detail(&self, uuid: &str) -> Option<GpuDetail> {
+        let reading = self.read().ok()?.into_iter().find(|reading| reading.uuid == uuid)?;
+        Some(GpuDetail {
+            temp_c: u32::try_from(reading.temp_c).unwrap_or(0),
+            power_w: reading.power_w.and_then(|watts| u32::try_from(watts).ok()),
+            ..GpuDetail::default()
+        })
+    }
 }
 
 /// The real GPUs that may host ([`idleo_release::cards`]): what a host links with, reports and runs jobs on.
@@ -147,6 +189,9 @@ struct Summary {
     usage_memory_pct_total: i64,
     usage_pcie_total: i64,
     usage_samples: u32,
+    /// Power summed over the readings that had it, and how many did.
+    usage_power_total: i64,
+    usage_power_samples: u32,
 }
 
 impl Readings {
@@ -169,6 +214,8 @@ impl Readings {
                     usage_memory_pct_total: 0,
                     usage_pcie_total: 0,
                     usage_samples: 0,
+                    usage_power_total: 0,
+                    usage_power_samples: 0,
                 });
                 summaries.len() - 1
             });
@@ -183,6 +230,10 @@ impl Readings {
             }
             summary.usage_pcie_total += i64::from(reading.pcie_kb_per_s);
             summary.usage_samples += 1;
+            if let Some(power_w) = reading.power_w {
+                summary.usage_power_total += i64::from(power_w);
+                summary.usage_power_samples += 1;
+            }
             summary.vram_used_mb = reading.vram_used_mb;
             summary.vram_total_mb = reading.vram_total_mb;
             summary.latest_temp_c = reading.temp_c;
@@ -195,7 +246,15 @@ impl Readings {
     pub fn take_usage(&self, uuids: &[String]) -> GpuUsage {
         let mut summaries = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (mut util, mut memory, mut pcie, mut samples) = (0i64, 0i64, 0i64, 0i64);
+        // Power is added up across GPUs, each its own mean; one that doesn't say leaves the total unknown.
+        let mut power = Some(0i64);
         for summary in summaries.iter_mut().filter(|summary| uuids.contains(&summary.uuid)) {
+            power = match (power, summary.usage_power_samples) {
+                (Some(total), count) if count > 0 => Some(total + summary.usage_power_total / i64::from(count)),
+                _ => None,
+            };
+            summary.usage_power_total = 0;
+            summary.usage_power_samples = 0;
             util += summary.usage_util_total;
             memory += summary.usage_memory_pct_total;
             pcie += summary.usage_pcie_total;
@@ -209,7 +268,12 @@ impl Readings {
             return GpuUsage::default();
         }
         let mean = |total: i64| i32::try_from(total / samples).unwrap_or(i32::MAX);
-        GpuUsage { util_pct: mean(util).min(100), memory_pct: mean(memory).min(100), pcie_kb_per_s: mean(pcie) }
+        GpuUsage {
+            util_pct: mean(util).min(100),
+            memory_pct: mean(memory).min(100),
+            pcie_kb_per_s: mean(pcie),
+            power_w: power.and_then(|watts| u32::try_from(watts).ok()),
+        }
     }
 
     /// The hottest GPU's latest reading, if any GPU has been read.
@@ -288,10 +352,10 @@ mod tests {
         readings.record(&[sample(480, 300)]);
         assert_eq!(
             readings.take_usage(&["a".to_owned()]),
-            GpuUsage { util_pct: 98, memory_pct: 5, pcie_kb_per_s: 200 },
+            GpuUsage { util_pct: 98, memory_pct: 5, pcie_kb_per_s: 200, power_w: None },
             "400 and 480 MB of 8,000 are 5% and 6%, whose integer mean is 5"
         );
-        assert_eq!(GpuUsage::util(42), GpuUsage { util_pct: 42, memory_pct: 0, pcie_kb_per_s: 0 });
+        assert_eq!(GpuUsage::util(42), GpuUsage { util_pct: 42, memory_pct: 0, pcie_kb_per_s: 0, power_w: None });
     }
 
     fn reading(uuid: &str, temp_c: i32, util_pct: i32, vram_used_mb: i32, power_w: Option<i32>) -> GpuReading {

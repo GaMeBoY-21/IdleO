@@ -147,7 +147,11 @@ enum Owner {
 fn owner(message: &OpenStreamRequest) -> Option<Owner> {
     match message.body.as_ref()? {
         Body::SessionStatus(_) | Body::UsageReport(_) | Body::AbuseSignal(_) => Some(Owner::Sessions),
-        Body::SetPause(_) | Body::SelfTestReport(_) | Body::SelfTestProgress(_) => Some(Owner::Host),
+        Body::SetPause(_)
+        | Body::SetEmergencyStop(_)
+        | Body::SelfTestReport(_)
+        | Body::SelfTestProgress(_)
+        | Body::GpuHealthReport(_) => Some(Owner::Host),
         Body::Hello(_)
         | Body::Heartbeat(_)
         | Body::OfferReply(_)

@@ -197,19 +197,24 @@ pub struct SystemPrograms;
 
 impl Programs for SystemPrograms {
     fn stop_all(&self) {
-        for program in [
+        stop_programs(&[
             idleo_release::paths::LAUNCHER_EXE,
             idleo_release::paths::TRAY_EXE,
             idleo_release::paths::HOSTD_EXE,
             idleo_release::paths::AGENT_EXE,
-        ] {
-            let image = idleo_release::paths::exe(program);
-            let _ = idleo_release::wsl::Runner::run(
-                &idleo_release::wsl::SystemRunner,
-                "taskkill",
-                &["/F", "/T", "/IM", &image],
-            );
-        }
+        ]);
+    }
+}
+
+/// Stops every running copy of each program, with what it started. One that isn't running is nothing to say.
+pub fn stop_programs(programs: &[&str]) {
+    for program in programs {
+        let image = idleo_release::paths::exe(program);
+        let _ = idleo_release::wsl::Runner::run(
+            &idleo_release::wsl::SystemRunner,
+            "taskkill",
+            &["/F", "/T", "/IM", &image],
+        );
     }
 }
 
@@ -269,6 +274,12 @@ mod tests {
             other_linux: Vec::new(),
             linux_memory_mb: None,
             update_notice: None,
+            health_note: None,
+            checks: Vec::new(),
+            checked_at: None,
+            restart_pending: false,
+            holds: idleo_release::channel::Holds::default(),
+            disk: None,
             prefetch: None,
         }
     }

@@ -71,8 +71,9 @@ pub use crate::signature::{Signature, signature};
 pub use crate::toast::toast;
 #[cfg(windows)]
 pub use crate::windows::{
-    create_private_file, disk_size, file_access, free_disk_space, idle_time, is_arm, is_s_mode, performance_counter,
-    processor_cores, processor_name, system_manufacturer, total_memory_mb, windows_build, windows_version,
+    active_hours, create_private_file, disk_size, file_access, free_disk_space, idle_time, is_arm, is_s_mode,
+    performance_counter, processor_cores, processor_name, restart_pending, system_manufacturer, total_memory_mb,
+    windows_build, windows_version,
 };
 
 /// The language and country this Windows account writes in, as Windows names it: `en-IN`, `de-DE`. English when it doesn't say.

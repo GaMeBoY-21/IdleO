@@ -63,4 +63,8 @@ impl GpuSource for CountingGpus {
         readings.retain(|reading| self.counting.contains(&reading.uuid));
         Ok(readings)
     }
+
+    fn detail(&self, uuid: &str) -> Option<crate::telemetry::GpuDetail> {
+        self.counting.iter().any(|counting| counting == uuid).then(|| self.all.detail(uuid)).flatten()
+    }
 }

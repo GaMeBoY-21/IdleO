@@ -19,7 +19,7 @@ use std::time::Duration;
 use agent_proto::v1::open_stream_request::Body as AgentBody;
 use agent_proto::v1::{HostState, HostStatus, OpenStreamRequest, OutOfDate};
 use idleo_release::channel::{
-    self, AutoPause, Earnings, LinkState, Live, Prefetch, Problem, RecentJob, Status, UpdatePhase,
+    self, AutoPause, DiskUse, Earnings, Holds, LinkState, Live, Prefetch, Problem, RecentJob, Status, UpdatePhase,
 };
 use idleo_release::settings::HostSettings;
 use time::OffsetDateTime;
@@ -37,7 +37,7 @@ use crate::settings;
 const QUIET_FOR: Duration = Duration::from_mins(2);
 
 /// What a queued message is, so its ack can be acted on.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// The owner paused or resumed from the tray.
     SetPause,
@@ -49,6 +49,21 @@ pub enum Kind {
     SelfTest,
     /// Asking for a storage grant for the self-test's speed check.
     SpeedTest,
+    /// The emergency stop, used or turned off.
+    SetStop,
+    /// How the GPU is doing.
+    GpuHealth,
+}
+
+/// A protocol time, if it is one.
+fn at(time: prost_types::Timestamp) -> Option<OffsetDateTime> {
+    let nanos = i64::from(time.nanos);
+    OffsetDateTime::from_unix_timestamp(time.seconds).ok().map(|at| at + time::Duration::nanoseconds(nanos))
+}
+
+/// Only the latest of this kind matters.
+fn latest_only(kind: Kind) -> bool {
+    matches!(kind, Kind::SetPause | Kind::SetStop | Kind::GpuHealth)
 }
 
 /// Free disk below which the host is told the laptop's disk is nearly full.
@@ -151,6 +166,15 @@ struct Inner {
     out_of_date: OutOfDate,
     /// WSL is on mirrored networking, as the last look found.
     mirrored_network: bool,
+    /// The laptop's own checks, and whether they're running now.
+    checks: crate::checks::Checks,
+    checking: bool,
+    /// The owner asked for the checks to run again.
+    check_asked: bool,
+    /// The control plane's clock less this laptop's, in seconds, once welcomed.
+    clock_offset: Option<i64>,
+    /// While a Windows restart waits: when Windows may do it.
+    restart_free_until: Option<OffsetDateTime>,
     /// The free space on the laptop's disk, in MB, when it could be read.
     disk_free_mb: Option<i32>,
     /// The Linux space has used the disk the host allowed it.
@@ -162,6 +186,13 @@ struct Inner {
     /// The owner's other Linux apps, as the last self-test found them.
     other_linux: Vec<String>,
     update_notice: Option<String>,
+    /// What the control plane makes of the GPU's last health measurement.
+    health_note: Option<String>,
+    /// The emergency stop and planned maintenance (ADR 0107).
+    holds: Holds,
+    /// What IdleO takes on disk and how Clean up is going (ADR 0107).
+    disk: Option<DiskUse>,
+    cleanup_asked: bool,
     update: UpdatePhase,
     outbox: Vec<Pending>,
     leaving: Leaving,
@@ -225,10 +256,14 @@ impl Host {
         host_url: Option<String>,
     ) -> Arc<Self> {
         let host_settings = settings::load(&data_dir);
+        let holds = crate::holds::load(&data_dir);
+        let mut availability = Availability::new(host_settings);
+        availability.set_holds(holds);
         let earnings_dir = data_dir.join("earnings");
         let earnings = load_earnings(&earnings_dir);
         let inner = Inner {
-            availability: Availability::new(host_settings),
+            availability,
+            holds,
             link: LinkState::Unknown,
             reachable: false,
             earned_today: None,
@@ -248,12 +283,20 @@ impl Host {
             hot_since: None,
             out_of_date: OutOfDate::Unspecified,
             mirrored_network: false,
+            checks: crate::checks::Checks::load(&data_dir),
+            checking: false,
+            check_asked: false,
+            disk: None,
+            cleanup_asked: false,
+            clock_offset: None,
+            restart_free_until: None,
             disk_free_mb: None,
             disk_full: false,
             disk_used_percent: None,
             updated_to: None,
             other_linux: OtherLinux::load(&data_dir).names,
             update_notice: None,
+            health_note: None,
             update: UpdatePhase::Idle,
             outbox: Vec::new(),
             leaving: Leaving::No,
@@ -452,6 +495,12 @@ impl Host {
             other_linux: inner.other_linux.clone(),
             linux_memory_mb,
             update_notice: inner.update_notice.clone(),
+            checks: inner.checks.results.clone(),
+            checked_at: inner.checks.at,
+            restart_pending: inner.restart_free_until.is_some(),
+            health_note: inner.health_note.clone(),
+            holds: inner.holds,
+            disk: inner.disk,
         }
     }
 
@@ -515,8 +564,14 @@ impl Host {
     /// Why not, in words that follow "not measured:".
     pub fn quiet(&self) -> Result<(), &'static str> {
         let sample = self.inputs.sample();
-        if self.lock().session_running {
+        let inner = self.lock();
+        if inner.session_running {
             Err("a job is running")
+        } else if inner.availability.too_hot() {
+            Err(crate::gpu_speed::TOO_HOT)
+        } else if inner.availability.state() != State::Available {
+            // Paused, stopped, in maintenance or outside the owner's hours: theirs, not ours.
+            Err("the laptop isn't taking jobs now")
         } else if sample.on_battery {
             Err("the laptop is on battery")
         } else if sample.fullscreen || sample.idle < QUIET_FOR {
@@ -584,6 +639,113 @@ impl Host {
         self.publish(&inner);
     }
 
+    /// Takes in the welcome's time, to check this laptop's clock against.
+    pub fn set_server_time(&self, server_time: Option<i64>) {
+        if let Some(server_time) = server_time {
+            self.lock().clock_offset = Some(server_time - OffsetDateTime::now_utc().unix_timestamp());
+        }
+    }
+
+    /// The control plane's clock less this laptop's, in seconds; none until welcomed.
+    #[must_use]
+    pub fn clock_offset(&self) -> Option<i64> {
+        self.lock().clock_offset
+    }
+
+    /// Takes in a self-test's answers: a check that fails stops new jobs until it passes.
+    pub fn note_checks(&self, found: &[crate::self_test::Check]) {
+        let mut inner = self.lock();
+        inner.checks.note(found, OffsetDateTime::now_utc().unix_timestamp());
+        inner.checks.save(&self.data_dir);
+        self.publish(&inner);
+    }
+
+    /// The names of the checks that fail.
+    #[must_use]
+    pub fn failed_checks(&self) -> Vec<String> {
+        self.lock().checks.failed()
+    }
+
+    /// Whether the checks should run again, on the versions `stamp` names.
+    #[must_use]
+    pub fn checks_due(&self, stamp: &str) -> bool {
+        self.lock().checks.due(stamp, OffsetDateTime::now_utc().unix_timestamp())
+    }
+
+    /// The owner asks for the checks to run again.
+    pub fn ask_check(&self) {
+        self.lock().check_asked = true;
+    }
+
+    /// Whether the owner has asked since this was last read.
+    pub fn take_check_asked(&self) -> bool {
+        std::mem::take(&mut self.lock().check_asked)
+    }
+
+    /// The owner chose Clean up; care runs it once nothing else does.
+    pub fn ask_cleanup(&self) {
+        self.lock().cleanup_asked = true;
+    }
+
+    /// Whether the owner has asked since this was last read.
+    pub fn take_cleanup_asked(&self) -> bool {
+        std::mem::take(&mut self.lock().cleanup_asked)
+    }
+
+    /// What each part takes on disk now, and how many job images are kept; how Clean up is going is kept.
+    pub fn set_disk_taken(&self, mut used: DiskUse, job_images: u32) {
+        let mut inner = self.lock();
+        used.job_images = job_images;
+        if let Some(before) = inner.disk {
+            (used.cleaning, used.freed_mb) = (before.cleaning, before.freed_mb);
+        }
+        inner.disk = Some(used);
+    }
+
+    /// Whether Clean up is under way: nothing else touches the Linux space meanwhile.
+    pub fn cleaning(&self) -> bool {
+        self.lock().disk.is_some_and(|disk| disk.cleaning)
+    }
+
+    /// Clean up starts, or has ended having freed `freed_mb`.
+    pub fn set_cleaning(&self, cleaning: bool, freed_mb: Option<u64>) {
+        let mut inner = self.lock();
+        let disk = inner.disk.get_or_insert_default();
+        (disk.cleaning, disk.freed_mb) = (cleaning, freed_mb);
+    }
+
+    /// The checks are running now, or have just ended on the versions `stamp` names.
+    pub fn checking_started(&self) {
+        self.lock().checking = true;
+    }
+
+    /// See [`Self::checking_started`].
+    pub fn checked(&self, stamp: &str) {
+        let mut inner = self.lock();
+        inner.checking = false;
+        stamp.clone_into(&mut inner.checks.stamp);
+        inner.checks.save(&self.data_dir);
+    }
+
+    /// Whether the checks are running now: no job is taken meanwhile.
+    #[must_use]
+    pub fn checking(&self) -> bool {
+        self.lock().checking
+    }
+
+    /// Says how long until Windows may restart for a waiting update; none when no restart waits.
+    pub fn set_restart(&self, free_for: Option<std::time::Duration>) {
+        let mut inner = self.lock();
+        inner.restart_free_until = free_for.map(|free_for| OffsetDateTime::now_utc() + free_for);
+        self.publish(&inner);
+    }
+
+    /// Whether a Windows restart is waiting.
+    #[must_use]
+    pub fn restart_pending(&self) -> bool {
+        self.lock().restart_free_until.is_some()
+    }
+
     /// Whether WSL is on mirrored networking, as the last look found ([`crate::networking`]).
     #[must_use]
     pub fn mirrored_network(&self) -> bool {
@@ -649,10 +811,23 @@ impl Host {
             _ => OwnerPause::None,
         };
         inner.availability.set_pause(pause);
+        // A control plane that knows these says whether the laptop is stopped. A stop or a start made here that it hasn't
+        // acked yet is newer than what it says.
+        if let Some(stopped) = status.emergency_stopped {
+            let pending = inner.outbox.iter().any(|pending| pending.kind == Kind::SetStop);
+            let holds = Holds {
+                emergency_stopped: if pending { inner.holds.emergency_stopped } else { stopped },
+                maintenance_from: status.maintenance_from.and_then(at),
+                maintenance_until: status.maintenance_until.and_then(at),
+            };
+            self.hold(&mut inner, holds);
+        }
         inner.earned_today = Some(status.earned_today_paise);
         inner.earning_now = status.earning_now_paise;
         inner.currency.clone_from(&status.currency);
         // Shown as it is, so only as much of it as a sentence or two needs.
+        inner.health_note =
+            status.health_note.as_deref().map(|note| note.chars().take(NOTICE_CHARS).collect::<String>());
         inner.update_notice =
             status.update_notice.as_deref().map(|notice| notice.chars().take(NOTICE_CHARS).collect::<String>());
         let now = OffsetDateTime::now_utc();
@@ -688,6 +863,57 @@ impl Host {
         drop(inner);
         let running = self.lock().session_running;
         self.step(running);
+    }
+
+    /// The emergency stop, used or turned off on this laptop (ADR 0107). It holds at once, with or without internet;
+    /// whoever calls this stops the jobs.
+    pub fn emergency_stop(&self, on: bool) {
+        self.queue(AgentBody::SetEmergencyStop(agent_proto::v1::SetEmergencyStop { stopped: on }), Kind::SetStop);
+        let running = {
+            let mut inner = self.lock();
+            let holds = Holds { emergency_stopped: on, ..inner.holds };
+            self.hold(&mut inner, holds);
+            inner.session_running
+        };
+        self.step(running);
+    }
+
+    /// How long until the laptop must be free of jobs: maintenance still ahead, or a Windows restart that may come
+    /// (ADR 0107), whichever is sooner; none when nothing is coming.
+    #[must_use]
+    pub fn free_in(&self, now: OffsetDateTime) -> Option<std::time::Duration> {
+        let inner = self.lock();
+        let maintenance = inner.holds.maintenance_from.filter(|from| *from > now);
+        let until = [maintenance, inner.restart_free_until].into_iter().flatten().min()?;
+        Some(std::time::Duration::try_from(until - now).unwrap_or_default())
+    }
+
+    /// Whether the GPU is held over the owner's temperature limit now.
+    #[must_use]
+    pub fn too_hot(&self) -> bool {
+        self.lock().availability.too_hot()
+    }
+
+    /// The owner says the laptop has been seen to after overheating.
+    pub fn cooled(&self) {
+        self.lock().availability.cooled();
+    }
+
+    /// The emergency stop and planned maintenance as they stand.
+    #[must_use]
+    pub fn holds(&self) -> Holds {
+        self.lock().holds
+    }
+
+    fn hold(&self, inner: &mut Inner, holds: Holds) {
+        if inner.holds == holds {
+            return;
+        }
+        if let Err(e) = crate::holds::save(&self.data_dir, &holds) {
+            tracing::warn!(error = %e, "couldn't keep the emergency stop and maintenance on disk");
+        }
+        inner.holds = holds;
+        inner.availability.set_holds(holds);
     }
 
     /// Changes what the host chose, saves it and applies it at once.
@@ -763,12 +989,16 @@ impl Host {
         for pending in &inner.outbox {
             kept.keep(&pending.request);
         }
-        let newer_pause = inner.outbox.iter().any(|pending| pending.kind == Kind::SetPause);
+        let newer: Vec<Kind> = inner.outbox.iter().map(|pending| pending.kind).collect();
         let mut restored = Vec::new();
         for request in waiting {
-            let kind =
-                if matches!(request.body, Some(AgentBody::SetPause(_))) { Kind::SetPause } else { Kind::SelfTest };
-            if kind == Kind::SetPause && newer_pause {
+            let kind = match request.body {
+                Some(AgentBody::SetPause(_)) => Kind::SetPause,
+                Some(AgentBody::SetEmergencyStop(_)) => Kind::SetStop,
+                Some(AgentBody::GpuHealthReport(_)) => Kind::GpuHealth,
+                _ => Kind::SelfTest,
+            };
+            if latest_only(kind) && newer.contains(&kind) {
                 kept.remove(&request.message_id);
             } else {
                 restored.push(Pending { request, kind, sent_at: None });
@@ -788,9 +1018,9 @@ impl Host {
         if kind == Kind::Leave {
             inner.leaving = Leaving::Asked;
         }
-        // Only the latest pause matters: an older one not yet acked is dropped.
-        if kind == Kind::SetPause {
-            for older in inner.outbox.extract_if(.., |pending| pending.kind == Kind::SetPause) {
+        // Only the latest pause, and the latest emergency stop, matter: an older one not yet acked is dropped.
+        if latest_only(kind) {
+            for older in inner.outbox.extract_if(.., |pending| pending.kind == kind) {
                 if let Some(kept) = self.kept.get() {
                     kept.remove(&older.request.message_id);
                 }
@@ -917,7 +1147,8 @@ fn valid_date(date: &str) -> bool {
         && bytes.iter().enumerate().all(|(i, b)| if matches!(i, 4 | 7) { *b == b'-' } else { b.is_ascii_digit() })
 }
 
-/// The problem the host should hear about, if there is one: Windows, the driver, WSL's network, the disk, the clock, the heat or a long time offline.
+/// The problem the host should hear about, if there is one: Windows, the driver, WSL's network,
+/// the disk, the clock, a check, the heat or a long time offline.
 fn problem(inner: &Inner, wall: OffsetDateTime) -> Option<Problem> {
     match inner.out_of_date {
         OutOfDate::Unspecified => {}
@@ -932,6 +1163,9 @@ fn problem(inner: &Inner, wall: OffsetDateTime) -> Option<Problem> {
     }
     if inner.clock_wrong && !inner.reachable {
         return Some(Problem::ClockWrong);
+    }
+    if !inner.checks.failed().is_empty() {
+        return Some(Problem::CheckFailed);
     }
     let hot_long = inner.hot_since.is_some_and(|since| wall - since >= HOT_PROBLEM_AFTER);
     if hot_long {
@@ -1020,7 +1254,11 @@ pub async fn watch(host: Arc<Host>, sessions: crate::supervisor::Shared, every: 
         last = now;
         let running = !sessions.lock().running().is_empty();
         let (_, came_back) = host.step(running);
-        if came_back && running {
+        let holds = host.holds();
+        // From wherever the stop came: this laptop, the website, or the file a restart read.
+        sessions.lock().set_emergency_stopped(holds.emergency_stopped);
+        // Maintenance starting saves a running job, as the owner coming back does, and it moves.
+        if (came_back || holds.in_maintenance(OffsetDateTime::now_utc())) && running {
             let stopping = sessions.lock().owner_stop(crate::supervisor::OWNER_STOP_GRACE);
             if stopping > 0 {
                 tracing::info!(stopping, "the owner is using the machine: renters' jobs save their progress and stop");
@@ -1086,6 +1324,34 @@ mod tests {
 
     fn pause_body() -> AgentBody {
         AgentBody::SetPause(agent_proto::v1::SetPause { until: None, resume: false })
+    }
+
+    #[test]
+    fn an_emergency_stop_made_offline_holds_over_a_restart_and_over_older_news() {
+        let (host, dir) = host();
+        host.emergency_stop(true);
+        assert_eq!(host.status().state, channel::State::HostingOff);
+        assert!(host.status().holds.emergency_stopped);
+        let sent = host.due(Instant::now(), Duration::ZERO);
+        assert!(matches!(&sent[0].body, Some(AgentBody::SetEmergencyStop(stop)) if stop.stopped));
+
+        // What the control plane said before it heard: the stop made here is newer.
+        let stale =
+            HostStatus { state: HostState::Active.into(), emergency_stopped: Some(false), ..HostStatus::default() };
+        host.on_host_status(&stale);
+        assert!(host.holds().emergency_stopped);
+
+        // Once it has heard, what it says counts: a start made on the website reaches the laptop.
+        host.acked(&sent[0].message_id);
+        host.on_host_status(&stale);
+        assert!(!host.holds().emergency_stopped);
+        host.on_host_status(&HostStatus { emergency_stopped: Some(true), ..stale });
+        // A control plane that doesn't know the stop says nothing of it, and changes nothing.
+        host.on_host_status(&HostStatus { state: HostState::Active.into(), ..HostStatus::default() });
+        assert!(host.holds().emergency_stopped);
+
+        let again = Host::new(Arc::new(Quiet), dir.path().to_owned(), false);
+        assert!(again.holds().emergency_stopped, "kept on disk");
     }
 
     #[test]

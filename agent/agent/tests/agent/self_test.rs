@@ -28,7 +28,6 @@ fn report(passed: bool) -> Report {
         upload_cap_kbps: Some(20_000),
         download_kbps: Some(90_000),
         other_linux: None,
-        gpu_speed: None,
     }
 }
 

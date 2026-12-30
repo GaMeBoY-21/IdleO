@@ -136,20 +136,7 @@ impl System for WindowsSystem {
     }
 
     fn restart_pending(&self) -> bool {
-        // Windows Update's and the servicing stack's own marks, readable by any account.
-        use std::os::windows::process::CommandExt;
-        [
-            r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired",
-            r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending",
-        ]
-        .iter()
-        .any(|key| {
-            std::process::Command::new("reg")
-                .args(["query", key])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output()
-                .is_ok_and(|output| output.status.success())
-        })
+        agent_windows::restart_pending()
     }
 
     fn metered(&self) -> bool {

@@ -305,6 +305,7 @@ impl Notifier {
                 | Problem::DriverTooOld
                 | Problem::MirroredNetwork
                 | Problem::ClockWrong
+                | Problem::CheckFailed
                 | Problem::OfflineTooLong => "now",
             };
             toasts.push(Toast { kind: Kind::Problem, title: title.to_owned(), text: fix.to_owned(), tab });

@@ -261,6 +261,16 @@ impl<R: Runner> Wsl<R> {
         self.run(&format!("importing {name}"), &["--import", name, &dir, &tarball, "--version", "2"]).map(|_| ())
     }
 
+    /// Writes one of our distributions' files to `tarball`, which [`Wsl::import`] reads back.
+    ///
+    /// # Errors
+    /// If `name` isn't ours, or it fails.
+    pub fn export(&self, name: &str, tarball: &Path) -> Result<(), WslError> {
+        ours(name)?;
+        let tarball = tarball.to_string_lossy();
+        self.run(&format!("copying {name}"), &["--export", name, &tarball]).map(|_| ())
+    }
+
     /// Unregisters one of our distributions, which deletes its disk.
     ///
     /// # Errors
@@ -508,6 +518,7 @@ pub mod fake {
                     state.distros.insert((*name).to_owned(), (*dir).to_owned());
                     ok(String::new())
                 }
+                ["--export", name, _tarball] if state.distros.contains_key(*name) => ok(String::new()),
                 ["--unregister", name] => match state.distros.remove(*name) {
                     Some(_) => ok(String::new()),
                     None => fail("there is no distribution with the supplied name"),

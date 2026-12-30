@@ -35,6 +35,9 @@ use super::{Adopted, Fence, Job, Report, SessionRunner, StopAsk, Watching};
 pub const RUNNER_PATH: &str = "/usr/local/bin/idleo-runner";
 /// How often an attempt is compared with the runner's own account of it.
 const RECONCILE_EVERY: Duration = Duration::from_secs(5);
+/// How long the runner may not answer before its job counts as lost (ADR 0107): longer than a batch job's lease, so by then
+/// the runner, if it's there at all, has stopped the job itself for want of renewals.
+const UNANSWERED_FOR: Duration = Duration::from_mins(3);
 
 /// An abuse blocklist's exact text and its signature, as the runner is given them.
 type SignedBlocklist = (String, Vec<u8>);
@@ -191,7 +194,7 @@ impl ContainerRunner {
     /// # Errors
     /// If it couldn't be measured, or a session ended it.
     pub async fn measure_speed(&self, image: String) -> Result<jobcore::protocol::GpuSpeed, Failure> {
-        match self.link.request_within(Request::MeasureSpeed { image }, Duration::from_secs(200)).await? {
+        match self.link.request_within(Request::MeasureSpeed { image }, Duration::from_secs(800)).await? {
             Answer::Speed(speed) => Ok(speed),
             other => Err(Failure::new(code::RUNNER_FAILED, format!("unexpected answer {other:?}"))),
         }
@@ -562,6 +565,7 @@ async fn follow(
     let mut reconcile = tokio::time::interval(RECONCILE_EVERY);
     reconcile.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut missing_since: Option<tokio::time::Instant> = None;
+    let mut unanswered_since: Option<tokio::time::Instant> = None;
     loop {
         let mut check_list = false;
         tokio::select! {
@@ -597,26 +601,36 @@ async fn follow(
             // The attempt is over as far as the control plane is concerned: nothing of it may run on.
             break;
         }
-        if check_list && let Ok(Answer::List { sessions }) = link.request(Request::List).await {
-            let ours = sessions.into_iter().find(|info| info.session == session && info.attempt == attempt);
-            if let Some(info) = ours {
-                missing_since = None;
-                if told.info(info, &reports) {
-                    guard.over = true;
-                    break;
-                }
-            } else {
-                // The runner doesn't hold it any more: it restarted, and its containers were cleaned up with it.
-                let since = *missing_since.get_or_insert_with(tokio::time::Instant::now);
-                if since.elapsed() > RECONCILE_EVERY * 2 {
-                    let _ = reports.send(Report::Failed {
-                        code: code::RUNNER_FAILED.to_owned(),
-                        message: "the job runner restarted and lost the job".to_owned(),
-                        exit_code: None,
-                    });
-                    guard.over = true;
-                    break;
-                }
+        if !check_list {
+            continue;
+        }
+        let Ok(Answer::List { sessions }) = link.request(Request::List).await else {
+            // IdleO's Linux won't start or won't answer. The job can't be running for long there, so it isn't paid for.
+            if unanswered_since.get_or_insert_with(tokio::time::Instant::now).elapsed() > UNANSWERED_FOR {
+                tracing::warn!(%session, attempt, "the job runner stopped answering: the job counts as lost");
+                let _ = reports.send(Report::Stopped);
+                break;
+            }
+            continue;
+        };
+        unanswered_since = None;
+        let ours = sessions.into_iter().find(|info| info.session == session && info.attempt == attempt);
+        if let Some(info) = ours {
+            missing_since = None;
+            if told.info(info, &reports) {
+                guard.over = true;
+                break;
+            }
+        } else {
+            // The runner doesn't hold it any more: it, or the Linux space, restarted, and its containers were cleaned up
+            // with it. The laptop's fault and not the job's: said as stopped, so that the job moves to another laptop
+            // and what wasn't saved isn't charged (ADR 0107).
+            let since = *missing_since.get_or_insert_with(tokio::time::Instant::now);
+            if since.elapsed() > RECONCILE_EVERY * 2 {
+                tracing::warn!(%session, attempt, "the job runner restarted and lost the job");
+                let _ = reports.send(Report::Stopped);
+                guard.over = true;
+                break;
             }
         }
     }
@@ -824,6 +838,8 @@ mod tests {
         blocklist_version: Arc<Mutex<String>>,
         /// Whether the scripted runner says it gives a job its secrets.
         takes_secrets: Arc<std::sync::atomic::AtomicBool>,
+        /// Set, it answers no `list`, as when IdleO's Linux won't start.
+        deaf: Arc<std::sync::atomic::AtomicBool>,
     }
 
     impl Scripted {
@@ -838,6 +854,8 @@ mod tests {
             let using = Arc::clone(&blocklist_version);
             let takes_secrets = Arc::new(std::sync::atomic::AtomicBool::new(true));
             let taking = Arc::clone(&takes_secrets);
+            let deaf = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let unheard = Arc::clone(&deaf);
             let link = Link::new(Arc::new(move || {
                 let (agent_read, mut runner_write) = duplex(1 << 20);
                 let (runner_read, agent_write) = duplex(1 << 20);
@@ -861,6 +879,7 @@ mod tests {
                 let (seen, listed, refusing) = (Arc::clone(&seen), Arc::clone(&listed), Arc::clone(&refusing));
                 let using = Arc::clone(&using);
                 let takes = Arc::clone(&taking);
+                let unheard = Arc::clone(&unheard);
                 tokio::spawn(async move {
                     let mut lines = BufReader::new(runner_read).lines();
                     while let Ok(Some(line)) = lines.next_line().await {
@@ -869,6 +888,9 @@ mod tests {
                         };
                         seen.lock().unwrap().push(req.clone());
                         let reply = match req {
+                            Request::List if unheard.load(std::sync::atomic::Ordering::SeqCst) => {
+                                Outcome::Err(Failure::new("runner_failed", "the runner doesn't answer"))
+                            }
                             Request::List => Outcome::Ok(Answer::List { sessions: listed.lock().unwrap().clone() }),
                             Request::Hello => Outcome::Ok(Answer::Hello(HelloAnswer {
                                 runner_version: "test".to_owned(),
@@ -894,7 +916,7 @@ mod tests {
                 Ok(Connection { reader: Box::pin(agent_read), writer: Box::pin(agent_write), keep: Box::new(()) })
             }));
             (
-                Self { requests, sessions, say, refuse_start, blocklist_version, takes_secrets },
+                Self { requests, sessions, say, refuse_start, blocklist_version, takes_secrets, deaf },
                 ContainerRunner::new(link, true),
             )
         }
@@ -1255,6 +1277,40 @@ mod tests {
             reports.contains(&Report::Checkpoint(4)) && reports.contains(&Report::Logs(LogEvent::Flushed(9))),
             "{reports:?}"
         );
+        running.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_job_the_runner_no_longer_holds_is_stopped_never_failed() {
+        let (runner_side, runner) = Scripted::runner();
+        let (job, _stop, _fence) = job();
+        let (reports, mut received) = mpsc::unbounded_channel();
+        let running = tokio::spawn(runner.run(job, reports));
+        runner_side.wait_for("the start", |seen| seen.iter().any(|r| matches!(r, Request::Start(_)))).await;
+
+        // The list stays empty, as after the Linux space restarted: looked at three times, then given up.
+        tokio::time::pause();
+        let report = tokio::time::timeout(RECONCILE_EVERY * 10, received.recv()).await.unwrap();
+        tokio::time::resume();
+
+        assert_eq!(report, Some(Report::Stopped), "a failure would be the job's own, charged and not run again");
+        running.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_runner_that_stops_answering_has_lost_its_job_so_it_stops_being_paid_for() {
+        let (runner_side, runner) = Scripted::runner();
+        runner_side.deaf.store(true, std::sync::atomic::Ordering::SeqCst);
+        let (job, _stop, _fence) = job();
+        let (reports, mut received) = mpsc::unbounded_channel();
+        let running = tokio::spawn(runner.run(job, reports));
+        runner_side.wait_for("the start", |seen| seen.iter().any(|r| matches!(r, Request::Start(_)))).await;
+
+        tokio::time::pause();
+        let report = tokio::time::timeout(UNANSWERED_FOR * 2, received.recv()).await.unwrap();
+        tokio::time::resume();
+
+        assert_eq!(report, Some(Report::Stopped));
         running.await.unwrap();
     }
 

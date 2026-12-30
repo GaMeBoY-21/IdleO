@@ -112,6 +112,9 @@ async fn handle(context: &Context, id: u64, request: Request, answers: &tokio::s
     match request {
         Request::Status => answer(Message::Status(context.host.status())),
         Request::SetHosting { on } => {
+            if on {
+                context.host.cooled();
+            }
             pause(&context.host, None, on);
             answer(done);
         }
@@ -125,7 +128,22 @@ async fn handle(context: &Context, id: u64, request: Request, answers: &tokio::s
             }
         }
         Request::Resume => {
+            context.host.cooled();
             pause(&context.host, None, true);
+            answer(done);
+        }
+        Request::EmergencyStop { on } => {
+            context.host.emergency_stop(on);
+            // At once, rather than at the next look.
+            context.sessions.lock().set_emergency_stopped(on);
+            answer(done);
+        }
+        Request::CheckNow => {
+            context.host.ask_check();
+            answer(done);
+        }
+        Request::CleanUp => {
+            context.host.ask_cleanup();
             answer(done);
         }
         Request::SetAutoPause { settings } => match set_auto_pause(&context.host, settings) {
@@ -329,7 +347,6 @@ mod tests {
                     upload_cap_kbps: None,
                     download_kbps: None,
                     other_linux: None,
-                    gpu_speed: None,
                 }
             })
         });

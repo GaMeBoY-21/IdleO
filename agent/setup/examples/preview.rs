@@ -236,6 +236,12 @@ fn ready() -> Status {
         other_linux: vec!["Ubuntu".to_owned()],
         linux_memory_mb: Some(7_900),
         update_notice: None,
+        health_note: None,
+        checks: Vec::new(),
+        checked_at: None,
+        restart_pending: false,
+        holds: idleo_release::channel::Holds::default(),
+        disk: None,
     }
 }
 

@@ -566,8 +566,11 @@ pub enum Answer {
 /// How fast the GPU calculated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GpuSpeed {
-    /// Billions of 32-bit calculations a second, over the last part of the measurement only.
+    /// Billions of 32-bit calculations a second, over the last part of the measurement only: the speed it keeps.
     pub gflops: u32,
+    /// The same over its first minute, before the laptop was hot; 0 from a method that didn't keep it.
+    #[serde(default)]
+    pub first_gflops: u32,
     /// The version of the method that measured it ([`SPEED_METHOD`]).
     pub method: u32,
     /// How long the GPU worked, in seconds.
@@ -576,7 +579,7 @@ pub struct GpuSpeed {
 
 /// The version of the way the runner measures a GPU's speed. A change to what is calculated, or for how long, raises it: results
 /// of two methods never compare.
-pub const SPEED_METHOD: u32 = 1;
+pub const SPEED_METHOD: u32 = 2;
 
 /// Who the runner is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

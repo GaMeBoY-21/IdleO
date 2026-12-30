@@ -552,6 +552,7 @@ fn welcome_with_cap(interval: Duration, temp_cap_c: i32) -> OpenStreamResponse {
                 max_concurrent_sessions: 1,
             }),
             minimum_agent_version: "0.1.0".to_owned(),
+            server_time: None,
             prefetch_images: Vec::new(),
         })),
     }

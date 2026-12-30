@@ -21,12 +21,18 @@
 
 use std::time::Duration;
 
-use idleo_release::channel::Reason;
+use idleo_release::channel::{Holds, Reason};
 use idleo_release::settings::{HostSettings, Moment};
 use time::{OffsetDateTime, UtcOffset};
 
 /// Input within this long of a sample counts as the owner using the machine now.
 pub const INPUT_NOW: Duration = Duration::from_secs(2);
+/// Reaching the temperature limit this many times within [`HEAT_WINDOW`] is sustained overheating…
+pub const HEAT_TRIPS: usize = 3;
+/// …counted over this long…
+pub const HEAT_WINDOW: Duration = Duration::from_hours(24);
+/// …and the laptop then rests this long, unless its owner says it has been seen to.
+pub const HEAT_REST: Duration = Duration::from_hours(6);
 /// GPU use above this, while no session of ours runs, counts as another program using it…
 pub const GPU_BUSY_PERCENT: u32 = 30;
 /// …once it has lasted this long.
@@ -110,11 +116,16 @@ pub enum State {
 pub struct Availability {
     settings: HostSettings,
     pause: OwnerPause,
+    holds: Holds,
     state: State,
     /// When the GPU went over the busy line with no session of ours, on the monotonic clock.
     gpu_busy_since: Option<Duration>,
     /// The GPU is over the host's temperature limit, and stays so until it has cooled a little.
     hot: bool,
+    /// When it went over the limit lately, on the monotonic clock.
+    heat_trips: Vec<Duration>,
+    /// Resting after sustained overheating, until this.
+    resting_until: Option<Duration>,
     /// The last sample's time, wall time and inputs, for `resumes_at`.
     last: Option<(Duration, OffsetDateTime, Inputs)>,
 }
@@ -126,9 +137,12 @@ impl Availability {
         Self {
             settings: settings.normalized(),
             pause: OwnerPause::None,
+            holds: Holds::default(),
             state: State::Available,
             gpu_busy_since: None,
             hot: false,
+            heat_trips: Vec::new(),
+            resting_until: None,
             last: None,
         }
     }
@@ -156,9 +170,20 @@ impl Availability {
         self.hot
     }
 
+    /// The owner says the laptop has been seen to: the rest after sustained overheating ends.
+    pub fn cooled(&mut self) {
+        self.heat_trips.clear();
+        self.resting_until = None;
+    }
+
     /// The owner's pause changed at the control plane.
     pub fn set_pause(&mut self, pause: OwnerPause) {
         self.pause = pause;
+    }
+
+    /// The owner's emergency stop or planned maintenance changed (ADR 0107).
+    pub fn set_holds(&mut self, holds: Holds) {
+        self.holds = holds;
     }
 
     /// True while the owner is at the machine (auto-pause): heartbeats and offer replies say so. Not true for the
@@ -172,7 +197,19 @@ impl Availability {
     pub fn step(&mut self, now: Duration, wall: OffsetDateTime, inputs: &Inputs) -> (State, State) {
         let before = self.state;
         self.last = Some((now, wall, *inputs));
+        let was_hot = self.hot;
         self.hot = self.settings.limits.too_hot(inputs.gpu_temp_c, self.hot);
+        if self.resting_until.is_some_and(|until| now >= until) {
+            self.resting_until = None;
+        }
+        if self.hot && !was_hot {
+            self.heat_trips.retain(|at| now.saturating_sub(*at) < HEAT_WINDOW);
+            self.heat_trips.push(now);
+            if self.heat_trips.len() >= HEAT_TRIPS {
+                self.resting_until = Some(now + HEAT_REST);
+                self.heat_trips.clear();
+            }
+        }
         let gpu_busy = !inputs.session_running && inputs.gpu_util_pct.is_some_and(|pct| pct > GPU_BUSY_PERCENT);
         if gpu_busy {
             self.gpu_busy_since.get_or_insert(now);
@@ -180,8 +217,12 @@ impl Availability {
             self.gpu_busy_since = None;
         }
         self.state = match self.pause {
+            _ if self.holds.emergency_stopped => State::HostingOff,
             OwnerPause::Indefinite => State::HostingOff,
             OwnerPause::Until(until) if wall < until => State::Paused { until },
+            OwnerPause::Until(_) | OwnerPause::None if self.holds.in_maintenance(wall) => {
+                self.holds.maintenance_until.map_or(State::HostingOff, |until| State::Paused { until })
+            }
             OwnerPause::Until(_) | OwnerPause::None => self.auto(now, wall, inputs),
         };
         (before, self.state)
@@ -193,6 +234,8 @@ impl Availability {
             Some(Reason::Schedule)
         } else if self.settings.not_on_metered && inputs.metered {
             Some(Reason::Metered)
+        } else if self.resting_until.is_some() {
+            Some(Reason::Overheating)
         } else if self.hot {
             Some(Reason::TooHot)
         } else if inputs.disk_full {

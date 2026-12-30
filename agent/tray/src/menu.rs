@@ -3,6 +3,7 @@
 //!
 //! - The state, in words (disabled), and a separator.
 //! - **Pause** (until the host resumes) and **Pause for 1 hour**; or, while paused by the host, **Resume**.
+//! - **Stop now**, the emergency stop (ADR 0107); or, while it's on, **Turn back on** in place of the pause items.
 //! - **Open IdleO** (the window), **Host site**, **Help**.
 //! - **Quit IdleO**: stops it, and asks first when a renter's job is running.
 //!
@@ -110,7 +111,12 @@ pub fn paused_by_host(status: &Status) -> bool {
 pub fn build(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset, crashing: bool) -> Vec<Item> {
     let mut items = vec![Item::Label(status::headline(status, now, offset, crashing)), Item::Separator];
     if let Some(status) = status {
-        if paused_by_host(status) {
+        if status.holds.emergency_stopped {
+            items.push(Item::Button {
+                text: "Turn back on".to_owned(),
+                action: Action::Send(Request::EmergencyStop { on: false }),
+            });
+        } else if paused_by_host(status) {
             items.push(Item::Button { text: "Resume".to_owned(), action: Action::Send(Request::Resume) });
         } else {
             items.push(Item::Button {
@@ -123,6 +129,14 @@ pub fn build(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset, cr
             });
         }
         items.push(Item::Separator);
+        // Apart from the pause items: it ends a renter's job, where Pause lets it finish.
+        if !status.holds.emergency_stopped {
+            items.push(Item::Button {
+                text: "Stop now".to_owned(),
+                action: Action::Send(Request::EmergencyStop { on: true }),
+            });
+            items.push(Item::Separator);
+        }
     }
     items.push(Item::Button { text: "Open IdleO".to_owned(), action: Action::OpenWindow(None) });
     if status.is_some_and(|status| status.dashboard_url().is_some()) {
@@ -168,6 +182,8 @@ mod tests {
                 "---",
                 "Pause",
                 "Pause for 1 hour",
+                "---",
+                "Stop now",
                 "---",
                 "Open IdleO",
                 "Host site",
@@ -227,6 +243,20 @@ mod tests {
             assert!(!choice.label().is_empty());
         }
         assert_eq!(PauseFor::from_id("forever"), None);
+    }
+
+    #[test]
+    fn a_stopped_laptop_offers_only_turning_it_back_on() {
+        let holds = idleo_release::channel::Holds { emergency_stopped: true, ..Default::default() };
+        let items = build(Some(&Status { state: State::HostingOff, holds, ..ready() }), at(), UtcOffset::UTC, false);
+        let words = texts(&items);
+        assert_eq!(words[0], "· Stopped · no jobs until you turn it back on");
+        assert_eq!(words[2], "Turn back on");
+        assert!(!words.iter().any(|word| word == "Stop now" || word == "Resume" || word.starts_with("Pause")));
+        assert!(items.contains(&Item::Button {
+            text: "Turn back on".to_owned(),
+            action: Action::Send(Request::EmergencyStop { on: false }),
+        }));
     }
 
     #[test]

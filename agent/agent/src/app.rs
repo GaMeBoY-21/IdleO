@@ -253,6 +253,8 @@ fn environment(
         min_upload_kbps: config.min_upload_kbps,
         minimums,
         quiet: None,
+        speed_measured: None,
+        clock_offset: None,
     }
 }
 
@@ -265,6 +267,7 @@ fn noted(host: &Host, report: self_test::Report) -> self_test::Report {
     if let Some(names) = report.other_linux.clone() {
         host.set_other_linux(names);
     }
+    host.note_checks(&report.checks);
     report
 }
 
@@ -492,6 +495,13 @@ fn autostart() -> Arc<dyn crate::host::Autostart> {
     Arc::new(crate::host::NoAutostart)
 }
 
+/// A check would start the Linux space that Clean up is writing out: it waits for that to end.
+async fn after_cleaning(host: &crate::host::Host) {
+    while host.cleaning() {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
+
 #[allow(clippy::too_many_lines)] // The agent's start-up wiring, in the order things must come up.
 async fn run_command(
     config: Config,
@@ -522,6 +532,24 @@ async fn run_command(
         },
     };
     let linux_memory = LinuxMemory::kept_in(&config.data_dir);
+    // Our own distribution, which Clean up makes smaller (ADR 0107). One cut short is finished before anything uses it.
+    let space = (!fake_gpu_given && !dev_runner && cfg!(windows))
+        .then(|| Updater::current_distro(&Layout::for_user()))
+        .flatten()
+        .map(|version| {
+            Arc::new(crate::disk_use::Space {
+                layout: Layout::for_user(),
+                runner: Arc::new(SystemRunner),
+                version,
+                free_bytes: crate::disk::available_bytes,
+            })
+        });
+    if let Some(space) = &space {
+        let space = Arc::clone(space);
+        if let Err(error) = tokio::task::spawn_blocking(move || space.recover()).await {
+            tracing::warn!(%error, "a Clean up cut short couldn't be looked at");
+        }
+    }
     let containers: Option<Arc<ContainerRunner>> = match container_runner {
         Some(spec) => {
             let Some(container) = spec.strip_prefix("docker:").filter(|name| !name.is_empty()) else {
@@ -611,6 +639,8 @@ async fn run_command(
         host.set_mirrored_network(network.configured().mirrored);
         tokio::spawn(crate::networking::watch(network, Arc::clone(&host)));
     }
+    #[cfg(windows)]
+    tokio::spawn(crate::restart::watch(Arc::clone(&host)));
     // Quit IdleO, chosen in the tray: the agent shuts down as for a stop request, and exits with its own code.
     let quitting = host.quit_requests();
     {
@@ -654,7 +684,18 @@ async fn run_command(
     let cuda_host = Arc::clone(&host);
     self_test_environment.cuda_image =
         Some(Arc::new(move || cuda_host.prefetch_images().into_iter().next().map(|(image, _)| image)));
+    let health_dir = config.data_dir.clone();
+    self_test_environment.speed_measured =
+        Some(Arc::new(move || crate::gpu_speed::last(&health_dir).map(|record| record.health)));
+    let clock_host = Arc::clone(&host);
+    self_test_environment.clock_offset = Some(Arc::new(move || clock_host.clock_offset()));
     let environment = Arc::new(self_test_environment);
+    let health_environment = Arc::clone(&environment);
+    let watched = crate::gpu_speed::largest_gpu(gpus.as_ref()).map(|(uuid, driver_version)| crate::care::Watched {
+        source: Arc::clone(&gpus),
+        uuid,
+        driver_version,
+    });
     let speed =
         Arc::new(StorageSpeed::new(Arc::clone(&host), http.clone(), Arc::clone(&lease_clock), Arc::clone(&upload_cap)));
     let requested_environment = Arc::clone(&environment);
@@ -665,14 +706,32 @@ async fn run_command(
         let environment = Arc::clone(&requested_environment);
         let speed = Arc::clone(&requested_speed);
         Box::pin(async move {
+            after_cleaning(&host).await;
             noted(&host, self_test::run_with(&environment, false, Some(speed.as_ref()), Some(sink.as_ref())).await)
+        })
+    });
+    // The same full self-test, by itself: each day and after any change ([`crate::checks`]).
+    let (daily_environment, daily_speed, daily_host) =
+        (Arc::clone(&environment), Arc::clone(&speed), Arc::clone(&host));
+    let daily_checks: crate::care::Check = Arc::new(move || {
+        let (environment, speed, host) =
+            (Arc::clone(&daily_environment), Arc::clone(&daily_speed), Arc::clone(&daily_host));
+        Box::pin(async move {
+            let report = noted(&host, self_test::run(&environment, false, Some(speed.as_ref())).await);
+            host.queue(
+                agent_proto::v1::open_stream_request::Body::SelfTestReport(report.to_message()),
+                crate::host::Kind::SelfTest,
+            );
         })
     });
     let self_test: SelfTestFn = Arc::new(move |quick| {
         let environment = Arc::clone(&environment);
         let speed = Arc::clone(&speed);
         let host = Arc::clone(&tested_host);
-        Box::pin(async move { noted(&host, self_test::run(&environment, quick, Some(speed.as_ref())).await) })
+        Box::pin(async move {
+            after_cleaning(&host).await;
+            noted(&host, self_test::run(&environment, quick, Some(speed.as_ref())).await)
+        })
     });
     // Updates only where the Windows app installed the agent: its launcher runs the trial.
     let layout = Layout::for_user();
@@ -698,8 +757,7 @@ async fn run_command(
     });
     // Keeping the distribution ready and light (ADR 0035): job images downloaded before they're needed, the distribution
     // stopped when it has been idle for a while. On a laptop `wsl --terminate` stops it; the Mac's stand-in is left running.
-    let speed_test = Arc::clone(&self_test);
-    let speed_host = Arc::clone(&host);
+    let health_host = Arc::clone(&host);
     let care = containers.clone().map(|runner| {
         let distro = if cfg!(windows) { Updater::current_distro(&Layout::for_user()) } else { None };
         let stop = distro
@@ -717,18 +775,28 @@ async fn run_command(
             distro_version: distro.unwrap_or_else(|| "development".to_owned()),
             largest_gpu_vram_mb: 0,
             timing: crate::care::Timing::default(),
-            // The full self-test, reported, once the job image is here: the first one ran before it was (ADR 0087).
+            // The GPU's health and speed, ten minutes of work while the laptop is quiet (ADR 0107).
             measure: Some(Box::new(move || {
-                let (self_test, host) = (Arc::clone(&speed_test), Arc::clone(&speed_host));
+                let (environment, host) = (Arc::clone(&health_environment), Arc::clone(&health_host));
                 Box::pin(async move {
-                    let report = self_test(false).await;
-                    host.queue(
-                        agent_proto::v1::open_stream_request::Body::SelfTestReport(report.to_message()),
-                        crate::host::Kind::SelfTest,
-                    );
-                    report.gpu_speed.is_some()
+                    match crate::gpu_speed::measure(&environment).await {
+                        Ok(health) => {
+                            host.queue(
+                                agent_proto::v1::open_stream_request::Body::GpuHealthReport(health.to_message()),
+                                crate::host::Kind::GpuHealth,
+                            );
+                            Some(health)
+                        }
+                        Err(why) => {
+                            tracing::info!(%why, "the GPU's health wasn't measured; trying again later");
+                            None
+                        }
+                    }
                 })
             })),
+            gpu: watched,
+            check: Some(daily_checks),
+            space: space.clone(),
         }
     });
     let options = RunOptions {

@@ -81,6 +81,16 @@ pub enum Request {
     },
     /// End the owner's pause.
     Resume,
+    /// The emergency stop: on stops every job at once, without saving anything more, and takes no job until it is
+    /// turned off again. It needs no internet (ADR 0107).
+    EmergencyStop {
+        /// On or off.
+        on: bool,
+    },
+    /// Run every check again now, without waiting for it: the status says what was found.
+    CheckNow,
+    /// Delete leftovers and make the Linux space's disk smaller, once nothing runs; the status says what it freed.
+    CleanUp,
     /// Change auto-pause.
     SetAutoPause {
         /// The new settings.
@@ -138,6 +148,8 @@ pub enum Reason {
     Schedule,
     /// The GPU is hotter than the host's limit.
     TooHot,
+    /// It reached the limit again and again: it rests until it's looked at, or for a few hours.
+    Overheating,
     /// The connection is metered and the host said not to use those.
     Metered,
     /// The Linux space has reached the disk limit the host set.
@@ -191,6 +203,58 @@ pub enum Prefetch {
     },
     /// Not downloading, because the connection is metered: the owner's data allowance is theirs.
     WaitingForUnmetered,
+}
+
+/// What IdleO takes on the laptop's disk, and how Clean up is going (ADR 0107).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct DiskUse {
+    /// The Linux space's disk: the job software, job images and, during a job, its files.
+    pub linux_mb: u64,
+    /// Updates downloaded and not yet installed.
+    pub downloads_mb: u64,
+    /// Files staged for jobs outside the Linux space.
+    pub job_files_mb: u64,
+    /// The programs' logs.
+    pub logs_mb: u64,
+    /// The app itself, with the version kept to go back to.
+    pub app_mb: u64,
+    /// Job images kept ready.
+    pub job_images: u32,
+    /// Clean up is under way: no new job until it ends.
+    pub cleaning: bool,
+    /// What the last Clean up freed.
+    pub freed_mb: Option<u64>,
+}
+
+impl DiskUse {
+    /// Everything of IdleO's together.
+    #[must_use]
+    pub fn total_mb(&self) -> u64 {
+        self.linux_mb + self.downloads_mb + self.job_files_mb + self.logs_mb + self.app_mb
+    }
+}
+
+/// What the owner has stopped or planned (ADR 0107): the emergency stop, and maintenance from a time until another, or
+/// until they end it. Kept by the agent, so it holds with no internet and after a restart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Holds {
+    /// The emergency stop is on: nothing runs and no job is taken until the owner turns it off.
+    #[serde(default)]
+    pub emergency_stopped: bool,
+    /// From when there are no new jobs, when maintenance is planned.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub maintenance_from: Option<OffsetDateTime>,
+    /// When it ends by itself; none when the owner ends it by hand.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub maintenance_until: Option<OffsetDateTime>,
+}
+
+impl Holds {
+    /// The planned maintenance is on at `now`.
+    #[must_use]
+    pub fn in_maintenance(&self, now: OffsetDateTime) -> bool {
+        self.maintenance_from.is_some_and(|from| from <= now) && self.maintenance_until.is_none_or(|until| now < until)
+    }
 }
 
 /// Everything the tray shows, pushed on every change.
@@ -271,6 +335,23 @@ pub struct Status {
     /// Why IdleO gives this laptop no new jobs while its app must update or is blocked, in IdleO's words (ADR 0094).
     #[serde(default)]
     pub update_notice: Option<String>,
+    /// How the last health measurement of this laptop's GPU reads, in IdleO's words (ADR 0107).
+    #[serde(default)]
+    pub health_note: Option<String>,
+    /// The laptop's own checks as last found, and when the whole list last ran, in unix seconds.
+    #[serde(default)]
+    pub checks: Vec<Check>,
+    #[serde(default)]
+    pub checked_at: Option<i64>,
+    /// Windows waits for a restart to finish an update.
+    #[serde(default)]
+    pub restart_pending: bool,
+    /// The emergency stop and planned maintenance.
+    #[serde(default)]
+    pub holds: Holds,
+    /// What IdleO takes on disk, where it has a Linux space of its own.
+    #[serde(default)]
+    pub disk: Option<DiskUse>,
 }
 
 impl Status {
@@ -371,6 +452,8 @@ pub enum Problem {
     DiskNearlyFull,
     /// The laptop's clock is wrong, so no secure connection can be made.
     ClockWrong,
+    /// One of the laptop's own checks fails, so it takes no job.
+    CheckFailed,
     /// The GPU is hotter than the host's limit.
     TooHot,
     /// Offline for more than an hour while it should be available.
@@ -665,6 +748,12 @@ mod tests {
             other_linux: Vec::new(),
             linux_memory_mb: None,
             update_notice: None,
+            health_note: None,
+            checks: Vec::new(),
+            checked_at: None,
+            restart_pending: false,
+            holds: Holds::default(),
+            disk: None,
         }
     }
 

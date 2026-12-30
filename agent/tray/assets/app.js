@@ -127,18 +127,47 @@
       var fix = s.problem.action ? el("button", { type: "button", class: "primary", "data-action": "fix", "data-fix": s.problem.action, text: s.problem.button }) : null;
       nodes.push(tile([el("h3", { text: s.problem.title }), el("p", { class: "muted small", text: s.problem.fix }), fix ? el("div", { class: "row", style: "margin-top:12px" }, [fix]) : null], "danger"));
     }
-    nodes.push(pauseSwitch());
+    if (s.maintenance) nodes.push(tile([el("h3", { text: "Maintenance" }), el("p", { class: "muted small", text: s.maintenance })]));
+    if (!s.stopped) nodes.push(pauseSwitch());
+    nodes.push(emergencyStop());
     if (s.live) {
       var bits = [];
       if (s.live.temp) bits.push("GPU " + s.live.temp);
       if (s.live.util) bits.push("in use " + s.live.util);
       nodes.push(tile([el("p", { class: "small muted", text: "While the job runs" }), el("p", { class: "value", text: bits.join(" · ") || "—" })]));
     }
+    if (s.restart) nodes.push(tile([el("h3", { text: "A restart is waiting" }), el("p", { class: "muted small", text: s.restart })]));
+    if (s.checks.length) nodes.push(checkList());
+    if (s.health) nodes.push(tile([el("h3", { text: "This laptop's health" }), el("p", { class: "muted small", text: s.health })]));
     var e = s.earnings;
     nodes.push(el("div", { class: "figures" }, [figure("Today", e.today), figure("This week", e.week), figure("This month", e.month)]));
     if (e.next_payout) nodes.push(tile([el("p", { class: "small muted", text: "Next payout" }), el("p", { class: "value", text: e.next_payout })]));
     if (e.last_updated) nodes.push(el("p", { class: "small muted", text: e.last_updated }));
     return nodes;
+  }
+
+  /* The failing ones first, each with its one fix; then the rest, ticked. */
+  function checkList() {
+    var ordered = state.checks.filter(function (c) { return !c.passed; }).concat(state.checks.filter(function (c) { return c.passed; }));
+    var lines = ordered.map(function (c) {
+      var fix = c.action ? el("button", { type: "button", class: "secondary", "data-action": "fix", "data-fix": c.action, text: c.button }) : null;
+      return el("div", { class: "line" }, [el("div", { class: "what" }, [el("span", { text: (c.passed ? "✓ " : "✗ ") + c.title }), c.fix ? el("span", { class: "small muted", text: c.fix }) : null]), fix]);
+    });
+    var again = el("button", { type: "button", class: "secondary", "data-action": "fix", "data-fix": "check", "data-key": "check", disabled: !connected(), text: "Check again" });
+    return tile([el("h3", { text: "Checks", style: "margin-bottom:6px" }), el("div", { class: "list" }, lines),
+      state.checked ? el("p", { class: "small muted", style: "margin-top:8px", text: state.checked }) : null,
+      el("div", { class: "row", style: "margin-top:8px" }, [again])]);
+  }
+
+  /* Unlike Pause, it ends a running job at once; the words under it say so before it's pressed. */
+  function emergencyStop() {
+    var stopped = state.stopped;
+    var button = el("button", { type: "button", class: stopped ? "primary" : "danger", "data-key": "stop", disabled: !connected(), text: stopped ? "Turn back on" : "Stop now" });
+    button.addEventListener("click", function () { send({ type: "emergency_stop", on: !stopped }); });
+    var hint = stopped
+      ? "Nothing runs, and no job is taken, until you turn it back on."
+      : "Ends any job at once, without saving more of it, and takes none until you turn it back on. The renter isn't charged for what's lost. Works without internet.";
+    return tile([el("div", { class: "line" }, [el("div", { class: "what" }, [el("span", { text: "Emergency stop" }), el("span", { class: "small muted", text: hint })]), button])], stopped ? "danger" : null);
   }
 
   function pauseSwitch() {
@@ -221,8 +250,22 @@
       tile([range("disk", "Most disk the Linux space may use", 20, 500, 5, l.max_disk_gb, " GB", function (value) { save(function (next) { next.limits.max_disk_gb = value; }); }),
         el("p", { class: "small muted", style: "margin-top:8px", text: "IdleO cleans up old job images by itself and warns you before the disk is full." })]),
       tile([select("memory", "Memory a job may take", [[25, "25% of memory"], [50, "50% of memory"], [75, "75% of memory"], [90, "90% of memory"]], l.max_memory_percent, function (value) { save(function (next) { next.limits.max_memory_percent = Number(value); }); }),
-        memory ? el("p", { class: "small muted", style: "margin-top:8px", text: memory }) : null])
-    ];
+        memory ? el("p", { class: "small muted", style: "margin-top:8px", text: memory }) : null]),
+      state.disk ? diskCard() : null
+    ].filter(Boolean);
+  }
+
+  /* What's on disk, and the one button that gives space back. */
+  function diskCard() {
+    var disk = state.disk;
+    var rows = disk.rows.map(function (row) {
+      return el("div", { class: "line" }, [el("div", { class: "what" }, [el("span", { text: row[0] })]), el("span", { class: "value", text: row[1] })]);
+    });
+    var clean = el("button", { type: "button", class: "secondary", "data-action": "fix", "data-fix": "clean_up", "data-key": "clean", disabled: !connected() || disk.cleaning, text: disk.cleaning ? "Cleaning up…" : "Clean up" });
+    return tile([el("h3", { text: "What IdleO uses", style: "margin-bottom:6px" }), el("div", { class: "list" }, rows),
+      el("p", { class: "small muted", style: "margin-top:8px", text: "Clean up deletes our own leftovers and old job images, and makes IdleO's Linux disk smaller. It waits for a running job to end, takes none while it works, and touches nothing that isn't IdleO's." }),
+      disk.freed ? el("p", { class: "small", role: "status", style: "margin-top:8px", text: disk.freed }) : null,
+      el("div", { class: "row", style: "margin-top:8px" }, [clean])]);
   }
 
   function earningsTab() {

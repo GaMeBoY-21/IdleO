@@ -214,6 +214,8 @@ mod tests {
             min_upload_kbps: 5_000,
             minimums: None,
             quiet: None,
+            speed_measured: None,
+            clock_offset: None,
             wsl: Arc::new(script),
             distro_version: Some("0.1.0".to_owned()),
             gpus: Arc::new(FakeGpus::new(1, &FakeModel::default())),
@@ -282,7 +284,6 @@ mod tests {
             upload_cap_kbps: None,
             download_kbps: None,
             other_linux: None,
-            gpu_speed: None,
         };
         assert!(!serde_json::to_string(&report).unwrap().contains("facts"));
         let old = r#"{"checks":[],"passed":false,"distro_version":"0.1.0"}"#;

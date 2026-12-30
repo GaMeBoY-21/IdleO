@@ -32,8 +32,7 @@
 //! 10. `disk`: free space where the distribution's disk lives.
 //! 11. `storage_speed`: 32 MB up to our storage and back, only in the running agent once linked.
 //!
-//! 12. `gpu_speed`: how fast the GPU calculates, measured for over a minute with the laptop plugged in and nobody using it
-//!     ([`crate::gpu_speed`]), only in the running agent. Never a failure: what wasn't measured says why.
+//! 12. `gpu_speed`: what the last health measurement found ([`crate::gpu_speed`]), only in the running agent. Never a failure.
 //!
 //! Beside the checks, a development build's setup can ask for environment facts (`--facts`, [`crate::facts`]); they never
 //! change whether the test passed.
@@ -142,9 +141,6 @@ pub struct Report {
     /// The owner's other Linux apps (ADR 0081): for setup and the window only. The control plane is told how many, never which.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub other_linux: Option<Vec<String>>,
-    /// How fast the GPU calculates, when this self-test measured it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gpu_speed: Option<crate::gpu_speed::Measured>,
 }
 
 impl Report {
@@ -166,7 +162,8 @@ impl Report {
             download_kbps: self.download_kbps.unwrap_or(0),
             run_id: run_id.to_owned(),
             other_linux_apps: self.other_linux.as_ref().map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX)),
-            gpu_speed: self.gpu_speed.as_ref().map(crate::gpu_speed::Measured::to_message),
+            // Measured apart from the self-test since ADR 0107, and sent as a health report.
+            gpu_speed: None,
         }
     }
 }
@@ -264,7 +261,20 @@ pub struct Environment {
     pub minimums: Option<Arc<crate::minimums::Guard>>,
     /// Whether the laptop is quiet enough to measure its GPU's speed; `None` where it's never measured (setup's own self-test).
     pub quiet: Option<Arc<dyn crate::gpu_speed::Quiet>>,
+    /// The last health measurement, for the self-test to say; `None` where there's none to read.
+    pub speed_measured: Option<LastSpeed>,
+    /// The control plane's clock less this laptop's, in seconds, asked each time; `None` where nothing tells.
+    pub clock_offset: Option<ClockOffset>,
 }
+
+/// The control plane's clock less this laptop's, in seconds, once it has been heard from.
+pub type ClockOffset = Arc<dyn Fn() -> Option<i64> + Send + Sync>;
+
+/// How far the clock may be out: past this, what's signed for a time and what's billed by it go wrong.
+const CLOCK_WITHIN_SECS: i64 = 120;
+
+/// The last health measurement, asked each time.
+pub type LastSpeed = Arc<dyn Fn() -> Option<crate::gpu_speed::Health> + Send + Sync>;
 
 /// Runs the self-test. `quick` leaves out the slow checks; `speed` is the storage speed check, only in the running,
 /// linked agent.
@@ -458,6 +468,13 @@ pub async fn run_with(
             }
         }
     }
+    checks.push(timed("clock", || match environment.clock_offset.as_ref().and_then(|offset| offset()) {
+        Some(offset) if offset.abs() > CLOCK_WITHIN_SECS => {
+            (false, format!("this laptop's clock is {} minutes out", (offset.abs() + 30) / 60))
+        }
+        Some(_) => (true, "the clock is right".to_owned()),
+        None => (true, "skipped: IdleO hasn't been heard from".to_owned()),
+    }));
     checks.push(timed("disk", || match (environment.free_bytes)(&environment.disk_dir) {
         Ok(bytes) => {
             let gb = bytes / 1_000_000_000;
@@ -479,26 +496,18 @@ pub async fn run_with(
         };
         checks.push(Check { name: "storage_speed".to_owned(), passed, detail, took_ms: millis(started) });
     }
-    let mut gpu_speed = None;
     if !quick && speed.is_some() {
-        let started = Instant::now();
-        let measured = crate::gpu_speed::measure(environment).await;
-        let detail = match &measured {
-            Ok(speed) => {
-                format!("{} billion calculations a second, after {} s of work", speed.gflops, speed.seconds)
-            }
-            Err(why) => format!("not measured: {why}"),
+        let detail = match environment.speed_measured.as_ref().and_then(|last| last()) {
+            Some(health) if health.steady_gflops > 0 => format!(
+                "{} billion calculations a second when hot, {} in the first minute",
+                health.steady_gflops, health.first_minute_gflops
+            ),
+            _ => "measured when the laptop is next idle and plugged in, for ten minutes".to_owned(),
         };
-        gpu_speed = measured.ok();
-        checks.push(Check {
-            name: "gpu_speed".to_owned(),
-            passed: true,
-            detail: cut(&detail),
-            took_ms: millis(started),
-        });
+        checks.push(Check { name: "gpu_speed".to_owned(), passed: true, detail: cut(&detail), took_ms: 0 });
     }
     let report = finish(checks.list, version, (upload_kbps, download_kbps), environment.min_upload_kbps);
-    Report { other_linux: others.ok(), gpu_speed, ..report }
+    Report { other_linux: others.ok(), ..report }
 }
 
 fn names(quick: bool, speed: bool) -> Vec<&'static str> {
@@ -522,7 +531,7 @@ fn names(quick: bool, speed: bool) -> Vec<&'static str> {
             "gpu_driver_current",
         ]);
     }
-    names.push("disk");
+    names.extend(["clock", "disk"]);
     if !quick && speed {
         names.extend(["storage_speed", "gpu_speed"]);
     }
@@ -545,7 +554,6 @@ fn finish(
         upload_cap_kbps: upload_kbps.map(|measured| crate::fair_use::cap_kbps(measured, floor_kbps)),
         download_kbps,
         other_linux: None,
-        gpu_speed: None,
     }
 }
 
@@ -707,6 +715,8 @@ mod tests {
             min_upload_kbps: 5_000,
             minimums: Some(minimums(0)),
             quiet: None,
+            speed_measured: None,
+            clock_offset: None,
         }
     }
 
@@ -764,6 +774,7 @@ mod tests {
                 "gpu_scrub",
                 "windows_current",
                 "gpu_driver_current",
+                "clock",
                 "disk",
                 "storage_speed",
                 "gpu_speed"
@@ -771,7 +782,7 @@ mod tests {
         );
         assert!(report.passed, "{report:?}");
         assert_eq!(report.distro_version, "0.1.0");
-        assert_eq!(report.to_message().checks.len(), 17);
+        assert_eq!(report.to_message().checks.len(), 18);
         let in_container = report.checks.iter().find(|c| c.name == "gpu_in_container").unwrap();
         assert!(
             in_container.detail.contains("CUDA calculation skipped: the job image isn't downloaded yet"),
@@ -864,6 +875,7 @@ mod tests {
                 "runner",
                 "scratch_encryption",
                 "kernel_current",
+                "clock",
                 "disk"
             ]
         );

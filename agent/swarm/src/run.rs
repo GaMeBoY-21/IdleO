@@ -309,6 +309,7 @@ async fn report_minutes(out: &mut Outbound<'_>, jobs: &mut HashMap<String, Job>)
             avg_util_pct: 90,
             behaviour_reported: true,
             avg_memory_pct: 70,
+            gpu_power_w: Some(80),
             ..UsageReport::default()
         };
         job.minute_index += 1;
@@ -370,5 +371,8 @@ fn heartbeat(host: &Host, jobs: &HashMap<String, Job>) -> Heartbeat {
         out_of_date: OutOfDate::Unspecified.into(),
         mirrored_network: false,
         machine: None,
+        windows_restart_pending: false,
+        too_hot: false,
+        failed_checks: Vec::new(),
     }
 }

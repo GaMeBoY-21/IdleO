@@ -51,6 +51,11 @@ pub trait Processes: Send {
     /// # Errors
     /// If it can't be started.
     fn start(&mut self, program: &Path, args: &[&str]) -> io::Result<Self::Child>;
+
+    /// Stops copies of `programs` that nobody watches: an earlier launcher that was killed or crashed leaves them
+    /// running, and a second agent beside the first would take its place with the control plane again and again.
+    /// A job isn't stopped by this: it runs in IdleO's Linux, and the new agent picks it up (ADR 0107).
+    fn stop_leftovers(&mut self, programs: &[&str]);
 }
 
 /// What a tick did, for the log.
@@ -132,8 +137,10 @@ pub fn backoff(failures: u32) -> Duration {
 }
 
 impl<P: Processes> Supervisor<P> {
-    /// Supervision of the app under `layout`, starting programs with `processes`, from `now`.
-    pub fn new(layout: Layout, processes: P, now: OffsetDateTime) -> Self {
+    /// Supervision of the app under `layout`, starting programs with `processes`, from `now`. Only one launcher runs at
+    /// a time, so whatever of the app is already running is an earlier one's leftover.
+    pub fn new(layout: Layout, mut processes: P, now: OffsetDateTime) -> Self {
+        processes.stop_leftovers(&[paths::HOSTD_EXE, paths::TRAY_EXE]);
         Self { apps: Apps::new(layout.clone()), layout, processes, hostd: Watched::new(now), tray: Watched::new(now) }
     }
 
@@ -343,6 +350,10 @@ impl Processes for SystemProcesses {
         }
         command.spawn().map(SystemChild)
     }
+
+    fn stop_leftovers(&mut self, programs: &[&str]) {
+        crate::uninstall::stop_programs(programs);
+    }
 }
 
 /// Where the launcher writes its own log.
@@ -377,6 +388,7 @@ mod tests {
     struct FakeProcesses {
         started: Vec<String>,
         running: Vec<(String, Arc<Mutex<Option<i32>>>)>,
+        stopped_leftovers: Vec<String>,
     }
 
     impl FakeProcesses {
@@ -396,6 +408,11 @@ mod tests {
             self.started.push(name.clone());
             self.running.push((name, Arc::clone(&exit)));
             Ok(FakeChild { exit })
+        }
+
+        fn stop_leftovers(&mut self, programs: &[&str]) {
+            assert!(self.started.is_empty(), "before anything of its own is started");
+            self.stopped_leftovers.extend(programs.iter().map(|program| (*program).to_owned()));
         }
     }
 
@@ -469,6 +486,13 @@ mod tests {
         supervisor.tick(at(5));
         assert_eq!(started(&mut supervisor).len(), 1);
         assert_eq!(backoff(10), Duration::from_mins(1));
+    }
+
+    #[test]
+    fn a_launcher_stops_what_an_earlier_one_left_before_it_starts_its_own() {
+        let (_root, _layout, mut supervisor) = installed();
+        supervisor.tick(at(0));
+        assert_eq!(supervisor.processes().stopped_leftovers, [paths::HOSTD_EXE, paths::TRAY_EXE]);
     }
 
     #[test]

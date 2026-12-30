@@ -19,7 +19,10 @@ use windows::Win32::Storage::FileSystem::{
     CREATE_NEW, CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_GENERIC_WRITE, FILE_SHARE_NONE, GetDiskFreeSpaceExW,
 };
 use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
-use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW};
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey, RegGetValueW,
+    RegOpenKeyExW,
+};
 use windows::Win32::System::SystemInformation::{
     GetLogicalProcessorInformation, GetTickCount, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
     SYSTEM_LOGICAL_PROCESSOR_INFORMATION,
@@ -217,6 +220,40 @@ fn machine_dword(key: &str, value: &str) -> io::Result<u32> {
         return Err(io::Error::from_raw_os_error(i32::try_from(status.0).unwrap_or(i32::MAX)));
     }
     Ok(data)
+}
+
+/// Whether a key is there under `HKEY_LOCAL_MACHINE`; one that can't be opened counts as not there.
+fn machine_key_exists(key: &str) -> bool {
+    let key = wide(key);
+    let mut opened = HKEY::default();
+    // SAFETY: the key's name is NUL-terminated UTF-16, and `opened` is a writable handle the call fills.
+    let status =
+        unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(key.as_ptr()), None, KEY_QUERY_VALUE, &raw mut opened) };
+    if status != ERROR_SUCCESS {
+        return false;
+    }
+    // SAFETY: the handle came from RegOpenKeyExW and is closed exactly once.
+    unsafe {
+        let _ = RegCloseKey(opened);
+    }
+    true
+}
+
+/// Whether Windows has installed an update and waits for a restart to finish it.
+#[must_use]
+pub fn restart_pending() -> bool {
+    machine_key_exists(r"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")
+        || machine_key_exists(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending")
+}
+
+/// The owner's active hours, from and until, local time: Windows doesn't restart for an update by itself in them.
+///
+/// # Errors
+/// If a registry value can't be read.
+pub fn active_hours() -> io::Result<(u8, u8)> {
+    const SETTINGS: &str = r"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings";
+    let hour = |name| machine_dword(SETTINGS, name).map(|hour| u8::try_from(hour % 24).unwrap_or(0));
+    Ok((hour("ActiveHoursStart")?, hour("ActiveHoursEnd")?))
 }
 
 /// A text value under `HKEY_LOCAL_MACHINE`, read only.

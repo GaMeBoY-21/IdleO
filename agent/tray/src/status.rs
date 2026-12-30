@@ -157,6 +157,9 @@ pub fn problem_words(problem: Problem) -> (&'static str, &'static str) {
         ),
         Problem::MirroredNetwork => (idleo_brand::mirrored_network::TITLE, idleo_brand::mirrored_network::FIX),
         Problem::DiskNearlyFull => ("Your disk is nearly full", "Free up some space so IdleO can keep working."),
+        Problem::CheckFailed => {
+            ("A check failed", "New jobs are stopped until it passes. The list below says what to do.")
+        }
         Problem::ClockWrong => (
             "This laptop's clock is wrong",
             "IdleO can't connect safely until it's right. In Date & time, turn on Set time automatically, then choose Sync now.",
@@ -187,6 +190,12 @@ pub fn headline(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset,
     if let Some(problem) = status.problem {
         return problem_words(problem).0.to_owned();
     }
+    if status.holds.emergency_stopped {
+        return "Stopped · no jobs until you turn it back on".to_owned();
+    }
+    if status.holds.in_maintenance(now) && !status.session_running {
+        return "Maintenance · no new jobs".to_owned();
+    }
     if status.session_running {
         let minutes = status.live.and_then(|live| live.job_started_at).map(|at| (now - at).whole_minutes());
         return match minutes {
@@ -215,6 +224,7 @@ pub fn headline(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset,
                 Some(Reason::Unplugged) => "Paused · on battery".to_owned(),
                 Some(Reason::Schedule) => "Paused · outside your hours".to_owned(),
                 Some(Reason::TooHot) => "Paused · the GPU is too hot".to_owned(),
+                Some(Reason::Overheating) => "Paused · it overheated 3 times today".to_owned(),
                 Some(Reason::Metered) => "Paused · on a metered connection".to_owned(),
                 Some(Reason::DiskFull) => "Paused · the disk limit is reached".to_owned(),
             };
@@ -271,6 +281,9 @@ pub fn detail(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset, c
         }
         (State::AutoPaused, Some(Reason::Game | Reason::GpuBusy)) => Some("Starts again after it closes".to_owned()),
         (State::AutoPaused, Some(Reason::TooHot)) => Some("Carries on by itself once it has cooled".to_owned()),
+        (State::AutoPaused, Some(Reason::Overheating)) => {
+            Some("Clear its vents or use a cooling pad, then turn hosting off and on".to_owned())
+        }
         (State::AutoPaused, Some(Reason::Metered)) => Some("Carries on by itself on another connection".to_owned()),
         (State::AutoPaused, Some(Reason::DiskFull)) => Some("Raise the limit in Limits, or free up space".to_owned()),
         (State::AutoPaused, Some(Reason::Unplugged)) => Some("Plug in to carry on".to_owned()),
@@ -456,6 +469,12 @@ pub(crate) mod tests {
             other_linux: Vec::new(),
             linux_memory_mb: None,
             update_notice: None,
+            health_note: None,
+            checks: Vec::new(),
+            checked_at: None,
+            restart_pending: false,
+            holds: idleo_release::channel::Holds::default(),
+            disk: None,
         }
     }
 
@@ -572,6 +591,7 @@ pub(crate) mod tests {
             Problem::TooHot,
             Problem::OfflineTooLong,
             Problem::Crashing,
+            Problem::CheckFailed,
         ] {
             let (title, fix) = problem_words(problem);
             assert!(!title.is_empty() && fix.ends_with('.'), "{problem:?}");

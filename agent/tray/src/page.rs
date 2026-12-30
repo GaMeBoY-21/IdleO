@@ -42,9 +42,17 @@ mod tests {
     #[test]
     fn the_script_speaks_only_what_the_model_understands() {
         // Every message type the script sends is one `FromWindow` parses.
-        for message in
-            ["ready", "pause", "resume", "set_settings", "fix", "open_host_site", "send_diagnostics", "remove_idleo"]
-        {
+        for message in [
+            "ready",
+            "pause",
+            "resume",
+            "emergency_stop",
+            "set_settings",
+            "fix",
+            "open_host_site",
+            "send_diagnostics",
+            "remove_idleo",
+        ] {
             assert!(SCRIPT.contains(&format!("\"{message}\"")), "the script never sends {message}");
         }
         for tab in TABS {

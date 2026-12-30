@@ -21,10 +21,12 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use idleo_release::channel::{LinkState, Prefetch, State};
+use idleo_release::channel::{DiskUse, LinkState, Prefetch, State, UpdatePhase};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use tokio::time::Instant;
 
+use crate::disk_use::Space;
 use crate::host::Host;
 use crate::supervisor::Shared;
 
@@ -120,12 +122,52 @@ pub struct Care {
     pub largest_gpu_vram_mb: i32,
     /// Intervals.
     pub timing: Timing,
-    /// Runs and reports the full self-test, and says whether it measured the GPU's speed; `None` where that's never measured.
+    /// Measures the GPU's health and reports it, and says what it found; `None` where that's never measured.
     pub measure: Option<Measure>,
+    /// The GPU a job gets, looked at while one runs; `None` where that isn't watched.
+    pub gpu: Option<Watched>,
+    /// Runs every check and reports them ([`crate::checks`]); `None` where they aren't run by themselves.
+    pub check: Option<Check>,
+    /// The Linux space and our folders, for Clean up; `None` where there's no distribution of our own.
+    pub space: Option<Arc<Space>>,
 }
 
+/// How often what's on disk is added up again.
+const MEASURE_DISK_EVERY: Duration = Duration::from_mins(1);
+
+/// Runs every check, keeps the answers and reports them.
+pub type Check = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
+
+/// How long after starting the first look at the checks waits: the start's own self-test is left to end.
+const CHECKS_AFTER: Duration = Duration::from_mins(10);
+
+/// What each part takes on disk, walked off the runtime's threads.
+pub async fn measured(space: &Arc<Space>) -> DiskUse {
+    let space = Arc::clone(space);
+    tokio::task::spawn_blocking(move || space.measure()).await.unwrap_or_default()
+}
+
+/// The job images kept, as the status counts them.
+fn count(done: &BTreeSet<String>) -> u32 {
+    u32::try_from(done.len()).unwrap_or(u32::MAX)
+}
+
+/// The GPU a job gets: what reads it, and its name and driver.
+pub struct Watched {
+    /// What reads it.
+    pub source: Arc<dyn crate::telemetry::GpuSource>,
+    /// Its name, as `Hello` gives it.
+    pub uuid: String,
+    /// Its driver's version.
+    pub driver_version: String,
+}
+
+/// Looks at a job's GPU in which it was held back by heat or power supply: this many of them, a tick apart, and the next quiet
+/// time measures its health again.
+const SLOWED_LOOKS: u32 = 60;
+
 /// See [`Care::measure`].
-pub type Measure = Box<dyn Fn() -> Fut<'static, bool> + Send + Sync>;
+pub type Measure = Box<dyn Fn() -> Fut<'static, Option<crate::gpu_speed::Health>> + Send + Sync>;
 
 /// What's been downloaded, for one distribution version.
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -174,60 +216,75 @@ impl Care {
         let mut retry_at: Option<Instant> = None;
         let mut pruned_at: Option<Instant> = None;
         let mut measure_at: Option<Instant> = None;
+        let mut slowed = 0_u32;
+        let checks_from = Instant::now() + CHECKS_AFTER;
         let stamp = crate::gpu_speed::stamp(&self.distro_version);
+        let driver = self.gpu.as_ref().map_or("", |gpu| gpu.driver_version.as_str());
         let mut ticks = tokio::time::interval(self.timing.tick);
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut sized_at: Option<Instant> = None;
         loop {
             ticks.tick().await;
             let busy = !sessions.lock().running().is_empty();
             if busy {
+                if self.held_back() {
+                    slowed += 1;
+                    if slowed == SLOWED_LOOKS {
+                        crate::gpu_speed::measure_again(&self.data_dir);
+                    }
+                }
                 idle_since = None;
                 host.set_prefetch(None);
                 continue;
             }
-            let pending = self.pending(&host, &done);
-            let mut downloading = false;
-            if !pending.is_empty() && ready_for_work(&host) && retry_at.is_none_or(|at| Instant::now() >= at) {
-                if self.holds_off_metered(&host) {
-                    host.set_prefetch(Some(Prefetch::WaitingForUnmetered));
-                } else {
-                    downloading = true;
-                    let count = u32::try_from(pending.len()).unwrap_or(u32::MAX);
-                    let image = pending[0].clone();
-                    match self.fetch(&host, &sessions, &image, 1, count).await {
-                        Fetched::Done => {
-                            done.insert(image);
-                            save(&self.data_dir, &self.distro_version, &done);
-                            host.set_cached_images(&done);
-                        }
-                        Fetched::Stopped => {}
-                        Fetched::Failed(why) => {
-                            tracing::warn!(%image, %why, "a job image couldn't be downloaded; trying again later");
-                            retry_at = Some(Instant::now() + self.timing.retry_after);
-                        }
-                    }
-                    host.set_prefetch(None);
-                }
-            } else if pending.is_empty() {
-                host.set_prefetch(None);
+            slowed = 0;
+            if let Some(space) = &self.space
+                && sized_at.is_none_or(|at| at.elapsed() >= MEASURE_DISK_EVERY)
+            {
+                sized_at = Some(Instant::now());
+                host.set_disk_taken(measured(space).await, count(&done));
             }
+            if let Some(space) = &self.space
+                && host.take_cleanup_asked()
+            {
+                self.clean_up(&host, space, &mut done).await;
+                idle_since = Some(Instant::now());
+                continue;
+            }
+            let pending = self.pending(&host, &done);
+            let downloading = self.download(&host, &sessions, &pending, &mut done, &mut retry_at).await;
             if downloading {
                 idle_since = Some(Instant::now());
                 continue;
             }
-            // The GPU's speed, once the job image is here and the laptop is quiet: a minute's work, once for each version.
+            // Every check: each day and after any change while nobody is using the laptop, and when its owner asks.
+            if let Some(check) = &self.check {
+                let checked_on = format!("{stamp} {driver}");
+                let by_itself = Instant::now() >= checks_from
+                    && ready_for_work(&host)
+                    && host.quiet().is_ok()
+                    && host.checks_due(&checked_on);
+                if host.take_check_asked() || by_itself {
+                    host.checking_started();
+                    check().await;
+                    host.checked(&checked_on);
+                    continue;
+                }
+            }
+            // The GPU's health, once the job image is here and the laptop is quiet: ten minutes' work, now and then.
             if let Some(measure) = &self.measure
                 && pending.is_empty()
                 && !done.is_empty()
                 && ready_for_work(&host)
                 && host.quiet().is_ok()
                 && measure_at.is_none_or(|at| Instant::now() >= at)
-                && crate::gpu_speed::due(&self.data_dir, &stamp)
+                && crate::gpu_speed::due(&self.data_dir, &stamp, driver, OffsetDateTime::now_utc())
             {
-                if measure().await {
-                    crate::gpu_speed::remember(&self.data_dir, &stamp);
-                } else {
-                    measure_at = Some(Instant::now() + self.timing.measure_again_after);
+                match measure().await {
+                    Some(health) => {
+                        crate::gpu_speed::remember(&self.data_dir, &stamp, &health, OffsetDateTime::now_utc());
+                    }
+                    None => measure_at = Some(Instant::now() + self.timing.measure_again_after),
                 }
                 idle_since = Some(Instant::now());
                 continue;
@@ -235,17 +292,7 @@ impl Care {
             // Near the host's disk limit with nothing running: the images the Welcome no longer names go, so the limit is kept.
             if host.disk_pressure() && pruned_at.is_none_or(|at| at.elapsed() >= PRUNE_EVERY) {
                 pruned_at = Some(Instant::now());
-                let keep: BTreeSet<String> = host.prefetch_images().into_iter().map(|(image, _)| image).collect();
-                match self.distribution.prune(&keep).await {
-                    Ok(0) => {}
-                    Ok(removed) => {
-                        tracing::info!(removed, "old job images removed to keep within the disk limit");
-                        done.retain(|image| keep.contains(image));
-                        save(&self.data_dir, &self.distro_version, &done);
-                        host.set_cached_images(&done);
-                    }
-                    Err(why) => tracing::warn!(%why, "old job images couldn't be removed"),
-                }
+                self.prune(&host, &mut done).await;
             }
             // Light: nothing is running and nothing is being downloaded.
             let since = *idle_since.get_or_insert_with(Instant::now);
@@ -257,10 +304,100 @@ impl Care {
         }
     }
 
+    /// Downloads the first of the images still to come, unless the connection is metered; true if it tried one.
+    async fn download(
+        &self,
+        host: &Arc<Host>,
+        sessions: &Shared,
+        pending: &[String],
+        done: &mut BTreeSet<String>,
+        retry_at: &mut Option<Instant>,
+    ) -> bool {
+        if pending.is_empty() {
+            host.set_prefetch(None);
+            return false;
+        }
+        if !ready_for_work(host) || retry_at.is_some_and(|at| Instant::now() < at) {
+            return false;
+        }
+        if self.holds_off_metered(host) {
+            host.set_prefetch(Some(Prefetch::WaitingForUnmetered));
+            return false;
+        }
+        let count = u32::try_from(pending.len()).unwrap_or(u32::MAX);
+        let image = pending[0].clone();
+        match self.fetch(host, sessions, &image, 1, count).await {
+            Fetched::Done => {
+                done.insert(image);
+                save(&self.data_dir, &self.distro_version, done);
+                host.set_cached_images(&*done);
+            }
+            Fetched::Stopped => {}
+            Fetched::Failed(why) => {
+                tracing::warn!(%image, %why, "a job image couldn't be downloaded; trying again later");
+                *retry_at = Some(Instant::now() + self.timing.retry_after);
+            }
+        }
+        host.set_prefetch(None);
+        true
+    }
+
+    /// Clean up, as the owner asked (ADR 0107): leftovers, job images no job needs, and the Linux space's disk made
+    /// smaller. No job is taken meanwhile.
+    async fn clean_up(&self, host: &Arc<Host>, space: &Arc<Space>, done: &mut BTreeSet<String>) {
+        let before = measured(space).await;
+        host.set_cleaning(true, None);
+        self.prune(host, done).await;
+        let (working, updating) = (Arc::clone(space), host.status().update != UpdatePhase::Idle);
+        self.distribution.stop();
+        let shrunk = tokio::task::spawn_blocking(move || {
+            // A downloaded update waits for an idle moment in the same folder: then nothing there is a leftover.
+            if updating {
+                return Ok(());
+            }
+            working.delete_leftovers();
+            working.shrink()
+        })
+        .await;
+        match shrunk {
+            Ok(Ok(())) => {}
+            Ok(Err(why)) => tracing::warn!(%why, "the Linux space's disk wasn't made smaller"),
+            Err(error) => tracing::warn!(%error, "Clean up stopped part way"),
+        }
+        let after = measured(space).await;
+        let freed = before.total_mb().saturating_sub(after.total_mb());
+        host.set_disk_taken(after, count(done));
+        host.set_cleaning(false, Some(freed));
+    }
+
+    /// Removes the job images the Welcome no longer names.
+    async fn prune(&self, host: &Host, done: &mut BTreeSet<String>) {
+        let keep: BTreeSet<String> = host.prefetch_images().into_iter().map(|(image, _)| image).collect();
+        match self.distribution.prune(&keep).await {
+            Ok(0) => {}
+            Ok(removed) => {
+                tracing::info!(removed, "old job images removed to keep within the disk limit");
+                done.retain(|image| keep.contains(image));
+                save(&self.data_dir, &self.distro_version, done);
+                host.set_cached_images(&*done);
+            }
+            Err(why) => tracing::warn!(%why, "old job images couldn't be removed"),
+        }
+    }
+
     /// The images still to download: the Welcome's, those that fit the GPU, not here yet.
     /// Whether a download waits because the connection is metered and the host said not to use those.
     fn holds_off_metered(&self, host: &Host) -> bool {
         host.settings().not_on_metered && self.metered.is_metered()
+    }
+
+    /// Whether the job's GPU is held back by heat or the power supply now, which a healthy laptop isn't for long.
+    fn held_back(&self) -> bool {
+        use crate::telemetry::Slowdown;
+        self.gpu
+            .as_ref()
+            .and_then(|gpu| gpu.source.detail(&gpu.uuid))
+            .is_some_and(|gpu| gpu.slowed.iter().any(|cause| matches!(cause, Slowdown::Heat | Slowdown::Battery)))
     }
 
     fn pending(&self, host: &Host, done: &BTreeSet<String>) -> Vec<String> {
@@ -410,6 +547,9 @@ mod tests {
                 measure_again_after: Duration::from_mins(30),
             },
             measure: None,
+            gpu: None,
+            check: None,
+            space: None,
         };
         (Rig { distribution, connection, host, sessions, dir }, care)
     }

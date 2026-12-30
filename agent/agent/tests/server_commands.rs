@@ -42,7 +42,6 @@ const STARTS: &[(&str, &str)] = &[
     ("launcher/src/supervise.rs", "program"),
     ("setup/src/windows_system.rs", "\"explorer\""),
     ("setup/src/windows_system.rs", "\"pnputil\""),
-    ("setup/src/windows_system.rs", "\"reg\""),
     ("setup/src/windows_system.rs", "\"shutdown\""),
     ("setup/src/windows_system.rs", "agent"),
     ("setup/src/windows_system.rs", "self.layout().launcher()"),
