@@ -164,18 +164,19 @@ fn sent_piece(path: &str, number: u32, length: u64, sha256: &str) -> Result<Sent
     })
 }
 
-/// Sent pieces, recorded with the API a few seconds' worth at a time.
-struct Recorder(tokio::sync::Mutex<(Vec<SentPiece>, Instant)>);
+/// Sent pieces, recorded with the API: the first at once, so an upload cut off early keeps what it sent, then a few
+/// seconds' worth at a time.
+struct Recorder(tokio::sync::Mutex<(Vec<SentPiece>, Option<Instant>)>);
 
 impl Recorder {
     fn new() -> Self {
-        Self(tokio::sync::Mutex::new((Vec::new(), Instant::now())))
+        Self(tokio::sync::Mutex::new((Vec::new(), None)))
     }
 
     async fn add(&self, client: &Client, id: Uuid, piece: SentPiece) -> Result<()> {
         let mut waiting = self.0.lock().await;
         waiting.0.push(piece);
-        if waiting.0.len() >= PER_REQUEST || waiting.1.elapsed() >= RECORD_EVERY {
+        if waiting.0.len() >= PER_REQUEST || waiting.1.is_none_or(|last| last.elapsed() >= RECORD_EVERY) {
             record(client, id, &mut waiting).await?;
         }
         Ok(())
@@ -186,8 +187,8 @@ impl Recorder {
     }
 }
 
-async fn record(client: &Client, id: Uuid, waiting: &mut (Vec<SentPiece>, Instant)) -> Result<()> {
-    waiting.1 = Instant::now();
+async fn record(client: &Client, id: Uuid, waiting: &mut (Vec<SentPiece>, Option<Instant>)) -> Result<()> {
+    waiting.1 = Some(Instant::now());
     while !waiting.0.is_empty() {
         let count = waiting.0.len().min(PER_REQUEST);
         let body = RecordPiecesRequest { pieces: waiting.0[..count].to_vec() };

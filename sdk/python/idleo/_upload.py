@@ -152,19 +152,21 @@ class _PieceLinks:
 
 
 class _Recorder:
-    """Sent pieces, recorded with the API a few seconds' worth at a time."""
+    """Sent pieces, recorded with the API: the first at once, so an upload cut off early keeps what it sent, then a few
+    seconds' worth at a time."""
 
     def __init__(self, transport: Transport, upload_id: str) -> None:
         self._transport = transport
         self._id = upload_id
         self._waiting: list[SentPiece] = []
-        self._since = time.monotonic()
+        self._since: float | None = None
         self._lock = threading.Lock()
 
     def add(self, piece: SentPiece) -> None:
         with self._lock:
             self._waiting.append(piece)
-            if len(self._waiting) >= PER_REQUEST or time.monotonic() - self._since >= RECORD_EVERY:
+            due = self._since is None or time.monotonic() - self._since >= RECORD_EVERY
+            if due or len(self._waiting) >= PER_REQUEST:
                 self._record()
 
     def flush(self) -> None:

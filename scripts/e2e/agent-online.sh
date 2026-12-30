@@ -1806,36 +1806,41 @@ PY
   done
   note "cli lost answer: three tries of a booking reached the API and their answers were thrown away (exit 7, \"won't book twice\"); the same command again reused the ready upload and the same key, and got back session $lost_session: 1 session booked, not 2: PASS"
 
-  # An upload cut off part-way carries on: kill the CLI once storage has taken a few parts of a 1.5 GB file, run
-  # the same command again, and it picks up where it stopped instead of sending it all again.
+  # An upload cut off part-way carries on: kill the CLI once the API has recorded pieces of a 1.5 GB file, run the
+  # same command again, and it sends only what's left (ADR 0104).
   mkdir -p "$work/big-model" && head -c 1572864000 /dev/zero >"$work/big-model/weights.safetensors"
   printf '{}\n' >"$work/big-model/config.json"
   "$idleo" run fine-tune-simulated --input "model=$work/big-model" --input "data=$work/train.jsonl" --detach \
     >"$work/cut.out" 2>"$work/cut.err" &
   local cut_pid=$!
-  parts=0
+  local cut_id recorded=0
   for _ in $(seq 1 300); do
-    parts="$(python3 - "$config/uploads" <<'PY'
+    for cut_id in $(python3 - "$config/uploads" <<'PY'
 import glob, json, sys
-total = 0
 for path in glob.glob(sys.argv[1] + "/*.json"):
     try:
-        total += sum(len(v) for v in json.load(open(path))["parts"].values())
+        print(json.load(open(path))["upload_id"])
     except (OSError, ValueError, KeyError):
         pass
-print(total)
 PY
-)"
-    ((parts >= 30)) && break
+    ); do
+      # The big model's pieces the API knows storage has, while it's still going up.
+      recorded="$(token="$cli_token" api_get "/v1/uploads/$cut_id" | python3 -c 'import json, sys
+u = json.load(sys.stdin)
+going = u["upload"]["name"] == "big-model" and u["upload"]["status"] == "pending"
+print(sum(len(f["arrivedPieces"]) for f in u["files"]) if going else 0)' || echo 0)"
+      ((recorded > 0)) && break 2
+    done
     sleep 0.1
   done
   kill -9 "$cut_pid" 2>/dev/null || true
   wait "$cut_pid" 2>/dev/null || true
-  ((parts >= 30)) || fail "the CLI's big upload never got 30 parts in before it was cut off ($parts)"
+  ((recorded > 0)) || fail "the CLI's big upload had no piece recorded before it could be cut off: $(tail -3 "$work/cut.err")"
   [[ ! -s "$work/cut.out" ]] || fail "a cut-off run printed a session id: $(cat "$work/cut.out")"
   "$idleo" run fine-tune-simulated --input "model=$work/big-model" --input "data=$work/train.jsonl" --detach \
     >"$work/resumed.out" 2>"$work/resumed.err" || fail "idleo run didn't carry on after being cut off: $(tail -3 "$work/resumed.err")"
   grep -q "carrying on from where it stopped" "$work/resumed.err" || fail "the second run started the upload over: $(head -5 "$work/resumed.err")"
+  note "cli cut-off upload: killed with $recorded of a 1.5 GB model's pieces recorded; the same command carried on in the same upload and booked: PASS"
   local resumed_session
   resumed_session="$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$work/resumed.out" | head -1)"
   "$idleo" stop "$resumed_session" >/dev/null || "$idleo" cancel "$resumed_session" >/dev/null || true

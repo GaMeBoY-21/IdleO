@@ -29,7 +29,7 @@ While files are still arriving, or a laptop is still copying them, the start tim
 
 **A removed upload's folder is emptied again** after the last link signed for it has expired (`sessions.upload_purges`), so a piece sent late stays nowhere.
 
-**The clients**: the browser hashes each piece in a worker and holds one piece in memory for each of the three it sends at once; all clients record pieces in batches, at most one call every few seconds, to stay inside the API's request limit. A browser keeps a rented session's upload going after the renter leaves the booking screen, and asks before the tab is closed. The CLI and SDK send pieces too, and still book once the upload is ready.
+**The clients**: the browser hashes each piece in a worker and holds one piece in memory for each of the three it sends at once; all clients record pieces in batches, at most one call every few seconds, to stay inside the API's request limit (the command line and the SDK record their first piece at once). A browser keeps a rented session's upload going after the renter leaves the booking screen, and asks before the tab is closed. The CLI and SDK send pieces too, and still book once the upload is ready.
 
 ## Alternatives considered
 
