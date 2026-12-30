@@ -70,6 +70,17 @@ class ProvisioningTimeouts {
                                 select s.id from sessions.sessions s
                                 left join sessions.attempts a on a.session_id = s.id and a.attempt = s.attempt
                                 where s.state = 'PROVISIONING'
+                                  -- A laptop waiting on files still arriving, or still copying them, is
+                                  -- UploadStalls' to judge: the time they take is the renter's line, not its own.
+                                  and not exists (
+                                      select 1 from sessions.session_inputs i
+                                      join sessions.uploads u on u.id = i.upload_id
+                                      where i.session_id = s.id and u.piece_bytes is not null
+                                        and (u.status = 'pending'
+                                             or a.staged_bytes < (select coalesce(sum(t.size_bytes), 0)
+                                                                  from sessions.session_inputs j
+                                                                  join sessions.uploads t on t.id = j.upload_id
+                                                                  where j.session_id = s.id)))
                                   and case
                                       when a.staged_bytes is null then s.state_changed_at
                                           + make_interval(secs => :baseSeconds

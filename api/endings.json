@@ -84,6 +84,14 @@
       "sentence": "The host couldn't fetch your input, so the job never started.",
       "next": "Check the file is still uploaded, or upload it again, and run it again."
     },
+    "input_damaged": {
+      "sentence": "A piece of your files didn't match what you sent, so the job never started.",
+      "next": "Upload the files again and run it again; you weren't charged."
+    },
+    "upload_stalled": {
+      "sentence": "Your upload stopped arriving, so we ended the session. You weren't charged.",
+      "next": "Choose the same files again to carry on from where the upload stopped, then rent again."
+    },
     "input_unreadable": {
       "sentence": "The job couldn't read your input.",
       "next": "Check the file isn't damaged and is the kind the template takes, then run it again."

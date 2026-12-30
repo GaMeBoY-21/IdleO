@@ -61,6 +61,7 @@ class HostLosses implements SessionReconciliation {
 
     private final Checkpoints checkpoints;
     private final SessionStore store;
+    private final InputArrivals arrivals;
     private final SessionStops stops;
     private final SessionHolds holds;
     private final ApplicationEventPublisher events;
@@ -80,7 +81,8 @@ class HostLosses implements SessionReconciliation {
             PlatformTransactionManager transactionManager,
             LeaseProperties leases,
             MeterRegistry meters,
-            @Value("${sessions.max-lost-attempts}") int maxLostAttempts) {
+            @Value("${sessions.max-lost-attempts}") int maxLostAttempts,
+            InputArrivals arrivals) {
         this.checkpoints = checkpoints;
         this.store = store;
         this.stops = stops;
@@ -91,6 +93,7 @@ class HostLosses implements SessionReconciliation {
         this.leases = leases;
         this.meters = meters;
         this.maxLostAttempts = maxLostAttempts;
+        this.arrivals = arrivals;
     }
 
     /** Sessions whose lease lapsed more than the transit allowance ago. Safe with several instances. */
@@ -309,6 +312,8 @@ class HostLosses implements SessionReconciliation {
                     log.info("Host {} still runs session {} attempt {}; told to stop it", hostId, sessionId, attempt);
                 }
             });
+            // Whatever it missed while away of the files still arriving (ADR 0104).
+            arrivals.again(hostId);
         });
     }
 }
