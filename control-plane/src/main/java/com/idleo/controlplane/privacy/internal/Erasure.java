@@ -1,6 +1,7 @@
 package com.idleo.controlplane.privacy.internal;
 
 import com.idleo.controlplane.AccountProfile;
+import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.PersonalData;
 import com.idleo.controlplane.PersonalData.ErasureStep;
@@ -63,6 +64,7 @@ class Erasure {
     private final AccountEmails emails;
     private final AuditTrail audit;
     private final JsonMapper json;
+    private final LegalSettings legal;
 
     Erasure(
             JdbcClient jdbc,
@@ -76,7 +78,9 @@ class Erasure {
             ErasureMarks marks,
             AccountEmails emails,
             AuditTrail audit,
-            JsonMapper json) {
+            JsonMapper json,
+            LegalSettings legal) {
+        this.legal = legal;
         this.jdbc = jdbc;
         this.oneAtATime = oneAtATime;
         this.transactions = transactions;
@@ -270,7 +274,8 @@ class Erasure {
                 "Your account is deleted",
                 "We've deleted your IdleO account and everything we don't have to keep. Your money records stay, under "
                         + "a number that no longer leads to you, for as long as the law requires. Our backups that still "
-                        + "hold your account are deleted within 30 days. This is the last email we send you.",
+                        + "hold your account are deleted within 30 days. This is the last email we send you.\n\n"
+                        + legal.whoToAsk(),
                 "/");
     }
 

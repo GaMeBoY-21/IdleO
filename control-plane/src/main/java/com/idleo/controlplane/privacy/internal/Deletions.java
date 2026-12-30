@@ -260,7 +260,7 @@ class Deletions {
                         + hours(properties.confirmLinkTtl()) + " to confirm it. Then we wait "
                         + days(legal.erasure().waitingPeriod())
                         + " before deleting anything, and you can cancel until then. If this wasn't you, ignore this "
-                        + "email: nothing happens without the link.",
+                        + "email: nothing happens without the link.\n\n" + legal.whoToAsk(),
                 "/account/delete/confirm/?request=" + request.id() + "&token=" + token);
         return request;
     }
@@ -361,7 +361,7 @@ class Deletions {
                                 ? "This is your reminder: on " + day + " we delete your IdleO account. "
                                 : "We'll delete your IdleO account on " + day + ". ")
                         + "Changed your mind? Cancel with this link, or in Account, Your data. Once it's deleted, "
-                        + "it can't be undone.",
+                        + "it can't be undone.\n\n" + legal.whoToAsk(),
                 "/account/delete/cancel/?request=" + request.id() + "&token=" + cancelToken);
     }
 

@@ -199,6 +199,7 @@ class Tickets {
         }
         var reader = ticket.userId() == null ? AccountProfile.INDIA : profiles.of(ticket.userId());
         var link = ticket.userId() == null ? "/" : "/account/help/ticket/?id=" + ticket.id();
+        var whoToAsk = DUE.contains(ticket.topic()) ? "\n\n" + legal.whoToAsk() : "";
         if (event.answerId() == null) {
             emails.sendOnce(
                     ticket.replyTo(),
@@ -213,7 +214,8 @@ class Tickets {
                             + (ticket.userId() == null
                                     ? " To add something, send another message from the Contact page and give the "
                                             + "number #" + ticket.number() + "."
-                                    : " To add something, open the link."),
+                                    : " To add something, open the link.")
+                            + whoToAsk,
                     link);
             return;
         }
@@ -233,7 +235,8 @@ class Tickets {
                         + (ticket.userId() == null
                                 ? "To answer, send a message from the Contact page and give the number #"
                                         + ticket.number() + "."
-                                : "Open the link to answer."),
+                                : "Open the link to answer.")
+                        + whoToAsk,
                 link);
     }
 

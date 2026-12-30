@@ -367,7 +367,7 @@ Only state that may expire; never anything financial (ADR 0013).
 
 ## Why we may, and what each law asks
 
-One way of working meets all four laws (ADR 0066): the shortest time any of them gives, for everyone. LEGAL(confirm) for every line.
+One way of working meets all four laws (ADR 0066): the shortest time any of them gives, for everyone. LEGAL(confirm) for every line. India's DPDP rules also set a shortest time to keep some records, which this way of working doesn't meet: dpdp-rules.md, rule 8(3), which also sets the rules out one by one.
 
 | Purpose | What | Lawful basis (GDPR and UK GDPR) | Under India's DPDP Act |
 | --- | --- | --- | --- |

@@ -28,7 +28,7 @@ The founder on duty decides it's a breach and runs this page; with no founder re
 
 Each affected person is told without delay (LEGAL(confirm): as soon as we can say something useful, not after the investigation ends), by email, in plain words. Write the notice; the lawyer reads it if there's time. It says (LEGAL(confirm) on what it must contain):
 
-- what happened, and when;
+- what happened, how far it reached, and when;
 - which of their data it was;
 - what it may mean for them;
 - what we've done, and are doing;
@@ -41,8 +41,10 @@ Send it from the admin console, **Notices**: paste the account ids, the subject 
 
 LEGAL(confirm) throughout: the Rules ask for two reports to the Data Protection Board of India.
 
-1. **An intimation, without delay** once we know of the breach: what happened, roughly how many people, what we've done so far. Send it the same day; don't wait for the facts to be complete.
+1. **An intimation, without delay** once we know of the breach: what happened (its nature and extent), when and where it happened, what it's likely to do, roughly how many people, and what we've done so far (rule 7(2)(a)). Send it the same day; don't wait for the facts to be complete.
 2. **A detailed report within 72 hours** of knowing (or as the Board allows): use the template below.
+
+**Separately, CERT-In** (LEGAL(confirm)): its directions of 28 April 2022 ask for a report of a cyber incident, a data breach or leak among them, within **6 hours** of noticing it, to incident@cert-in.org.in. It is shorter than either of the Board's times, so send it first.
 
 The Board's own form and address take precedence over this template; LEGAL(confirm) which channel the Board accepts.
 
@@ -56,8 +58,11 @@ Date and time sent: <IST>
 1. The breach
    When it happened (from–to, IST):
    When we found out, and how:
-   What happened (in a few sentences):
-   Its cause, as far as known:
+   Where it happened (which system, which place):
+   What happened (in a few sentences), and its extent:
+   The events, circumstances and reasons that led to it, as far as known:
+   What it is likely to do to the people affected:
+   Anything found about who caused it:
 
 2. The personal data
    Which kinds (account, sessions, files, money records, messages, addresses…):

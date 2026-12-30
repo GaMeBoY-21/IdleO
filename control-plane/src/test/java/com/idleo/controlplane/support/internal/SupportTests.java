@@ -255,7 +255,10 @@ class SupportTests {
         var email = emailTo(
                 "asha-requests@example.com",
                 "Re: your message (#" + privacy.get("number").asLong() + ")");
-        assertThat(email.text()).contains("Your file is on its way.").contains("Reply here, not by email");
+        assertThat(email.text())
+                .contains("Your file is on its way.")
+                .contains("Reply here, not by email")
+                .contains("Questions about your personal data: ");
 
         send(
                 admin.as(post("/admin/v1/tickets/" + id + "/status")),

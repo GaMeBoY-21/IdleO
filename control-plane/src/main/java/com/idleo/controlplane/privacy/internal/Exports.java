@@ -3,6 +3,7 @@ package com.idleo.controlplane.privacy.internal;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.PersonalData;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.When;
@@ -63,6 +64,7 @@ class Exports {
     private final SecurityLog security;
     private final JsonMapper json;
     private final AccountProfiles profiles;
+    private final LegalSettings legal;
 
     Exports(
             JdbcClient jdbc,
@@ -75,7 +77,9 @@ class Exports {
             ApplicationEventPublisher events,
             SecurityLog security,
             JsonMapper json,
-            AccountProfiles profiles) {
+            AccountProfiles profiles,
+            LegalSettings legal) {
+        this.legal = legal;
         this.profiles = profiles;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -251,7 +255,8 @@ class Exports {
                             "export-ready:" + export.id(),
                             "Your data is ready to download",
                             "Everything we hold about you is in one file, in Account. It's kept until "
-                                    + When.date(expiresAt) + ", and so are the links to your files inside it.",
+                                    + When.date(expiresAt) + ", and so are the links to your files inside it. "
+                                    + legal.whoToAsk(),
                             "/account/data/",
                             true));
                 }

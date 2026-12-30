@@ -29,6 +29,13 @@ public record LegalSettings(
         @NotNull @Valid Tds tds) {
 
     /**
+     * The last line of every answer to a request about one's data: who to ask about it (DPDP Rules 2025, rule 9).
+     */
+    public String whoToAsk() {
+        return "Questions about your personal data: " + grievance.name() + ", " + grievance.email() + ".";
+    }
+
+    /**
      * Paying hosts (ADR 0040): a session's earnings wait {@code disputeWindow} after its last charge before a payout may
      * take them, so a renter's report can still reach them; a renter buying more than {@code renterPanAbovePaise} of
      * credit in a financial year gives a verified PAN first.
