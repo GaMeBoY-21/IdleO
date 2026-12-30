@@ -568,6 +568,33 @@ const WRITES: Write[] = [
     },
   },
   {
+    write: "POST /live-money/{approval}",
+    screen: "/admin/markets/",
+    does: pressAndConfirm("record-razorpay-payments", async (open) => {
+      await open.locator('[name="document"]').fill("Approval to collect, ref 3");
+      await open.locator('[name="documentDate"]').fill("2026-09-14");
+      await open.locator('[name="givenBy"]').fill("Razorpay's onboarding team");
+    }),
+  },
+  {
+    write: "POST /live-money/{approval}/withdraw",
+    screen: "/admin/markets/",
+    does: pressAndConfirm("withdraw-ca"),
+  },
+  {
+    write: "POST /unit-economics/prices",
+    screen: "/admin/unit-economics/",
+    does: pressAndConfirm("change-storage-gb-month"),
+  },
+  {
+    write: "POST /unit-economics/fixed-costs",
+    screen: "/admin/unit-economics/",
+    does: pressAndConfirm("add-fixed-cost", async (open) => {
+      await open.locator('[name="item"]').fill("Domain");
+      await open.locator('[name="amount"]').fill("100");
+    }),
+  },
+  {
     write: "POST /users/{id}/number-check/clear",
     screen: "/admin/number-checks/",
     does: pressAndConfirm("its-theirs"),
