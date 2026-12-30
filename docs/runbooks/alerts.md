@@ -136,11 +136,11 @@ Three alerts share this section.
 
 ## Certificates
 
-**Means:** the agents' CA (root or intermediate, `hosts_ca_certificate_expiry_seconds`) or a certificate the control plane serves (`ssl_chain_expiry_seconds`, the agents' gRPC port) expires within 14 days. Once one expires, no agent can connect or enrol.
+**Means:** a certificate is near its end, each with the warning its renewal needs: the agents' root a year, its intermediate 45 days (`hosts_ca_certificate_expiry_seconds`), a certificate the control plane serves 14 days (`ssl_chain_expiry_seconds`, the agents' gRPC port). Once one expires, no agent can connect or enrol.
 
 **Check first:** which one: the alert's `certificate` label (`root`, `intermediate`, or a bundle's certificate).
 
-**Do:** follow docs/runbooks/certificate-authority.md: issue a new intermediate from the offline root, or a new server certificate, set the environment variables, and restart the control plane. Agents keep their own certificates (30 days, renewed after 20) and trust the root, so a new intermediate under the same root changes nothing for them.
+**Do:** a server certificate: `scripts/go-online/certificates.sh renew`; the intermediate: `certificates.sh rotate` (certificate-authority.md, step 5); then `scripts/go-online/secrets.sh`, commit and push. Laptops keep their own certificates (30 days, renewed after 20) and trust the root, so a new intermediate under the same root changes nothing for them.
 
 ## GPU wait budget
 

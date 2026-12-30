@@ -5,6 +5,8 @@
 #
 #   scripts/go-online/certificates.sh           make what isn't there yet
 #   scripts/go-online/certificates.sh renew     a new certificate for agents.<domain> (good for 90 days)
+#   scripts/go-online/certificates.sh rotate    a new intermediate (once a year, or at once if its key may be out), signed
+#                                               by the root, whose key is copied back from its USB drive for it
 #
 # It writes to private/go-online/ca/ (gitignored), and the root's certificate, which is public, to
 # deploy/clusters/production/agents-root.pem. Afterwards, copy ca/root.key to two USB drives and delete it here.
@@ -41,6 +43,15 @@ if [[ ! -s "$ca/root.pem" ]]; then
   "$openssl" x509 -req -in "$ca/root.csr" -key "$ca/root.key" ${root_passphrase[@]+"${root_passphrase[@]}"} -days 3650 -sha256 \
     -set_serial "$(serial)" -extfile "$ca/root.ext" -out "$ca/root.pem.new"
   mv "$ca/root.pem.new" "$ca/root.pem"
+fi
+# The old intermediate is kept beside the new one. Laptops' certificates it signed stay good: they chain to the same root,
+# and a laptop sends its own chain. The server's certificate is made again, under the new one.
+if [[ "${1:-}" == rotate && -s "$ca/intermediate.pem" ]]; then
+  [[ -s "$ca/root.key" ]] || stop "the root's key isn't in private/go-online/ca/: copy it back from its USB drive to sign a new intermediate"
+  stamp="$(date -u +%Y%m%d%H%M%S)"
+  for file in intermediate.pem intermediate.key intermediate.pass server.pem server.key; do
+    [[ ! -e "$ca/$file" ]] || mv "$ca/$file" "$ca/$file.$stamp"
+  done
 fi
 if [[ ! -s "$ca/intermediate.pem" ]]; then
   [[ -s "$ca/root.key" ]] || stop "the root's key isn't in private/go-online/ca/: copy it back from its USB drive to sign a new intermediate"

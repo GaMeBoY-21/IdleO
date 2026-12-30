@@ -86,11 +86,35 @@ Then delete the working copies of `intermediate.key` and `server.key` from your 
 
 ## 5. Rotate the intermediate yearly
 
-1. A month before the intermediate expires, repeat step 2 with a new key, then step 3 with the new intermediate.
-2. Update the secret store and redeploy. New agent certificates come from the new intermediate. Existing ones stay valid until their 30 days run out, because they chain to the same root.
-3. On suspicion of compromise, rotate at once, without waiting for the year to end.
+The alert `CertificateExpiring` asks for it 45 days before the intermediate ends. Do it more than 30 days before: a
+laptop's certificate lasts 30 days and stops working when the intermediate that signed it does.
 
-The root itself is replaced only before its 10 years run out, or if it's compromised. Either means shipping the new root to every agent, so plan that as its own piece of work.
+1. Copy `root.key` back from a USB drive into `private/go-online/ca/`.
+2. `scripts/go-online/certificates.sh rotate`: a new intermediate and a new server certificate, the old ones kept beside
+   them with the date in their names. It asks for the root's passphrase.
+3. `scripts/go-online/secrets.sh`, commit and push (deploying.md). The control plane restarts with the new intermediate.
+4. Delete `root.key` here again.
+
+New laptop certificates come from the new intermediate. Those already issued stay valid until their 30 days run out,
+because they chain to the same root and a laptop sends its own chain. On suspicion that the intermediate's key is out,
+rotate at once, then revoke any host you don't trust from the console (hosts.md).
+
+Drilled on 30 December 2026 with a throwaway root (`IDLEO_ROOT_PASSPHRASE_FILE`, in a copy of the scripts): the root
+unchanged, a laptop certificate from the old intermediate still verified against it, the new server certificate too.
+
+The root itself is replaced only before its 10 years run out, or if it's compromised. Either means shipping the new root
+to every agent, so plan that as its own piece of work: the alert asks a year ahead.
+
+## What a laptop's certificate does, and what proves it
+
+| What | What happens | Proved by |
+| --- | --- | --- |
+| Renewal | In its last 10 days the laptop asks for a new one and reconnects with it | `EnrolmentTests` (the window), `agent/agent/tests/agent/renewal.rs` |
+| A copied key used elsewhere | The two connections replace each other (alert `HostCertificateFlapping`); only the newest certificate renews, so whoever renewed second is refused | `AgentGatewayTests` (a newer connection replaces the older; an already-renewed certificate is refused), the alert's rule test |
+| Revocation while connected | The stream closes at once on the instance that holds it, on another at its next heartbeat within a minute; it can't reconnect | `AdminHostsTests.revokingCertificatesCutsTheAgentOffAndIsAuditedOnce`, `HostLifecycleTests` (removal) |
+| The CA's end date | Readiness says `ca` is down once either CA certificate has expired; the alert warns ahead | `CertificateAuthorityHealthTests`, the `CertificateExpiring` rule test, the drill above |
+
+A copied key can't be told from the laptop it was copied from until both connect.
 
 ## Local development
 

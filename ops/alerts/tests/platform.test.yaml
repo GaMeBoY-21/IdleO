@@ -85,11 +85,11 @@ tests:
               summary: The control plane can't reach file storage; uploads, outputs and logs are failing.
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#storage-unreachable
 
-  # 20 days left, then 13.
+  # The intermediate: 60 days left, then 40.
   - interval: 1m
     input_series:
       - series: 'hosts_ca_certificate_expiry_seconds{job="control-plane", certificate="intermediate"}'
-        values: '1728000x5 1123200x5'
+        values: '5184000x5 3456000x5'
       - series: 'ssl_chain_expiry_seconds{job="control-plane", bundle="agent-grpc", certificate="ab12", chain="ssl", source="keystore"}'
         values: '31536000x10'
     alert_rule_test:
@@ -101,7 +101,7 @@ tests:
         exp_alerts:
           - exp_labels: {env: production, severity: page, certificate: intermediate}
             exp_annotations:
-              summary: 'A certificate expires in 13d 0h 0m 0s.'
+              summary: 'A certificate expires in 40d 0h 0m 0s.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#certificates
 
   # One event runs out of retries at 5m; none before.

@@ -99,10 +99,12 @@ groups:
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#agents-waiting-to-connect
 
       - alert: CertificateExpiring
-        # The agents' CA (root or intermediate) or a server certificate the control plane serves expires within 14
-        # days.
+        # Each with the warning its renewal needs: the root a year (every laptop must be sent the new one), the intermediate
+        # 45 days (rotate it more than a host certificate's 30 days before its end), a server certificate 14 days.
         expr: |
-          min by (certificate) (hosts_ca_certificate_expiry_seconds{job="control-plane"}) < 14 * 86400
+          min by (certificate) (hosts_ca_certificate_expiry_seconds{job="control-plane", certificate="root"}) < 365 * 86400
+          or
+          min by (certificate) (hosts_ca_certificate_expiry_seconds{job="control-plane", certificate="intermediate"}) < 45 * 86400
           or
           min by (bundle, certificate) (ssl_chain_expiry_seconds{job="control-plane"}) < 14 * 86400
         labels:
