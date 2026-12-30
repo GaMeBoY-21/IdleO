@@ -115,6 +115,7 @@ function TicketRow({ ticket }: { ticket: SupportTicket }) {
 function TicketForm({ painted }: { painted: boolean }) {
   // When the form appeared: a message sent within seconds of it isn't a person's (the server's check, Tickets).
   const opened = useRef(0);
+  const attempt = useRef<{ words: string; key: string } | null>(null);
   useEffect(() => {
     opened.current = Date.now();
   }, []);
@@ -136,18 +137,26 @@ function TicketForm({ painted }: { painted: boolean }) {
     }
     setMissing(false);
     const [kind, id] = about.split(":");
+    const written = {
+      topic,
+      message: message.trim(),
+      replyTo: address.trim(),
+      sessionId: kind === "session" ? id : null,
+      hostId: kind === "host" ? id : null,
+      website: "",
+    };
+    const words = JSON.stringify(written);
+    if (attempt.current?.words !== words) {
+      attempt.current = { words, key: crypto.randomUUID() };
+    }
     send.mutate(
       {
-        topic,
-        message: message.trim(),
-        replyTo: address.trim(),
-        sessionId: kind === "session" ? id : null,
-        hostId: kind === "host" ? id : null,
-        website: "",
-        elapsedMs: Date.now() - opened.current,
+        body: { ...written, elapsedMs: Date.now() - opened.current },
+        idempotencyKey: attempt.current.key,
       },
       {
         onSuccess: () => {
+          attempt.current = null;
           setMessage("");
           setAbout("");
         },
@@ -244,7 +253,9 @@ function TicketForm({ painted }: { painted: boolean }) {
           className={send.isError ? "text-small text-danger" : "text-small"}
         >
           {send.isSuccess
-            ? `Sent as ${ticketNumber(send.data.number)}. We've emailed you to say we have it.`
+            ? send.data.emailComing
+              ? `Sent as ${ticketNumber(send.data.number)}. We'll email you to say we have it.`
+              : `Sent as ${ticketNumber(send.data.number)}. Keep that number: we answer by email.`
             : send.isError
               ? problemMessage(send.error)
               : ""}

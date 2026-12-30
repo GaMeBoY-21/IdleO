@@ -198,6 +198,13 @@ console:
     provider-timeout: 500ms
     hits-per-type: 5
 
+# Support (ADR 0037, ADR 0105).
+support:
+  # How often the outbox looks for email due again: a new one goes as soon as its ticket is saved.
+  email-every: 30s
+  # "We've got your message" emails a day (UTC) to people who aren't signed in: anyone can type anyone's address.
+  acknowledgements-a-day-signed-out: 20
+
 limits:
   requests-per-minute: 60
   log-reads-per-minute: 120
@@ -300,6 +307,15 @@ notifications:
     # The provider's signing secret for its bounce and complaint webhook (Resend's whsec_…, ADR 0036); without one
     # every call to POST /v1/email-events/resend is refused. Production must set it (ProductionSettingsGuard).
     webhook-secret: ${NOTIFICATIONS_EMAIL_WEBHOOK_SECRET:}
+    # The day's emails (UTC), by the provider's plan (ADR 0105; Resend's free one takes 100 a day): ordinary email stops
+    # at ordinary-up-to and what can wait (acknowledgements, reminders) at can-wait-up-to; money, safety and account
+    # emails are never held back. A held one goes out the next day.
+    daily:
+      limit: ${NOTIFICATIONS_EMAIL_DAILY_LIMIT:100}
+      ordinary-up-to: ${NOTIFICATIONS_EMAIL_ORDINARY_UP_TO:70}
+      can-wait-up-to: ${NOTIFICATIONS_EMAIL_CAN_WAIT_UP_TO:50}
+    # How often the notices held for the day's limit are looked at.
+    held-every: 5m
 
 # The web's origins, comma-separated (WEB_ALLOWED_ORIGINS): the renter app's, the host site's and the website's, allowed
 # to call /v1 with a bearer token (ADR 0018, ADR 0058). The admin site's (WEB_ADMIN_ORIGINS) is the only one allowed to

@@ -3,6 +3,7 @@ package com.idleo.controlplane.notifications.internal;
 import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.Words;
 import com.idleo.controlplane.identity.SignInCodeEmails;
+import com.idleo.controlplane.notifications.EmailPriority;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -14,12 +15,12 @@ import org.springframework.stereotype.Component;
 class SignInCodeEmailSender implements SignInCodeEmails {
 
     private final EmailContent content;
-    private final EmailSender sender;
+    private final DailyEmails emails;
     private final Words words;
 
-    SignInCodeEmailSender(EmailContent content, EmailSender sender, Words words) {
+    SignInCodeEmailSender(EmailContent content, DailyEmails emails, Words words) {
         this.content = content;
-        this.sender = sender;
+        this.emails = emails;
         this.words = words;
     }
 
@@ -35,6 +36,6 @@ class SignInCodeEmailSender implements SignInCodeEmails {
                                 + " ignore this email; nobody can sign in without the code.",
                         "/sign-in/")
                 .to(reader, words);
-        sender.send(content.code(to, code, message, messageId, reader));
+        emails.send(content.code(to, code, message, messageId, reader), EmailPriority.ESSENTIAL);
     }
 }

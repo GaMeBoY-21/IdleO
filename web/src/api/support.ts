@@ -44,7 +44,14 @@ export function useTicket(id: string, enabled = true) {
 export function useOpenTicket() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: NewTicket) => data(api.POST("/v1/support/tickets", { body })),
+    // `idempotencyKey` belongs to the message as it stands, so sending again after a lost answer makes one ticket.
+    mutationFn: ({ body, idempotencyKey }: { body: NewTicket; idempotencyKey: string }) =>
+      data(
+        api.POST("/v1/support/tickets", {
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+          body,
+        }),
+      ),
     onSuccess: () => client.invalidateQueries({ queryKey: supportKeys.tickets }),
   });
 }

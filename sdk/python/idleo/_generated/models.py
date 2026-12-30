@@ -1303,6 +1303,22 @@ class Onboarding(BaseModel):
     url: str
 
 
+class OpenedTicket(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    due_at: Annotated[AwareDatetime | None, Field(alias="dueAt")] = None
+    email_coming: Annotated[bool, Field(alias="emailComing")]
+    host_id: Annotated[UUID | None, Field(alias="hostId")] = None
+    id: UUID
+    number: int
+    session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
+    status: str
+    topic: str
+    updated_at: Annotated[AwareDatetime, Field(alias="updatedAt")]
+
+
 class Output(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,

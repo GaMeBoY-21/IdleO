@@ -116,13 +116,12 @@ class Waitlist {
                             one.country(), market.currency(), market.language(), AccountProfile.INDIA.zone());
                     var title = "IdleO is open in " + country;
                     var ending = " in " + country + ". You can now. We've deleted your address from this list.";
-                    if (one.side().equals(Side.RENTING.code())) {
-                        var body = "You asked us to tell you when you can rent a GPU" + ending;
-                        emails.sendOnce(one.email(), reader, one.id(), title, body, "/");
-                    } else {
-                        var body = "You asked us to tell you when you can earn from your laptop" + ending;
-                        emails.sendOnceToHost(one.email(), reader, one.id(), title, body, "/");
-                    }
+                    var renting = one.side().equals(Side.RENTING.code());
+                    var body = (renting
+                                    ? "You asked us to tell you when you can rent a GPU"
+                                    : "You asked us to tell you when you can earn from your laptop")
+                            + ending;
+                    emails.sendNews(one.email(), reader, one.id(), title, body, "/", !renting);
                 } catch (RuntimeException refused) {
                     log.warn("Someone waiting for {} couldn't be told; trying again later", one.country());
                     continue;

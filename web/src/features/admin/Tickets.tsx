@@ -9,6 +9,7 @@ import { problemMessage } from "@/lib/problems";
 import { ticketNumber } from "@/lib/support";
 import { formatDay } from "@/lib/time";
 import { ActionSheet } from "./ActionSheet";
+import type { components } from "@/api/schema.gen";
 import { ADMIN, adminApi, adminData, type TicketStatus } from "./api";
 import { RECORDS } from "./recordQueries";
 import {
@@ -178,6 +179,90 @@ function TicketQueue() {
   );
 }
 
+type TicketEmail = components["schemas"]["AdminTicketEmail"];
+
+/** The latest email of each kind that went with these messages: an earlier try that was sent again says nothing now. */
+function emailsOf(emails: TicketEmail[], messages: (string | null)[]): TicketEmail[] {
+  const latest = new Map<string, TicketEmail>();
+  for (const email of emails) {
+    if (messages.includes(email.messageId ?? null)) {
+      latest.set(`${email.kind}${email.messageId ?? ""}`, email);
+    }
+  }
+  return [...latest.values()];
+}
+
+const EMAIL_KIND: Record<TicketEmail["kind"], string> = {
+  received: "Acknowledgement",
+  answer: "Answer",
+  reminder: "Reminder",
+  fixed: "Fixed notice",
+  closed: "Closed notice",
+};
+
+const WHY_NOT: Record<NonNullable<TicketEmail["failure"]>, string> = {
+  refused: "The mail service wouldn't take it.",
+  bounced: "It bounced: their address didn't accept it.",
+  "daily-limit": "Today's email limit is used, so it goes tomorrow.",
+  "no-address": "There's no address to send it to.",
+};
+
+/** One email beside its message: waiting, sent, or not delivered and why, with the way to send it again. */
+function Delivery({
+  ticket,
+  email,
+  onSent,
+}: {
+  ticket: { id: string; version: number };
+  email: TicketEmail;
+  onSent: () => Promise<void>;
+}) {
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="email" data-kind={email.kind}>
+      <StatusChip size="sm" domain="email" state={email.state} />
+      <span className="text-caption text-ink-subtle">
+        {EMAIL_KIND[email.kind]}
+        {email.sentAt && email.state === "sent" ? (
+          <>
+            , <Moment value={email.sentAt} />
+          </>
+        ) : null}
+        {email.failure && email.state !== "sent" ? `. ${WHY_NOT[email.failure]}` : null}
+      </span>
+      {email.state === "failed" && (
+        <ActionButton
+          data-testid="send-again"
+          permission="tickets.reply"
+          variant="secondary"
+          busy={sending}
+          onClick={() => {
+            setSending(true);
+            setError(null);
+            void adminData(
+              adminApi.POST("/admin/v1/tickets/{id}/emails/{email}/send-again", {
+                headers: { "If-Match": String(ticket.version) },
+                params: { path: { id: ticket.id, email: email.id } },
+              }),
+            )
+              .then(onSent)
+              .catch((failed: unknown) => setError(problemMessage(failed)))
+              .finally(() => setSending(false));
+          }}
+        >
+          Send again
+        </ActionButton>
+      )}
+      {error && (
+        <span role="alert" className="text-small text-danger">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** A ticket's topic, in words. */
 const topicOf = (topic: string) => say(TOPICS.find(([code]) => code === topic)?.[1] ?? topic);
 
@@ -204,7 +289,7 @@ function TicketRecord({ id }: { id: string }) {
       trail={[{ label: "Tickets", href: "/admin/tickets/" }]}
     >
       <QueryView query={thread} what="this ticket">
-        {({ ticket, messages }) => (
+        {({ ticket, messages, emails }) => (
           <>
             <Facts
               items={[
@@ -284,9 +369,9 @@ function TicketRecord({ id }: { id: string }) {
               ticket.userId && <PrivacyRequest userId={ticket.userId} onExport={() => setExporting(true)} />}
             <Section title="Messages">
               <ol className="flex flex-col gap-2">
-                {messages.map((message) => (
+                {messages.map((message, at) => (
                   <li
-                    key={`${message.createdAt}${message.author}`}
+                    key={message.id}
                     data-author={message.author}
                     className={`flex flex-col gap-1 rounded-control p-4 ${message.author === "admin" ? "bg-canvas" : "border border-hairline bg-surface-1"}`}
                   >
@@ -295,6 +380,10 @@ function TicketRecord({ id }: { id: string }) {
                       <Moment value={message.createdAt} />
                     </p>
                     <p className="whitespace-pre-wrap break-words text-body">{message.body || "(erased)"}</p>
+                    {/* The acknowledgement belongs to no message of ours: it's shown under the first. */}
+                    {emailsOf(emails, at === 0 ? [message.id, null] : [message.id]).map((email) => (
+                      <Delivery key={email.id} ticket={ticket} email={email} onSent={refresh} />
+                    ))}
                   </li>
                 ))}
               </ol>

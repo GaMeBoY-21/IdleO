@@ -1,19 +1,26 @@
 package com.idleo.controlplane.support.internal;
 
+import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.KeyScope;
 import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.OpenToHeldAccounts;
 import com.idleo.controlplane.identity.OpenToWaitingUsers;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
@@ -23,6 +30,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Messages to support, as the person sees them (ADR 0037). See the support module's documentation. */
@@ -32,10 +40,12 @@ class SupportController {
 
     private final Tickets tickets;
     private final LegalSettings legal;
+    private final IdempotentRequests idempotent;
 
-    SupportController(Tickets tickets, LegalSettings legal) {
+    SupportController(Tickets tickets, LegalSettings legal, IdempotentRequests idempotent) {
         this.tickets = tickets;
         this.legal = legal;
+        this.idempotent = idempotent;
     }
 
     /**
@@ -52,6 +62,30 @@ class SupportController {
             @Nullable UUID hostId,
             @Nullable @Size(max = 200) String website,
             @PositiveOrZero long elapsedMs) {}
+
+    /**
+     * A new message as saved: its ticket, and {@code emailComing}, whether an email saying we have it is on its way (an
+     * address gets at most one an hour).
+     */
+    record OpenedTicket(
+            UUID id,
+            long number,
+            String topic,
+            String status,
+            @Nullable UUID sessionId,
+            @Nullable UUID hostId,
+            Instant createdAt,
+            Instant updatedAt,
+            @Nullable Instant dueAt,
+            boolean emailComing) {}
+
+    /** What one attempt at a message is, for its Idempotency-Key: the words, not how long the page was open. */
+    private record Attempt(
+            String topic,
+            String message,
+            String replyTo,
+            @Nullable UUID sessionId,
+            @Nullable UUID hostId) {}
 
     /** A ticket as its person sees it: number, topic, status, dates, what it's about, and when we answer by. */
     record SupportTicket(
@@ -87,26 +121,61 @@ class SupportController {
 
     record Reply(@NotBlank @Size(max = 5000) String message) {}
 
-    /** Sends a message to support, signed in or not: 202 with its number; acknowledged at once by email. */
+    /**
+     * Sends a message to support, signed in or not: 202 with its number once it's saved, whatever email does; an email
+     * with the number follows. With an {@code Idempotency-Key}, the same message sent twice makes one ticket.
+     */
     @OpenToWaitingUsers
     @OpenToHeldAccounts
     @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/v1/support/tickets")
-    ResponseEntity<SupportTicket> open(
-            @AuthenticationPrincipal @Nullable CurrentUser user, @Valid @RequestBody NewTicket request) {
-        var ticket = tickets.open(
-                user == null ? null : user.id(),
-                new Tickets.New(
-                        request.topic(),
-                        request.message(),
-                        request.replyTo(),
-                        request.sessionId(),
-                        request.hostId(),
-                        request.website(),
-                        request.elapsedMs()));
-        return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .location(URI.create("/v1/support/tickets/" + ticket.id()))
-                .body(SupportTicket.of(ticket));
+    @ApiResponse(responseCode = "202", content = @Content(schema = @Schema(implementation = OpenedTicket.class)))
+    ResponseEntity<?> open(
+            @AuthenticationPrincipal @Nullable CurrentUser user,
+            @RequestHeader(name = IdempotentRequests.HEADER, required = false) @Nullable String idempotencyKey,
+            @Valid @RequestBody NewTicket request) {
+        var userId = user == null ? null : user.id();
+        Supplier<ResponseEntity<?>> send = () -> {
+            var opened = tickets.open(
+                    userId,
+                    new Tickets.New(
+                            request.topic(),
+                            request.message(),
+                            request.replyTo(),
+                            request.sessionId(),
+                            request.hostId(),
+                            request.website(),
+                            request.elapsedMs()));
+            var ticket = opened.ticket();
+            return ResponseEntity.status(HttpStatus.ACCEPTED)
+                    .location(URI.create("/v1/support/tickets/" + ticket.id()))
+                    .body(new OpenedTicket(
+                            ticket.id(),
+                            ticket.number(),
+                            ticket.topic(),
+                            ticket.status(),
+                            ticket.sessionId(),
+                            ticket.hostId(),
+                            ticket.createdAt(),
+                            ticket.updatedAt(),
+                            ticket.dueAt(),
+                            opened.emailComing()));
+        };
+        if (idempotencyKey == null) {
+            return send.get();
+        }
+        // Keys are a user's own; a message from nobody signed in is scoped by the address it's answered at.
+        var scope = userId != null
+                ? userId
+                : UUID.nameUUIDFromBytes(("support:" + request.replyTo().strip().toLowerCase(Locale.ROOT))
+                        .getBytes(StandardCharsets.UTF_8));
+        return idempotent.execute(
+                "support.idempotency_keys",
+                scope,
+                idempotencyKey,
+                new Attempt(
+                        request.topic(), request.message(), request.replyTo(), request.sessionId(), request.hostId()),
+                send);
     }
 
     @OpenToWaitingUsers

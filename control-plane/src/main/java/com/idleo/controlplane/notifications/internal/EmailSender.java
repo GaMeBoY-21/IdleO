@@ -1,5 +1,8 @@
 package com.idleo.controlplane.notifications.internal;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,7 +26,31 @@ interface EmailSender {
             String text,
             String html,
             String messageId,
-            @Nullable String unsubscribe) {}
+            @Nullable String unsubscribe,
+            @Nullable String from,
+            @Nullable String replyTo,
+            Map<String, String> headers) {
+
+        /**
+         * A line break in anything that becomes a header would add headers of its writer's choosing: refused, but in
+         * the subject, which is free words, where it's only a space.
+         */
+        public Email {
+            subject = subject.replaceAll("[\\r\\n]+", " ");
+            headers = Map.copyOf(headers);
+            var all = new ArrayList<String>(Arrays.asList(to, messageId, unsubscribe, from, replyTo));
+            headers.forEach((name, value) -> all.addAll(Arrays.asList(name, value)));
+            if (all.stream()
+                    .anyMatch(value -> value != null && (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0))) {
+                throw new IllegalArgumentException("a line break in an email header");
+            }
+        }
+
+        /** From our usual address, answered at the one that takes no replies, with no headers of its own. */
+        Email(String to, String subject, String text, String html, String messageId, @Nullable String unsubscribe) {
+            this(to, subject, text, html, messageId, unsubscribe, null, null, Map.of());
+        }
+    }
 
     /** The mail server didn't take it. The caller may try again. */
     class EmailFailedException extends RuntimeException {

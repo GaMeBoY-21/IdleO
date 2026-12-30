@@ -1,12 +1,19 @@
 package com.idleo.controlplane.notifications.internal;
 
+import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.JobAges;
+import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.Words;
 import com.idleo.controlplane.identity.UserDirectory;
+import com.idleo.controlplane.notifications.EmailNotSent;
+import com.idleo.controlplane.notifications.EmailPriority;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -31,24 +38,34 @@ class Notifier {
     private final NotificationStore store;
     private final UserDirectory users;
     private final EmailContent content;
-    private final EmailSender sender;
+    private final DailyEmails emails;
     private final TransactionTemplate own;
     private final MeterRegistry registry;
     private final EmailSuppressions suppressions;
     private final AccountProfiles profiles;
     private final Words words;
+    private final OneAtATime oneAtATime;
+    private final JobAges jobs;
+
+    static final String HELD_JOB = "held-emails";
+    static final int HELD_AT_ONCE = 100;
 
     Notifier(
             NotificationPreferences preferences,
             NotificationStore store,
             UserDirectory users,
             EmailContent content,
-            EmailSender sender,
+            DailyEmails emails,
             PlatformTransactionManager transactions,
             MeterRegistry registry,
             EmailSuppressions suppressions,
             AccountProfiles profiles,
-            Words words) {
+            Words words,
+            OneAtATime oneAtATime,
+            JobAges jobs) {
+        this.oneAtATime = oneAtATime;
+        this.jobs = jobs;
+        jobs.register(HELD_JOB);
         this.profiles = profiles;
         this.words = words;
         this.registry = registry;
@@ -57,7 +74,7 @@ class Notifier {
         this.store = store;
         this.users = users;
         this.content = content;
-        this.sender = sender;
+        this.emails = emails;
         // Each step commits on its own, so it holds whatever the listener's transaction does afterwards.
         this.own = new TransactionTemplate(transactions);
         this.own.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -80,10 +97,15 @@ class Notifier {
             return;
         }
         var stored = own.execute(status -> store.make(userId, kind, dedupeKey, message, inApp, emailWanted));
-        if (stored == null || !stored.emailWanted() || stored.emailSentAt() != null) {
+        if (stored == null || !stored.emailWanted() || stored.emailSentAt() != null || stored.heldUntil() != null) {
             return;
         }
-        var to = users.verifiedEmail(userId);
+        email(stored, kind, reader);
+    }
+
+    /** Sends a stored message's email, once: see the class's documentation. */
+    private void email(NotificationStore.Stored stored, NotificationKind kind, AccountProfile reader) {
+        var to = users.verifiedEmail(stored.userId());
         if (to.isEmpty()) {
             return;
         }
@@ -102,7 +124,15 @@ class Notifier {
             return;
         }
         try {
-            sender.send(content.of(to.get(), kind, stored.message(), stored.id(), reader));
+            // Money and safety are never held back for the day's limit.
+            emails.send(
+                    content.of(to.get(), kind, stored.message(), stored.id(), reader),
+                    kind.locked() ? EmailPriority.ESSENTIAL : EmailPriority.ORDINARY);
+        } catch (EmailNotSent held) {
+            var until = Objects.requireNonNull(held.notBefore(), "only the day's limit holds an email here");
+            own.executeWithoutResult(status -> store.holdEmail(stored.id(), until));
+            registry.counter("notifications.emails", "outcome", "held").increment();
+            return;
         } catch (RuntimeException refused) {
             own.executeWithoutResult(status -> store.releaseEmail(stored.id()));
             registry.counter("notifications.emails", "outcome", "failed").increment();
@@ -111,6 +141,22 @@ class Notifier {
         own.executeWithoutResult(status -> store.markEmailSent(stored.id()));
         registry.counter("notifications.emails", "outcome", "sent").increment();
         log.info("Emailed message {} ({})", stored.id(), kind.slug());
+    }
+
+    /** The notices held for the day's limit whose day has come; one refused now waits for the next turn. */
+    @Scheduled(fixedDelayString = "${notifications.email.held-every}")
+    void sendHeld() {
+        oneAtATime.run("notifications:held-emails", () -> {
+            for (var stored : store.held(HELD_AT_ONCE)) {
+                try {
+                    NotificationKind.fromSlug(stored.kind())
+                            .ifPresent(kind -> email(stored, kind, profiles.of(stored.userId())));
+                } catch (RuntimeException refused) {
+                    log.warn("A held notice couldn't be emailed; trying again later", refused);
+                }
+            }
+            jobs.succeeded(HELD_JOB);
+        });
     }
 
     /** In the app only, once for {@code dedupeKey}, whatever the kind would email: a broadcast without email (ADR 0056). */

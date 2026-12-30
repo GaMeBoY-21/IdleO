@@ -54,6 +54,16 @@ notifications:
     # A signing secret for the email provider's webhook, tests only (EmailEventsApiTests sign with it);
     # ProductionSettingsGuard refuses it.
     webhook-secret: whsec_dGVzdHMtb25seS1lbWFpbC13ZWJob29rLXNlY3JldA==
+    # Every test shares one database and sends more in a run than a day's real share: only the tests of the share
+    # itself fill it (DailyEmailsTests, SupportOutboxTests).
+    daily:
+      limit: 1000000
+      ordinary-up-to: 900000
+      can-wait-up-to: 800000
+
+# Every test shares the database: the day's share of acknowledgements is SupportOutboxTests' alone to fill.
+support:
+  acknowledgements-a-day-signed-out: 100000
 
 # Tests that aren't about invites sign people in without an invite code (ADR 0024). The admin console's TOTP key and
 # the codes' HMAC key are fixed ones for tests only (ADR 0027, ADR 0024); production's come from the environment, and

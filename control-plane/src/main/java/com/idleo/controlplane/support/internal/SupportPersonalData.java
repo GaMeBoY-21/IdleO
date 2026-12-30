@@ -78,6 +78,9 @@ class SupportPersonalData implements PersonalData {
         jdbc.sql("update support.tickets set reply_to = null where user_id = :user and reply_to is not null")
                 .param("user", userId)
                 .update();
+        jdbc.sql("delete from support.idempotency_keys where user_id = :user")
+                .param("user", userId)
+                .update();
     }
 
     /** Resolved tickets, with their messages, after {@code legal.retention.support-tickets}. */

@@ -21,7 +21,7 @@ public interface AccountEmails {
 
     /**
      * One email to {@code to}, kept nowhere: a link that is itself a secret, or the last word to an account that's
-     * gone. {@code messageId} names it however often it's tried.
+     * gone. It's about an account, so it's never held back for the day's limit. {@code messageId} names it however often it's tried.
      *
      * @throws RuntimeException when the mail server refused it; the caller tries again later
      */
@@ -29,4 +29,18 @@ public interface AccountEmails {
 
     /** The same, leading to a path on the host site (ADR 0058). */
     void sendOnceToHost(String to, AccountProfile reader, UUID messageId, String title, String body, String link);
+
+    /**
+     * News nobody is waiting on, such as a country opening: like the two above, but it waits for a day with room (ADR
+     * 0105) rather than take the share kept for sign-in codes and money, so it may throw {@link EmailNotSent}.
+     */
+    void sendNews(
+            String to, AccountProfile reader, UUID messageId, String title, String body, String link, boolean hostSite);
+
+    /**
+     * One support email (ADR 0105), at most as many a day as its priority's share allows.
+     *
+     * @throws EmailNotSent when it didn't go, saying why
+     */
+    void send(Letter letter);
 }

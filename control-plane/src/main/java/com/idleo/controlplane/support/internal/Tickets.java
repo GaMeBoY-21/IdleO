@@ -1,7 +1,5 @@
 package com.idleo.controlplane.support.internal;
 
-import com.idleo.controlplane.AccountProfile;
-import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.AsyncConfiguration;
 import com.idleo.controlplane.ContactDetails;
@@ -10,9 +8,7 @@ import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.AuditTrail;
-import com.idleo.controlplane.notifications.AccountEmails;
 import com.idleo.controlplane.sessions.SessionOutcomes;
-import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -26,7 +22,6 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -35,8 +30,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Tickets (ADR 0037), every rule in one place: who may name which session or machine, the due date of a privacy
- * request or a grievance, the acknowledgement and every answer emailed with the ticket's number (and the line "Reply
- * here, not by email", since our address takes no replies), and each admin action audited by id only.
+ * request or a grievance, the acknowledgement and every answer owed to the outbox (ADR 0105) in the transaction that
+ * saves them, and each admin action audited by id only.
  */
 @Service
 class Tickets {
@@ -69,11 +64,8 @@ class Tickets {
     private final LegalSettings legal;
     private final SessionOutcomes sessions;
     private final HostOwners hosts;
-    private final AccountEmails emails;
+    private final SupportOutbox outbox;
     private final AuditTrail audit;
-
-    private final AccountProfiles profiles;
-    private final ApplicationEventPublisher events;
 
     Tickets(
             JdbcClient jdbc,
@@ -83,12 +75,8 @@ class Tickets {
             LegalSettings legal,
             SessionOutcomes sessions,
             HostOwners hosts,
-            AccountEmails emails,
-            AuditTrail audit,
-            AccountProfiles profiles,
-            ApplicationEventPublisher events) {
-        this.events = events;
-        this.profiles = profiles;
+            SupportOutbox outbox,
+            AuditTrail audit) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.ids = ids;
@@ -96,7 +84,7 @@ class Tickets {
         this.legal = legal;
         this.sessions = sessions;
         this.hosts = hosts;
-        this.emails = emails;
+        this.outbox = outbox;
         this.audit = audit;
     }
 
@@ -122,12 +110,49 @@ class Tickets {
 
     record Message(UUID id, String author, String body, Instant createdAt) {}
 
+    /** An admin sends an email that didn't arrive again; audited. */
+    void sendAgain(UUID ticketId, UUID emailId, AuditTrail.Actor admin) {
+        transactions.executeWithoutResult(tx -> {
+            var ticket = find(ticketId).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such ticket."));
+            var email = outbox.find(emailId)
+                    .filter(found -> found.ticketId().equals(ticketId))
+                    .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such email on this ticket."));
+            var latest = outbox.of(ticketId).stream()
+                    .filter(other -> other.kind().equals(email.kind())
+                            && java.util.Objects.equals(other.messageId(), email.messageId()))
+                    .reduce((earlier, later) -> later)
+                    .orElseThrow();
+            if (!latest.id().equals(email.id()) || !latest.state().equals("failed")) {
+                throw ApiProblem.of(Problem.ACTION_REFUSED, "Only an email that didn't arrive can be sent again.");
+            }
+            outbox.again(email);
+            touch(ticket.id(), now());
+            audit.record(new AuditTrail.Entry(
+                    admin,
+                    "ticket.send_again",
+                    "ticket",
+                    ticket.id().toString(),
+                    "sent an email of ticket #" + ticket.number() + " again",
+                    Map.of(),
+                    Map.of()));
+        });
+    }
+
+    private void touch(UUID ticket, Instant now) {
+        jdbc.sql("update support.tickets set updated_at = :now where id = :id")
+                .param("now", Timestamp.from(now))
+                .param("id", ticket)
+                .update();
+    }
+
     /**
-     * An email a ticket owes its address: saved with the change that owes it, so it's sent even if the process dies
-     * first, and retried while the mail server refuses it. Ids only. {@code answerId} is the admin's answer; without
-     * one, it's the acknowledgement.
+     * What the release before owed an email with (contract): one left unsent at the upgrade is queued in the outbox
+     * instead.
      */
     record EmailDue(UUID ticketId, @Nullable UUID answerId) {}
+
+    /** A new ticket, and whether an email saying we have it is coming. */
+    record Opened(StoredTicket ticket, boolean emailComing) {}
 
     record New(
             String topic,
@@ -142,8 +167,8 @@ class Tickets {
         return Instant.now(clock);
     }
 
-    /** A new ticket from the Contact page or Account, Help: acknowledged at once by email, with its number. */
-    StoredTicket open(@Nullable UUID userId, New request) {
+    /** A new ticket from the Contact page or Account, Help: acknowledged by email, with its number. */
+    Opened open(@Nullable UUID userId, New request) {
         if ((request.website() != null && !request.website().isBlank()) || request.elapsedMs() < TOO_FAST.toMillis()) {
             throw ApiProblem.of(Problem.MESSAGE_LOOKS_AUTOMATED, "That was sent faster than a person writes.");
         }
@@ -165,7 +190,7 @@ class Tickets {
         }
         var now = now();
         var due = DUE.contains(request.topic()) ? now.plus(legal.support().responseDue()) : null;
-        var ticket = transactions.execute(status -> {
+        var opened = transactions.execute(status -> {
             var id = ids.newId();
             jdbc.sql("""
                             insert into support.tickets
@@ -183,61 +208,28 @@ class Tickets {
                     .param("due", due == null ? null : Timestamp.from(due))
                     .update();
             message(id, "person", null, request.message(), now);
-            events.publishEvent(new EmailDue(id, null));
-            return find(id).orElseThrow();
+            var emailComing = outbox.acknowledge(id, userId, request.replyTo());
+            return new Opened(find(id).orElseThrow(), emailComing);
         });
-        log.info("StoredTicket {} opened ({})", ticket.number(), ticket.topic());
-        return ticket;
+        log.info(
+                "Ticket {} opened ({})",
+                opened.ticket().number(),
+                opened.ticket().topic());
+        return opened;
     }
 
     @Async(AsyncConfiguration.NOTICES)
     @TransactionalEventListener
     void on(EmailDue event) {
-        var ticket = find(event.ticketId()).orElse(null);
-        if (ticket == null || ticket.replyTo() == null || ticket.replyTo().isBlank()) {
-            return;
-        }
-        var reader = ticket.userId() == null ? AccountProfile.INDIA : profiles.of(ticket.userId());
-        var link = ticket.userId() == null ? "/" : "/account/help/ticket/?id=" + ticket.id();
-        var whoToAsk = DUE.contains(ticket.topic()) ? "\n\n" + legal.whoToAsk() : "";
-        if (event.answerId() == null) {
-            emails.sendOnce(
-                    ticket.replyTo(),
-                    reader,
-                    messageId("received", ticket.id()),
-                    "We've got your message (#" + ticket.number() + ")",
-                    "Thank you. A person reads every message"
-                            + (ticket.dueAt() == null
-                                    ? ""
-                                    : ", and we answer this kind within " + due(legal) + " at the latest")
-                            + ". We'll email you here. Reply here, not by email: our address takes no replies."
-                            + (ticket.userId() == null
-                                    ? " To add something, send another message from the Contact page and give the "
-                                            + "number #" + ticket.number() + "."
-                                    : " To add something, open the link.")
-                            + whoToAsk,
-                    link);
-            return;
-        }
-        var answer = messages(ticket.id()).stream()
-                .filter(message -> message.id().equals(event.answerId()))
-                .findFirst()
-                .orElse(null);
-        if (answer == null) {
-            return;
-        }
-        emails.sendOnce(
-                ticket.replyTo(),
-                reader,
-                messageId("answer", answer.id()),
-                "Re: your message (#" + ticket.number() + ")",
-                answer.body() + "\n\nReply here, not by email: our address takes no replies. "
-                        + (ticket.userId() == null
-                                ? "To answer, send a message from the Contact page and give the number #"
-                                        + ticket.number() + "."
-                                : "Open the link to answer.")
-                        + whoToAsk,
-                link);
+        var kind = event.answerId() == null ? SupportOutbox.RECEIVED : SupportOutbox.ANSWER;
+        transactions.executeWithoutResult(status -> {
+            if (find(event.ticketId()).isPresent()
+                    && outbox.of(event.ticketId()).stream()
+                            .noneMatch(email -> email.kind().equals(kind)
+                                    && java.util.Objects.equals(email.messageId(), event.answerId()))) {
+                outbox.queue(event.ticketId(), event.answerId(), kind);
+            }
+        });
     }
 
     static String due(LegalSettings legal) {
@@ -323,7 +315,8 @@ class Tickets {
         return transactions.execute(tx -> {
             var ticket = find(ticketId).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such ticket."));
             var now = now();
-            events.publishEvent(new EmailDue(ticket.id(), message(ticket.id(), "admin", admin.userId(), body, now)));
+            var answer = message(ticket.id(), "admin", admin.userId(), body, now);
+            outbox.queue(ticket.id(), answer, SupportOutbox.ANSWER);
             setStatus(ticket, status, now);
             audit.record(new AuditTrail.Entry(
                     admin,
@@ -389,9 +382,5 @@ class Tickets {
 
     private static @Nullable Instant instant(@Nullable Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toInstant();
-    }
-
-    private static UUID messageId(String what, UUID ticket) {
-        return UUID.nameUUIDFromBytes(("ticket-" + what + ":" + ticket).getBytes(StandardCharsets.UTF_8));
     }
 }

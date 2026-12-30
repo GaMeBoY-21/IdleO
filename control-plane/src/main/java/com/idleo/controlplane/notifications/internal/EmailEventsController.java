@@ -4,6 +4,7 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.LogText;
 import com.idleo.controlplane.OpenDuringMaintenance;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.notifications.EmailBounced;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,6 +14,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -35,8 +37,14 @@ class EmailEventsController {
     private final EmailEvents events;
     private final EmailSuppressions suppressions;
     private final MeterRegistry registry;
+    private final ApplicationEventPublisher published;
 
-    EmailEventsController(EmailEvents events, EmailSuppressions suppressions, MeterRegistry registry) {
+    EmailEventsController(
+            EmailEvents events,
+            EmailSuppressions suppressions,
+            MeterRegistry registry,
+            ApplicationEventPublisher published) {
+        this.published = published;
         this.events = events;
         this.suppressions = suppressions;
         this.registry = registry;
@@ -82,6 +90,10 @@ class EmailEventsController {
         }
         for (var address : event.addresses()) {
             suppressions.record(address, reason, event.id());
+        }
+        if (reason == EmailSuppressions.Reason.BOUNCED) {
+            // Whoever keeps what they sent marks it now, in this call: the provider retries if it fails.
+            published.publishEvent(new EmailBounced(event.messageId(), event.subject()));
         }
         // Never the address: it's the person's.
         log.info(

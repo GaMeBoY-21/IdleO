@@ -21,8 +21,12 @@ interface EmailEvents {
         OTHER
     }
 
-    /** @param id the provider's id for this event, the same when it delivers the event again */
-    record Event(String id, Kind kind, List<String> addresses) {}
+    /**
+     * @param id the provider's id for this event, the same when it delivers the event again
+     * @param messageId the email's {@code Message-ID}, empty when the event names none
+     * @param subject its subject line, empty when the event names none
+     */
+    record Event(String id, Kind kind, List<String> addresses, String messageId, String subject) {}
 
     /** The call wasn't signed by the provider, or was signed too long ago to be trusted. */
     class Unsigned extends RuntimeException {

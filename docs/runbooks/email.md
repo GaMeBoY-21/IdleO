@@ -69,6 +69,14 @@ Resend calls `POST /v1/email-events/resend` for each bounce and complaint. The c
 
 Kept as the address's SHA-256 in `notifications.email_suppressions`, never the address. Each is counted (`notifications.emails`, outcome `bounced`, `soft_bounced`, `complained`, `suppressed` for an email not sent because of one). To clear an address by hand (the person says it works now): `delete from notifications.email_suppressions where address_hash = sha256(lower('<address>')::bytea)`.
 
+## The day's limit (ADR 0105)
+
+Every email is counted by the UTC day against `NOTIFICATIONS_EMAIL_DAILY_LIMIT` (100, Resend's free plan; its 3,000 a month is never reached below that). Notices a person can switch off and support's answers stop at `NOTIFICATIONS_EMAIL_DAILY_ORDINARY_UP_TO` (70), "we've got your message" at `NOTIFICATIONS_EMAIL_DAILY_CAN_WAIT_UP_TO` (50); the rest is for sign-in codes, money, safety, the account, and privacy and grievance answers. What can't go waits for the next day. The control room shows today's count, and `notifications.emails.today` is the gauge. On a paid plan, raise all three.
+
+## Support's emails (ADR 0105)
+
+Each is a row of `support.emails`, shown in the console beside its message. **Email waiting to go**: not tried yet, being tried again (1, 2, 4 minutes and so on, ten times in all) or held for the day's limit. **Email sent**: Resend took it; only a bounce can say otherwise. **Email not delivered**: refused ten times (check Resend's logs and the mail settings, then **Send again**) or bounced (their address doesn't take mail; nothing to send again until they give another). The ticket is open again in either case.
+
 ## Trouble
 
 | What you see | Cause and fix |

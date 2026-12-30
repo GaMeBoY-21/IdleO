@@ -89,7 +89,27 @@ export const adminTickets = () => ({
 
 export const adminThread = () => ({
   ticket: adminTicket(PRIVACY_TICKET, 1042, "privacy", -5, true),
-  messages: [{ author: "person", body: "Please send me everything you hold about me.", createdAt: ago(35) }],
+  messages: [
+    {
+      id: "0197a000-0000-7000-8000-00000000c001",
+      author: "person",
+      body: "Please send me everything you hold about me.",
+      createdAt: ago(35),
+    },
+  ],
+  emails: [
+    {
+      id: "0197a000-0000-7000-8000-00000000c002",
+      messageId: null,
+      kind: "received",
+      state: "sent",
+      failure: null,
+      createdAt: ago(35),
+      sentAt: ago(35),
+      failedAt: null,
+      nextAttemptAt: null,
+    },
+  ],
 });
 
 export const adminDeletion = () => ({ request: null, blockers: [] });

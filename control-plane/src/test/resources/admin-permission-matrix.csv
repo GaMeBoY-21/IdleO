@@ -232,6 +232,7 @@ POST /admin/v1/settlements/fetch,reconciliation.run,allow,403,403,403,allow,403
 POST /admin/v1/tags,tags.manage,allow,403,403,403,403,403
 POST /admin/v1/tax/exports,tax.export,allow,403,403,403,allow,403
 POST /admin/v1/tickets/{id}/answer,tickets.reply,allow,403,allow,403,403,403
+POST /admin/v1/tickets/{id}/emails/{email}/send-again,tickets.reply,allow,403,allow,403,403,403
 POST /admin/v1/tickets/{id}/status,tickets.reply,allow,403,allow,403,403,403
 POST /admin/v1/unit-economics/fixed-costs,money.adjust,allow,403,403,403,allow,403
 POST /admin/v1/unit-economics/prices,money.adjust,allow,403,403,403,allow,403

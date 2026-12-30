@@ -440,6 +440,8 @@ class AnotherPersonsThingsTests {
             "POST /v1/payout-details/upi-checks", "{\"vpa\":\"someone@okicici\"}",
             "POST /v1/sessions",
                     "{\"templateId\":\"cuda-smoke-test\",\"maxPricePaisePerMin\":20,\"maxSpendPaise\":1000}",
+            "POST /v1/support/tickets",
+                    "{\"topic\":\"money\",\"message\":\"Hello.\",\"replyTo\":\"replay@example.com\",\"elapsedMs\":9000}",
             "POST /v1/uploads", "{\"name\":\"a.txt\",\"files\":[{\"path\":\"a.txt\",\"sizeBytes\":5}]}",
             "POST /v1/wallet/topups", "{\"amountPaise\":10000}");
 

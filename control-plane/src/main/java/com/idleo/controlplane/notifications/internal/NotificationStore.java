@@ -30,7 +30,8 @@ class NotificationStore {
             boolean emailWanted,
             @Nullable Instant readAt,
             @Nullable Instant emailClaimedAt,
-            @Nullable Instant emailSentAt) {}
+            @Nullable Instant emailSentAt,
+            @Nullable Instant heldUntil) {}
 
     /**
      * Whose list a notice is in (ADR 0026's addendum): the person's own, on the renter app and the host site alike, or the
@@ -185,6 +186,28 @@ class NotificationStore {
                 .update();
     }
 
+    /** The day's share is used: give the claim back and leave it for {@code until}. */
+    void holdEmail(UUID id, Instant until) {
+        jdbc.sql("""
+                        update notifications.notifications set email_claimed_at = null, email_held_until = :until
+                        where id = :id and email_sent_at is null
+                        """).param("until", Timestamp.from(until)).param("id", id).update();
+    }
+
+    /** Those held whose time has come, oldest first. */
+    List<Stored> held(int limit) {
+        return jdbc.sql("""
+                        select * from notifications.notifications
+                        where email_held_until <= :now and email_wanted and email_sent_at is null
+                        order by email_held_until
+                        limit :limit
+                        """)
+                .param("now", Timestamp.from(Instant.now(clock)))
+                .param("limit", limit)
+                .query(NotificationStore::stored)
+                .list();
+    }
+
     /** The mail server refused it: give the claim back, so the retry sends it. */
     void releaseEmail(UUID id) {
         jdbc.sql(
@@ -208,7 +231,8 @@ class NotificationStore {
                 rs.getBoolean("email_wanted"),
                 instant(rs.getTimestamp("read_at")),
                 instant(rs.getTimestamp("email_claimed_at")),
-                instant(rs.getTimestamp("email_sent_at")));
+                instant(rs.getTimestamp("email_sent_at")),
+                instant(rs.getTimestamp("email_held_until")));
     }
 
     private static @Nullable Instant instant(@Nullable Timestamp timestamp) {

@@ -15,7 +15,6 @@ import com.idleo.controlplane.notifications.internal.RecordingEmailSender;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.awaitility.Awaitility;
@@ -26,9 +25,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.modulith.events.IncompleteEventPublications;
-import org.springframework.modulith.events.core.EventPublicationRegistry;
-import org.springframework.modulith.events.core.Staleness;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
@@ -102,51 +98,6 @@ class SupportTests {
                 .getResponse()
                 .getContentAsString();
         return JSON.readTree(response.isEmpty() ? "{}" : response);
-    }
-
-    @Autowired
-    EventPublicationRegistry publications;
-
-    @Autowired
-    Staleness staleness;
-
-    @Autowired
-    IncompleteEventPublications incomplete;
-
-    @Test
-    void anEmailOwedByAProcessThatWasKilledStillGoesOut() throws Exception {
-        var address = "killed-" + UUID.randomUUID() + "@example.com";
-        var ticket = send(post("/v1/support/tickets"), form("money", address, 9000, ""), 202);
-        emailTo(address);
-        var id = ticket.get("id").asString();
-
-        // Killed after the save and before the send (PUBLISHED), or while a retry was sending (RESUBMITTED): the two
-        // states a dead process leaves behind.
-        for (var left : List.of("PUBLISHED", "RESUBMITTED")) {
-            Awaitility.await()
-                    .until(() -> jdbc.queryForObject(
-                                    "select count(*) from modulith.event_publication"
-                                            + " where serialized_event like ? and completion_date is not null",
-                                    Integer.class,
-                                    "%" + id + "%")
-                            == 1);
-            jdbc.update(
-                    "update modulith.event_publication set completion_date = null, status = ?,"
-                            + " completion_attempts = 1, publication_date = ?, last_resubmission_date = ?"
-                            + " where serialized_event like ?",
-                    left,
-                    Timestamp.from(clock.instant().minus(Duration.ofHours(2))),
-                    Timestamp.from(clock.instant().minus(Duration.ofHours(1))),
-                    "%" + id + "%");
-            mail.clear();
-
-            // What runs by itself, every minute and every 30 seconds.
-            publications.markStalePublicationsFailed(staleness);
-            incomplete.resubmitIncompletePublications(
-                    publication -> publication.getEvent().toString().contains(id));
-
-            assertThat(emailTo(address).subject()).startsWith("We've got your message");
-        }
     }
 
     @Test

@@ -7577,6 +7577,40 @@ paths:
         idToken: []
       tags:
       - adminTickets
+  /admin/v1/tickets/{id}/emails/{email}/send-again:
+    post:
+      operationId: adminTicketsSendAgain
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: email
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTicketThread"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminTickets
   /admin/v1/tickets/{id}/status:
     post:
       operationId: adminTicketsStatus
@@ -12207,6 +12241,15 @@ paths:
       x-key-scope: messages
     post:
       operationId: supportOpen
+      parameters:
+      - description: "A unique key for this create request, 1 to 255 visible ASCII\
+          \ characters. A repeat returns the first response; the same key with a different\
+          \ body is refused."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -12214,12 +12257,12 @@ paths:
               $ref: "#/components/schemas/NewTicket"
         required: true
       responses:
-        "200":
+        "202":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SupportTicket"
-          description: OK
+                $ref: "#/components/schemas/OpenedTicket"
+          description: Accepted
         default:
           content:
             application/problem+json:
@@ -19240,6 +19283,63 @@ components:
       - topic
       - updatedAt
       - version
+    AdminTicketEmail:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        failedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        failure:
+          type:
+          - string
+          - "null"
+          enum:
+          - refused
+          - bounced
+          - daily-limit
+          - no-address
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - received
+          - answer
+          - reminder
+          - fixed
+          - closed
+        messageId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        nextAttemptAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        sentAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        state:
+          type: string
+          enum:
+          - queued
+          - sent
+          - failed
+      required:
+      - createdAt
+      - id
+      - kind
+      - state
     AdminTicketMessage:
       type: object
       properties:
@@ -19250,10 +19350,14 @@ components:
         createdAt:
           type: string
           format: date-time
+        id:
+          type: string
+          format: uuid
       required:
       - author
       - body
       - createdAt
+      - id
     AdminTicketPage:
       type: object
       properties:
@@ -19270,6 +19374,10 @@ components:
     AdminTicketThread:
       type: object
       properties:
+        emails:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminTicketEmail"
         messages:
           type: array
           items:
@@ -19277,6 +19385,7 @@ components:
         ticket:
           $ref: "#/components/schemas/AdminTicket"
       required:
+      - emails
       - messages
       - ticket
     AdminTrialBalance:
@@ -24250,6 +24359,50 @@ components:
           type: string
       required:
       - url
+    OpenedTicket:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        dueAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        emailComing:
+          type: boolean
+        hostId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        sessionId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        status:
+          type: string
+        topic:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - createdAt
+      - emailComing
+      - id
+      - number
+      - status
+      - topic
+      - updatedAt
     Output:
       type: object
       properties:

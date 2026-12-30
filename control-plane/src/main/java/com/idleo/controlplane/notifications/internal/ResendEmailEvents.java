@@ -58,7 +58,12 @@ class ResendEmailEvents implements EmailEvents {
                 case "email.complained" -> Kind.COMPLAINT;
                 default -> Kind.OTHER;
             };
-            return new Event(id, kind, addresses);
+            return new Event(
+                    id,
+                    kind,
+                    addresses,
+                    data.path("message_id").asString(""),
+                    data.path("subject").asString(""));
         } catch (JacksonException e) {
             throw new IllegalArgumentException("not an event", e);
         }

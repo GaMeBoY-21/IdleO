@@ -24,6 +24,9 @@ if (form) {
     }
   });
 
+  // The key belongs to the message as it stands, so sending again after a lost answer makes one ticket.
+  let attempt: { words: string; key: string } | null = null;
+
   const tell = (text: string, failed: boolean) => {
     outcome.textContent = say(text);
     outcome.classList.toggle("text-danger", failed);
@@ -43,22 +46,31 @@ if (form) {
       return;
     }
     button.disabled = true;
+    const written = { topic: topic.value, message, replyTo, website: value("website") };
+    const words = JSON.stringify(written);
+    if (attempt?.words !== words) {
+      attempt = { words, key: crypto.randomUUID() };
+    }
     void fetch(`${api}/v1/support/tickets`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        topic: topic.value,
-        message,
-        replyTo,
-        website: value("website"),
-        elapsedMs: Math.round(performance.now() - opened),
-      }),
+      headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.key },
+      body: JSON.stringify({ ...written, elapsedMs: Math.round(performance.now() - opened) }),
     })
       .then(async (response) => {
-        const body = (await response.json().catch(() => ({}))) as { number?: number; type?: string };
+        const body = (await response.json().catch(() => ({}))) as {
+          number?: number;
+          emailComing?: boolean;
+          type?: string;
+        };
         if (response.ok && body.number) {
+          attempt = null;
           form.reset();
-          tell(`Sent as #${body.number}. We've emailed you to say we have it.`, false);
+          tell(
+            body.emailComing
+              ? `Sent as #${body.number}. We'll email you to say we have it.`
+              : `Sent as #${body.number}. Keep that number: we answer by email.`,
+            false,
+          );
         } else if (body.type === "/problems/rate-limited") {
           tell("That's a lot of messages at once. Wait a while, then send it again.", true);
         } else if (body.type === "/problems/message-looks-automated") {

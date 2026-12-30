@@ -73,8 +73,11 @@ class AdminTicketsController {
     private final AdminTagged tagged;
     private final AuditTrail audit;
     private final Clock clock;
+    private final SupportOutbox outbox;
 
-    AdminTicketsController(Tickets tickets, AuditTrail audit, Clock clock, JdbcClient jdbc, AdminTagged tagged) {
+    AdminTicketsController(
+            Tickets tickets, AuditTrail audit, Clock clock, JdbcClient jdbc, AdminTagged tagged, SupportOutbox outbox) {
+        this.outbox = outbox;
         this.jdbc = jdbc;
         this.tagged = tagged;
         this.tickets = tickets;
@@ -121,9 +124,32 @@ class AdminTicketsController {
     record AdminTicketPage(
             List<AdminTicket> tickets, @Nullable String nextCursor) {}
 
-    record AdminTicketMessage(String author, String body, Instant createdAt) {}
+    record AdminTicketMessage(UUID id, String author, String body, Instant createdAt) {}
 
-    record AdminTicketThread(AdminTicket ticket, List<AdminTicketMessage> messages) {}
+    /**
+     * One email a ticket owed and what became of it: {@code queued}, {@code sent} (the mail provider took it) or {@code
+     * failed} with why. {@code messageId} is the answer it carries; none for what we send of our own. {@code
+     * nextAttemptAt} says when a queued one is tried next.
+     */
+    record AdminTicketEmail(
+            UUID id,
+            @Nullable UUID messageId,
+
+            @Schema(allowableValues = {"received", "answer", "reminder", "fixed", "closed"})
+            String kind,
+
+            @Schema(allowableValues = {"queued", "sent", "failed"})
+            String state,
+
+            @Schema(allowableValues = {"refused", "bounced", "daily-limit", "no-address"}) @Nullable
+            String failure,
+
+            Instant createdAt,
+            @Nullable Instant sentAt,
+            @Nullable Instant failedAt,
+            @Nullable Instant nextAttemptAt) {}
+
+    record AdminTicketThread(AdminTicket ticket, List<AdminTicketMessage> messages, List<AdminTicketEmail> emails) {}
 
     /** The answer, and the status it leaves the ticket in: {@code waiting} for the person, or {@code resolved}. */
     record AdminAnswer(
@@ -188,6 +214,15 @@ class AdminTicketsController {
         return thread(tickets.answer(id, request.message(), request.status(), audit.admin(admin)));
     }
 
+    /** Sends an email that didn't arrive again, as a new one. Audited. */
+    @RequiresPermission(value = AdminPermission.TICKETS_REPLY, record = "ticket")
+    @PostMapping("/{id}/emails/{email}/send-again")
+    AdminTicketThread sendAgain(
+            @AuthenticationPrincipal CurrentUser admin, @PathVariable UUID id, @PathVariable UUID email) {
+        tickets.sendAgain(id, email, audit.admin(admin));
+        return get(id);
+    }
+
     /** Changes the ticket's status, with a reason. Audited. */
     @RequiresPermission(value = AdminPermission.TICKETS_REPLY, record = "ticket")
     @PostMapping("/{id}/status")
@@ -210,7 +245,20 @@ class AdminTicketsController {
         return new AdminTicketThread(
                 AdminTicket.of(ticket, Instant.now(clock)),
                 tickets.messages(ticket.id()).stream()
-                        .map(message -> new AdminTicketMessage(message.author(), message.body(), message.createdAt()))
+                        .map(message -> new AdminTicketMessage(
+                                message.id(), message.author(), message.body(), message.createdAt()))
+                        .toList(),
+                outbox.of(ticket.id()).stream()
+                        .map(email -> new AdminTicketEmail(
+                                email.id(),
+                                email.messageId(),
+                                email.kind(),
+                                email.state(),
+                                email.failure(),
+                                email.createdAt(),
+                                email.sentAt(),
+                                email.failedAt(),
+                                email.state().equals("queued") ? email.nextAttemptAt() : null))
                         .toList());
     }
 

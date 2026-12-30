@@ -65,9 +65,9 @@ class SmtpEmailSender implements EmailSender {
             }
         };
         var helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
-        helper.setFrom(properties.email().from());
-        // Nobody reads replies: every email says to answer in the app (ADR 0037), and a reply goes nowhere.
-        helper.setReplyTo("no-reply@" + properties.senderDomain());
+        helper.setFrom(email.from() == null ? properties.email().from() : email.from());
+        // Nobody reads replies but support's own (ADR 0105): every other email says to answer in the app (ADR 0037).
+        helper.setReplyTo(email.replyTo() == null ? "no-reply@" + properties.senderDomain() : email.replyTo());
         helper.setTo(email.to());
         // The same however often it's tried, so Resend sends one email of it (its keys are kept 24 hours); any other
         // server ignores the header.
@@ -76,6 +76,9 @@ class SmtpEmailSender implements EmailSender {
         helper.setText(email.text(), email.html());
         if (email.unsubscribe() != null) {
             message.setHeader("List-Unsubscribe", "<" + email.unsubscribe() + ">");
+        }
+        for (var header : email.headers().entrySet()) {
+            message.setHeader(header.getKey(), header.getValue());
         }
         message.saveChanges();
         return message;
