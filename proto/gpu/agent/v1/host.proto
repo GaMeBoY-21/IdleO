@@ -146,6 +146,68 @@ message UpdateResult {
   string detail = 3;
 }
 
+// Agent to control plane: the owner used the emergency stop on the machine, or
+// turned it off again. The same stop as the web app's: one, shown in both
+// places. The agent has already stopped every job before sending it, with or
+// without internet. Acked. A HostStatus follows with the result.
+message SetEmergencyStop {
+  // True to stop; false to take work again.
+  bool stopped = 1;
+}
+
+// What held a GPU's speed back during a health measurement, as NVML says.
+enum SlowdownCause {
+  // Never sent.
+  SLOWDOWN_CAUSE_UNSPECIFIED = 0;
+  // The GPU or the laptop got too hot and lowered its clocks.
+  SLOWDOWN_CAUSE_HEAT = 1;
+  // The GPU held its clocks to its power limit.
+  SLOWDOWN_CAUSE_POWER_LIMIT = 2;
+  // The laptop ran on battery for part of the measurement.
+  SLOWDOWN_CAUSE_BATTERY = 3;
+  // Another program used the GPU at the same time.
+  SLOWDOWN_CAUSE_OTHER_PROGRAM = 4;
+}
+
+// Agent to control plane: one health measurement of one GPU: matrices
+// multiplied on it in the job image for ten minutes, long enough to get hot,
+// on mains with nobody using the laptop. Sent once a month, after a driver
+// change and when jobs ran slower than they should. Acked.
+message GpuHealthReport {
+  // Which GPU, matching GpuInfo.uuid.
+  // Empty is invalid; the receiver rejects the message.
+  string gpu_uuid = 1;
+  // Speed over the first minute, in billions of 32-bit calculations a second.
+  uint32 first_minute_gflops = 2;
+  // Speed it kept at the end, the same way; 0 when the measurement was stopped
+  // before it got there.
+  uint32 steady_gflops = 3;
+  // How it was measured, as GpuSpeed.method.
+  uint32 method = 4;
+  // How long it ran, in seconds.
+  uint32 seconds = 5;
+  // The GPU's temperature as it started, in °C.
+  int32 start_temp_c = 6;
+  // The hottest it got, in °C.
+  int32 max_temp_c = 7;
+  // Its graphics clock over the first minute, in MHz; 0 where the GPU doesn't
+  // say.
+  int32 first_clock_mhz = 8;
+  // Its graphics clock over the last part, the same way.
+  int32 steady_clock_mhz = 9;
+  // Mean power drawn over the last part, in watts; absent where the GPU
+  // doesn't say.
+  optional int32 power_w = 10;
+  // The power limit in force, in watts; absent where the GPU doesn't say.
+  optional int32 power_limit_w = 11;
+  // The GPU's own default power limit, the same way.
+  optional int32 default_power_limit_w = 12;
+  // What held it back, empty when nothing did.
+  repeated SlowdownCause slowed_by = 13;
+  // The NVIDIA driver it ran on, for example "566.36".
+  string driver_version = 14;
+}
+
 // Where a host stands with the control plane.
 enum HostState {
   // Never sent. A receiver treats it as an error.
@@ -200,6 +262,17 @@ message HostStatus {
   // plain words, for the tray and the IdleO window (ADR 0094). Absent while it
   // gets them, and from a control plane that doesn't say.
   optional string update_notice = 11;
+  // Whether the emergency stop is on, so one made on the website reaches the
+  // machine. Absent from a control plane that doesn't know it.
+  optional bool emergency_stopped = 12;
+  // The maintenance the owner planned: no new jobs from this time. Absent
+  // while none is planned.
+  optional google.protobuf.Timestamp maintenance_from = 13;
+  // When the planned maintenance ends; absent when the owner ends it by hand.
+  optional google.protobuf.Timestamp maintenance_until = 14;
+  // What the latest health measurement says, in plain words, for the IdleO
+  // window. Absent before the first one.
+  optional string health_note = 15;
 }
 
 // One finished job, as the IdleO window's Earnings tab lists it.

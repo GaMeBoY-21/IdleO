@@ -25,6 +25,7 @@ import gpu.agent.v1.Host.HostState;
 import gpu.agent.v1.Host.HostStatus;
 import gpu.agent.v1.Host.PayoutSent;
 import gpu.agent.v1.Host.RecentJob;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -159,6 +160,13 @@ class HostStatusSender {
         transactions.executeWithoutResult(status -> queueStatus(hostId));
     }
 
+    private static Timestamp timestamp(Instant at) {
+        return Timestamp.newBuilder()
+                .setSeconds(at.getEpochSecond())
+                .setNanos(at.getNano())
+                .build();
+    }
+
     @ApplicationModuleListener
     void on(HostStandingChanged event) {
         queueStatus(event.hostId());
@@ -289,8 +297,21 @@ class HostStatusSender {
         }
         var until = standing.get().pausedUntil();
         if (until != null) {
-            message.setPausedUntil(
-                    Timestamp.newBuilder().setSeconds(until.getEpochSecond()).setNanos(until.getNano()));
+            message.setPausedUntil(timestamp(until));
+        }
+        // Always said, so a stop turned off on the website reaches the laptop too (ADR 0107).
+        message.setEmergencyStopped(standing.get().emergencyStopped());
+        var maintenanceFrom = standing.get().maintenanceFrom();
+        if (maintenanceFrom != null) {
+            message.setMaintenanceFrom(timestamp(maintenanceFrom));
+        }
+        var maintenanceUntil = standing.get().maintenanceUntil();
+        if (maintenanceUntil != null) {
+            message.setMaintenanceUntil(timestamp(maintenanceUntil));
+        }
+        var health = standing.get().healthNote();
+        if (health != null) {
+            message.setHealthNote(health);
         }
         versions.ofHost(hostId).map(AgentVersions.Standing::notice).ifPresent(message::setUpdateNotice);
         commands.replace(hostId, HOST_STATUS, OpenStreamResponse.newBuilder().setHostStatus(message));

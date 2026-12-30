@@ -4,6 +4,7 @@ import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,11 @@ final class FakeMeteredSessions implements MeteredSessions {
     @Override
     public List<Attempt> attempts(UUID sessionId) {
         return attempts.getOrDefault(sessionId, List.of());
+    }
+
+    @Override
+    public List<UUID> ranOn(Collection<UUID> hostIds, Instant since) {
+        return List.of();
     }
 
     @Override

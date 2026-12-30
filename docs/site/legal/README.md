@@ -19,3 +19,5 @@ LEGAL(confirm), India's terms, host terms and privacy notice: facts corrected in
 LEGAL(confirm), India's privacy notice and host terms: renters now see each listed laptop's hardware, its measured figures and, where at least 3 laptops share it, its country (ADR 0087), never whose it is. The host guide says so, and the notice's own words, with what we keep when someone asks to be told a GPU is free, were added in `pilot-2026-12` with the product owner's yes, without a new version.
 
 LEGAL(confirm), India's terms and host terms: that minutes are counted, not proof of what a GPU calculated; that no sandbox is perfect; and that we may check a machine with jobs of our own and hold its unpaid earnings when a check fails, until a person decides (ADR 0093), were added in `pilot-2026-12` with the product owner's yes, before the pilot opened and without a new version.
+
+LEGAL(confirm), India's privacy notice: that a host's laptop keeps a day-by-day history of its temperature, power and speed (90 days), and the electricity price a host types (ADR 0107), were added in `pilot-2026-12` without a new version.

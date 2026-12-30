@@ -9092,6 +9092,27 @@ paths:
       tags:
       - ownerEarnings
       x-key-scope: billing:read
+  /v1/earnings/electricity:
+    put:
+      operationId: ownerEarningsSetElectricity
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElectricityRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - ownerEarnings
+      x-key-scope: never
   /v1/gpu-wait:
     delete:
       operationId: gpuWaitDelete
@@ -9762,6 +9783,32 @@ paths:
       tags:
       - host
       x-key-scope: never
+  /v1/hosts/{id}/health:
+    get:
+      operationId: hostHealthHealth
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HostHealthHistory"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - hostHealth
+      x-key-scope: gpu:read
   /v1/hosts/{id}/listing:
     put:
       operationId: hostPutListing
@@ -9794,6 +9841,62 @@ paths:
       tags:
       - host
       x-key-scope: never
+  /v1/hosts/{id}/maintenance:
+    delete:
+      operationId: hostLifecycleEndMaintenance
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HostResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - hostLifecycle
+      x-key-scope: gpu:write
+    put:
+      operationId: hostLifecyclePlanMaintenance
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HostResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - hostLifecycle
+      x-key-scope: gpu:write
   /v1/hosts/{id}/pause:
     post:
       operationId: hostLifecyclePause
@@ -9910,6 +10013,57 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostSelfTest
+      x-key-scope: gpu:write
+  /v1/hosts/{id}/stop:
+    delete:
+      operationId: hostLifecycleEndStop
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HostResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - hostLifecycle
+      x-key-scope: gpu:write
+    post:
+      operationId: hostLifecycleStop
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HostResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - hostLifecycle
       x-key-scope: gpu:write
   /v1/hosts/{id}/telemetry:
     get:
@@ -22177,6 +22331,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DemandHour"
+        laptops:
+          type: integer
+          format: int64
         served:
           type: integer
           format: int64
@@ -22191,6 +22348,7 @@ components:
       - days
       - enough
       - hours
+      - laptops
       - served
       - unmet
       - vramMb
@@ -22203,6 +22361,9 @@ components:
         hour:
           type: integer
           format: int32
+        minutes:
+          type: integer
+          format: int64
         served:
           type: integer
           format: int64
@@ -22212,6 +22373,7 @@ components:
       required:
       - asked
       - hour
+      - minutes
       - served
       - unmet
     Details:
@@ -22335,6 +22497,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        electricityPaise:
+          type:
+          - integer
+          - "null"
+          format: int64
         hostId:
           type: string
           format: uuid
@@ -22691,6 +22858,16 @@ components:
           minLength: 0
       required:
       - body
+    ElectricityRequest:
+      type: object
+      properties:
+        pricePaisePerKwh:
+          type: integer
+          format: int64
+          maximum: 100000
+          minimum: 0
+      required:
+      - pricePaisePerKwh
     EmailCodeConfirm:
       type: object
       properties:
@@ -23258,6 +23435,106 @@ components:
       required:
       - code
       - name
+    HealthDay:
+      type: object
+      properties:
+        agentVersion:
+          type:
+          - string
+          - "null"
+        date:
+          type: string
+          format: date
+        driverVersion:
+          type:
+          - string
+          - "null"
+        minutesHot:
+          type: integer
+          format: int32
+        minutesOnline:
+          type: integer
+          format: int32
+        powerAvgW:
+          type:
+          - integer
+          - "null"
+          format: int32
+        selfTestsFailed:
+          type: integer
+          format: int32
+        selfTestsPassed:
+          type: integer
+          format: int32
+        sessionsLost:
+          type: integer
+          format: int32
+        steadyGflops:
+          type:
+          - integer
+          - "null"
+          format: int32
+        tempAvgC:
+          type:
+          - integer
+          - "null"
+          format: int32
+        tempMaxC:
+          type:
+          - integer
+          - "null"
+          format: int32
+        timesOffline:
+          type: integer
+          format: int32
+      required:
+      - date
+      - minutesHot
+      - minutesOnline
+      - selfTestsFailed
+      - selfTestsPassed
+      - sessionsLost
+      - timesOffline
+    HealthMeasurement:
+      type: object
+      properties:
+        firstMinuteGflops:
+          type: integer
+          format: int32
+        maxTempC:
+          type: integer
+          format: int32
+        measuredAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        powerLimitW:
+          type:
+          - integer
+          - "null"
+          format: int32
+        powerW:
+          type:
+          - integer
+          - "null"
+          format: int32
+        steadyClockMhz:
+          type: integer
+          format: int32
+        steadyGflops:
+          type: integer
+          format: int32
+        verdict:
+          type: string
+      required:
+      - firstMinuteGflops
+      - maxTempC
+      - measuredAt
+      - note
+      - steadyClockMhz
+      - steadyGflops
+      - verdict
     HeldName:
       type: object
       properties:
@@ -23335,6 +23612,15 @@ components:
       required:
       - id
       - type
+    HostHealthHistory:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthDay"
+      required:
+      - days
     HostList:
       type: object
       properties:
@@ -23373,10 +23659,23 @@ components:
           oneOf:
           - $ref: "#/components/schemas/CurrentSession"
           - type: "null"
+        emergencyStoppedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        failedChecks:
+          type: array
+          items:
+            type: string
         gpus:
           type: array
           items:
             $ref: "#/components/schemas/GpuResponse"
+        health:
+          oneOf:
+          - $ref: "#/components/schemas/HealthMeasurement"
+          - type: "null"
         id:
           type: string
           format: uuid
@@ -23389,6 +23688,16 @@ components:
           oneOf:
           - $ref: "#/components/schemas/Listing"
           - type: "null"
+        maintenanceFrom:
+          type:
+          - string
+          - "null"
+          format: date-time
+        maintenanceUntil:
+          type:
+          - string
+          - "null"
+          format: date-time
         mirroredNetwork:
           type: boolean
         name:
@@ -23426,6 +23735,8 @@ components:
           - type: "null"
         reliability:
           $ref: "#/components/schemas/Reliability"
+        restartPending:
+          type: boolean
         status:
           type: string
         updateNotice:
@@ -23443,6 +23754,7 @@ components:
           format: int32
       required:
       - createdAt
+      - failedChecks
       - gpus
       - id
       - mirroredNetwork
@@ -23452,6 +23764,7 @@ components:
       - paused
       - presence
       - reliability
+      - restartPending
       - status
       - updateRequired
       - updateWaiting
@@ -24471,6 +24784,19 @@ components:
           - "null"
           maxLength: 40
           minLength: 0
+    MaintenanceRequest:
+      type: object
+      properties:
+        from:
+          type:
+          - string
+          - "null"
+          format: date-time
+        until:
+          type:
+          - string
+          - "null"
+          format: date-time
     MarkDeliveredRequest:
       type: object
       properties:
@@ -25221,6 +25547,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EarningsBusyDay"
+        costs:
+          $ref: "#/components/schemas/RunningCosts"
         days:
           type: array
           items:
@@ -25259,6 +25587,7 @@ components:
             $ref: "#/components/schemas/EarningsWeek"
       required:
       - busy
+      - costs
       - days
       - history
       - machines
@@ -26658,6 +26987,39 @@ components:
           minLength: 5
       required:
       - reason
+    RunningCosts:
+      type: object
+      properties:
+        assumedGpuWatts:
+          type: integer
+          format: int32
+        commissionPercent:
+          type: integer
+          format: int32
+        month:
+          $ref: "#/components/schemas/TakeHome"
+        pricePaisePerKwh:
+          type:
+          - integer
+          - "null"
+          format: int64
+        restWatts:
+          type: integer
+          format: int32
+        suggested:
+          type: boolean
+        today:
+          $ref: "#/components/schemas/TakeHome"
+        week:
+          $ref: "#/components/schemas/TakeHome"
+      required:
+      - assumedGpuWatts
+      - commissionPercent
+      - month
+      - restWatts
+      - suggested
+      - today
+      - week
     SavedSecret:
       type: object
       properties:
@@ -27770,6 +28132,47 @@ components:
       - colour
       - id
       - label
+    TakeHome:
+      type: object
+      properties:
+        assumedMinutes:
+          type: integer
+          format: int64
+        earnedPaise:
+          type: integer
+          format: int64
+        electricityPaise:
+          type:
+          - integer
+          - "null"
+          format: int64
+        feePaise:
+          type: integer
+          format: int64
+        leftPaise:
+          type: integer
+          format: int64
+        minutes:
+          type: integer
+          format: int64
+        renterPaidPaise:
+          type: integer
+          format: int64
+        taxPaise:
+          type: integer
+          format: int64
+        wattHours:
+          type: integer
+          format: int64
+      required:
+      - assumedMinutes
+      - earnedPaise
+      - feePaise
+      - leftPaise
+      - minutes
+      - renterPaidPaise
+      - taxPaise
+      - wattHours
     TaxNumberKind:
       type: object
       properties:

@@ -44,6 +44,42 @@ public interface HostAgentReports {
      */
     void recordSelfTestProgress(UUID hostId, UUID runId, @Nullable SelfTestCheck check, @Nullable String refused);
 
+    /** Keeps a health measurement of one of the host's GPUs and decides what it says (ADR 0107). */
+    void recordGpuHealth(UUID hostId, GpuHealth health);
+
+    /** What slowed a GPU, as its driver said. */
+    enum Slowdown {
+        HEAT,
+        POWER_LIMIT,
+        BATTERY,
+        OTHER_PROGRAM
+    }
+
+    /**
+     * One health measurement: ten minutes of work, or as far as the owner's temperature limit let it go (then {@code
+     * steadyGflops} is 0). Speeds are billions of 32-bit calculations a second, clocks MHz, powers watts.
+     */
+    record GpuHealth(
+            String gpuUuid,
+            int firstMinuteGflops,
+            int steadyGflops,
+            int method,
+            int seconds,
+            int startTempC,
+            int maxTempC,
+            int firstClockMhz,
+            int steadyClockMhz,
+            @Nullable Integer powerW,
+            @Nullable Integer powerLimitW,
+            @Nullable Integer defaultPowerLimitW,
+            java.util.Set<Slowdown> slowedBy,
+            String driverVersion) {
+
+        public GpuHealth {
+            slowedBy = java.util.Set.copyOf(slowedBy);
+        }
+    }
+
     /** Records how an update went, the latest per version; a version rolled back is never offered to the host again. */
     void recordUpdateResult(UUID hostId, String version, UpdateOutcome outcome, String detail);
 

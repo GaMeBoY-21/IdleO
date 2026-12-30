@@ -1,8 +1,10 @@
 package com.idleo.controlplane.agentgateway.internal;
 
 import com.google.protobuf.Duration;
+import com.google.protobuf.Timestamp;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.hosts.HostAgentReports;
 import com.idleo.controlplane.hosts.HostListings;
 import com.idleo.controlplane.hosts.HostTelemetry;
 import gpu.agent.v1.AgentGateway.Ack;
@@ -13,6 +15,7 @@ import gpu.agent.v1.AgentGateway.PrefetchImage;
 import gpu.agent.v1.AgentGateway.Welcome;
 import gpu.agent.v1.Session.RunningSession;
 import gpu.agent.v1.Session.UsageReport;
+import gpu.agent.v1.Telemetry.GpuTelemetry;
 import gpu.agent.v1.Telemetry.Heartbeat;
 import gpu.agent.v1.Telemetry.OutOfDate;
 import io.grpc.Status;
@@ -57,6 +60,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
     private @Nullable ScheduledFuture<?> helloTimer;
     private Set<String> gpuUuids = Set.of();
     private String agentVersion = "";
+    private @Nullable String driverVersion;
     private HeldLists heldLists = HeldLists.NONE;
     private @Nullable Instant lastSeenRecordedAt;
     private @Nullable Instant lastHeardAt;
@@ -133,7 +137,9 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             case ACK -> onAck(request.getAck().getAckedMessageId());
             case SELF_TEST_REPORT -> onSelfTestReport(request);
             case SELF_TEST_PROGRESS -> onSelfTestProgress(request);
+            case GPU_HEALTH_REPORT -> onGpuHealth(request);
             case SET_PAUSE -> onSetPause(request);
+            case SET_EMERGENCY_STOP -> onEmergencyStop(request);
             case LEAVE -> onLeave(request);
             case UPDATE_RESULT -> onUpdateResult(request);
             case SPEED_TEST_REQUEST -> onSpeedTestRequest();
@@ -202,6 +208,11 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             }
             gpuUuids = hello.gpuUuids();
             agentVersion = hello.hello().agentVersion();
+            driverVersion = hello.hello().gpus().stream()
+                    .map(HostAgentReports.ReportedGpu::driverVersion)
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
             heldLists = held;
             lastSeenRecordedAt = Instant.now(services.clock());
             lastHeardAt = lastSeenRecordedAt;
@@ -221,7 +232,8 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             replaced.close(Status.ABORTED.withDescription("Replaced by a newer connection."), "replaced");
         }
         try {
-            services.presence().register(snapshot(false, false, false, 0, freeDiskMb, List.of(), List.of()));
+            services.presence()
+                    .register(snapshot(false, false, false, List.of(), false, 0, freeDiskMb, List.of(), List.of()));
         } catch (RuntimeException valkeyDown) {
             log.warn("Could not record presence for host {}: {}", hostId, valkeyDown.toString());
         }
@@ -234,6 +246,9 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
         send(OpenStreamResponse.newBuilder()
                 .setMessageId(services.ids().newId().toString())
                 .setWelcome(Welcome.newBuilder()
+                        // What the laptop checks its own clock against (ADR 0107).
+                        .setServerTime(Timestamp.newBuilder()
+                                .setSeconds(Instant.now(services.clock()).getEpochSecond()))
                         .addAllPrefetchImages(prefetch)
                         .setPolicy(AgentPolicy.newBuilder()
                                 .setHeartbeatInterval(Duration.newBuilder()
@@ -410,6 +425,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             case AgentMessages.SelfTestResult.Valid valid -> {
                 try {
                     services.reports().recordSelfTest(hostId, valid.selfTest());
+                    services.days().selfTest(hostId, valid.selfTest().passed());
                 } catch (RuntimeException e) {
                     log.warn("Couldn't record host {}'s self-test; it will resend", hostId, e);
                     return;
@@ -417,6 +433,26 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                 ack(request);
             }
         }
+    }
+
+    /** A health measurement (ADR 0107): kept and judged by the hosts module, then what it says is told to the laptop. */
+    private void onGpuHealth(OpenStreamRequest request) {
+        var health = AgentMessages.health(request.getGpuHealthReport());
+        if (health == null) {
+            services.metrics().unhandledMessage("invalid_gpu_health_report");
+            return;
+        }
+        try {
+            services.reports().recordGpuHealth(hostId, health);
+            if (health.steadyGflops() > 0) {
+                services.days().steady(hostId, health.steadyGflops());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Couldn't record host {}'s GPU health; it will resend", hostId, e);
+            return;
+        }
+        ack(request);
+        services.hostStatus().sendStatus(hostId);
     }
 
     /**
@@ -466,6 +502,21 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             services.hostStatus().sendStatus(hostId);
         } catch (RuntimeException e) {
             log.warn("Couldn't change host {}'s pause; it will resend", hostId, e);
+            return;
+        }
+        ack(request);
+    }
+
+    /** The emergency stop used, or turned off, on the laptop (ADR 0107): the same one as the website's. */
+    private void onEmergencyStop(OpenStreamRequest request) {
+        try {
+            services.hostRequests()
+                    .emergencyStop(hostId, request.getSetEmergencyStop().getStopped());
+        } catch (ApiProblem refused) {
+            log.info("Host {}'s emergency stop was refused: {}", hostId, refused.detail());
+            services.hostStatus().sendStatus(hostId);
+        } catch (RuntimeException e) {
+            log.warn("Couldn't record host {}'s emergency stop; it will resend", hostId, e);
             return;
         }
         ack(request);
@@ -602,6 +653,8 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                             heartbeat.getOwnerActive(),
                             heartbeat.getOutOfDate() != OutOfDate.OUT_OF_DATE_UNSPECIFIED,
                             heartbeat.getMirroredNetwork(),
+                            AgentMessages.failedChecks(heartbeat),
+                            heartbeat.getWindowsRestartPending(),
                             heartbeat.getNetUpKbps(),
                             heartbeat.hasFreeDiskMb() ? heartbeat.getFreeDiskMb() : null,
                             readings,
@@ -641,9 +694,30 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                                         gpu.getUuid(), gpu.getTempC(), gpu.getUtilPct(), gpu.getVramUsedMb()))
                                 .toList());
         if (added) {
+            String version;
+            String driver;
             synchronized (this) {
                 lastPointAt = now;
+                version = agentVersion;
+                driver = driverVersion;
             }
+            // The day's history (ADR 0107) takes the same minute.
+            services.days()
+                    .minute(
+                            hostId,
+                            heartbeat.getGpusList().stream()
+                                    .map(GpuTelemetry::getTempC)
+                                    .max(Integer::compare)
+                                    .orElse(null),
+                            heartbeat.getGpusList().stream().anyMatch(GpuTelemetry::hasPowerW)
+                                    ? heartbeat.getGpusList().stream()
+                                            .filter(GpuTelemetry::hasPowerW)
+                                            .mapToInt(GpuTelemetry::getPowerW)
+                                            .sum()
+                                    : null,
+                            heartbeat.getTooHot(),
+                            version,
+                            driver);
         }
     }
 
@@ -783,6 +857,8 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             boolean ownerActive,
             boolean outOfDate,
             boolean mirroredNetwork,
+            List<String> failedChecks,
+            boolean restartPending,
             int netUpKbps,
             @org.jspecify.annotations.Nullable Integer freeDiskMb,
             List<Map<String, Object>> readings,
@@ -799,6 +875,8 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                 ownerActive,
                 outOfDate,
                 mirroredNetwork,
+                failedChecks,
+                restartPending,
                 netUpKbps,
                 freeDiskMb,
                 services.json().writeValueAsString(readings),

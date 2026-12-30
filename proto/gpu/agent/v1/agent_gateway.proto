@@ -3,6 +3,7 @@ syntax = "proto3";
 package gpu.agent.v1;
 
 import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
 import "gpu/agent/v1/enrollment.proto";
 import "gpu/agent/v1/host.proto";
 import "gpu/agent/v1/session.proto";
@@ -63,6 +64,10 @@ message OpenStreamRequest {
     // One check of a requested self-test ended, or the agent won't run it.
     // Acked.
     SelfTestProgress self_test_progress = 22;
+    // The owner used the emergency stop, or turned it off again. Acked.
+    SetEmergencyStop set_emergency_stop = 23;
+    // How fast and how hot a GPU ran in a health measurement. Acked.
+    GpuHealthReport gpu_health_report = 24;
   }
 }
 
@@ -88,8 +93,8 @@ message OpenStreamResponse {
     // Install a newer agent build. Acked.
     UpdateAgent update_agent = 15;
     // Acknowledges an OfferReply, SessionStatus, UsageReport,
-    // SelfTestReport, SelfTestProgress, SetPause, Leave, UpdateResult or
-    // AbuseSignal.
+    // SelfTestReport, SelfTestProgress, SetPause, SetEmergencyStop, Leave,
+    // UpdateResult, AbuseSignal or GpuHealthReport.
     Ack ack = 16;
     // Fresh storage credentials for a running attempt. Acked.
     RefreshCredentials refresh_credentials = 17;
@@ -179,6 +184,10 @@ message Welcome {
   // services. The agent downloads those that fit its GPU, one at a time, while the host is listed and idle, never on a
   // metered connection and never while a session runs. Empty for an older control plane; nothing is downloaded then.
   repeated PrefetchImage prefetch_images = 3;
+  // The control plane's clock as it sent this, so the agent can tell its own
+  // clock is wrong before a job depends on it. Absent from an older control
+  // plane.
+  google.protobuf.Timestamp server_time = 4;
 }
 
 // Confirms that a message was received and durably recorded. It doesn't mean

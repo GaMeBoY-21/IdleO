@@ -7,6 +7,8 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,6 +51,8 @@ class RetentionOnAMovedClockTests {
         return List.of(
                 row("agent-commands", "agentgateway.agent_commands", "created_at", Map.of("status", "acked")),
                 row("presence-changes", "agentgateway.presence_changes", "at", Map.of("state", "online")),
+                row("health-days", "agentgateway.health_days", "day", Map.of()),
+                row("gpu-health", "hosts.gpu_health", "measured_at", Map.of()),
                 row("reconciliation-runs", "billing.reconciliation_runs", "finished_at", Map.of()),
                 row("topup-failures", "billing.topup_failures", "failed_at", Map.of()),
                 row("host-links", "hosts.host_links", "expires_at", Map.of()),
@@ -142,6 +146,7 @@ class RetentionOnAMovedClockTests {
         var values = new LinkedHashMap<String, Object>();
         var schema = row.table().substring(0, row.table().indexOf('.'));
         var table = row.table().substring(schema.length() + 1);
+        var dated = new ArrayList<String>();
         var columns = jdbc.sql("""
                         select column_name, data_type, is_nullable, column_default
                         from information_schema.columns
@@ -158,11 +163,19 @@ class RetentionOnAMovedClockTests {
                             && (rs.getString("column_default") == null || type.startsWith("timestamp"))) {
                         values.put(name, any(type, at));
                     }
+                    if (type.equals("date")) {
+                        dated.add(name);
+                    }
                     return name;
                 })
                 .list();
         assertThat(columns).contains(row.since());
-        values.put(row.since(), Timestamp.from(at));
+        // A day is the UTC one, whatever zone this machine keeps.
+        values.put(
+                row.since(),
+                dated.contains(row.since())
+                        ? java.sql.Date.valueOf(LocalDate.ofInstant(at, ZoneOffset.UTC))
+                        : Timestamp.from(at));
         values.putAll(row.also());
         var names = new ArrayList<>(values.keySet());
         var sql = "insert into " + row.table() + " (" + String.join(", ", names) + ") values ("

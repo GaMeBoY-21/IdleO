@@ -390,6 +390,10 @@ class NotificationListeners {
             notifier.tell(
                     session.renterId(), NotificationKind.HOST_LOST, "host-lost:" + key, messages.hostLost(session));
         }
+        // An owner who took the laptop back or stopped it isn't told it went offline.
+        if (sessions.endedByItsOwner(event.sessionId(), event.attempt())) {
+            return;
+        }
         sessions.hostOfAttempt(event.sessionId(), event.attempt())
                 .ifPresent(hostId -> owners.ownerOf(hostId)
                         .ifPresent(ownerId -> notifier.tell(

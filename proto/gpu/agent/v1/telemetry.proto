@@ -126,6 +126,16 @@ message Heartbeat {
   // owner changed a limit, or the job runner said what Linux has. Absent
   // otherwise, and from agents older than this field.
   MachineInfo machine = 9;
+  // Windows has updates waiting for a restart. False on other systems and from
+  // agents older than this field.
+  bool windows_restart_pending = 10;
+  // The GPU is over the owner's temperature limit, so the machine takes no new
+  // session until it cools.
+  bool too_hot = 11;
+  // The codes of the daily checks that fail now, for example "kernel_current":
+  // the machine takes no new session until they pass. Empty when all pass, and
+  // from agents older than this field.
+  repeated string failed_checks = 12;
 }
 
 // What an owner must update before the machine takes a session.

@@ -1,6 +1,7 @@
 package com.idleo.controlplane.sessions.internal;
 
 import com.idleo.controlplane.sessions.SessionOutcomes;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,6 +44,19 @@ class SessionOutcomeService implements SessionOutcomes {
                     stoppedFor,
                     session.startedAt());
         });
+    }
+
+    @Override
+    public boolean endedByItsOwner(UUID sessionId, int attempt) {
+        return jdbc.sql("""
+                        select exists (select 1 from sessions.attempts
+                        where session_id = :sessionId and attempt = :attempt and lost_reason in (:owners))
+                        """)
+                .param("sessionId", sessionId)
+                .param("attempt", attempt)
+                .param("owners", List.of(SessionProgress.OWNER_RETURNED, SessionProgress.OWNER_STOPPED))
+                .query(Boolean.class)
+                .single();
     }
 
     @Override

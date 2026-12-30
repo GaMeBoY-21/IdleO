@@ -19,4 +19,16 @@ class PresenceRetention {
                         .param("before", Timestamp.from(now.minus(periods.of("presence-changes"))))
                         .update());
     }
+
+    @Bean
+    RetentionRule healthDaysRule(JdbcClient jdbc, RetentionPeriods periods) {
+        return RetentionRule.of(
+                "health-days",
+                now -> jdbc.sql("delete from agentgateway.health_days where day < :before")
+                        .param(
+                                "before",
+                                java.sql.Date.valueOf(java.time.LocalDate.ofInstant(
+                                        now.minus(periods.of("health-days")), java.time.ZoneOffset.UTC)))
+                        .update());
+    }
 }

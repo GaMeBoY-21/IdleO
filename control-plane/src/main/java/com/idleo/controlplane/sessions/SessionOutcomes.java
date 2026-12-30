@@ -33,4 +33,7 @@ public interface SessionOutcomes {
 
     /** The host the attempt ran on, or empty if it never had one. */
     Optional<UUID> hostOfAttempt(UUID sessionId, int attempt);
+
+    /** Whether the attempt ended because its laptop's owner took it back or stopped it, rather than it going away. */
+    boolean endedByItsOwner(UUID sessionId, int attempt);
 }

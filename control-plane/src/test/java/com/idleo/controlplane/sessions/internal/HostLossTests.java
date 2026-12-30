@@ -395,6 +395,36 @@ class HostLossTests {
     }
 
     @Test
+    void theOwnersEmergencyStopMovesTheJobAndWaivesWhatWasNeverSaved() throws Exception {
+        var booked = bookings.bookAndAccept();
+        var first = run(booked);
+        writeCheckpoint(first, 1, true);
+        report(
+                booked.host().stream(),
+                booked.sessionId(),
+                SessionStatus.newBuilder()
+                        .setAttempt(1)
+                        .setState(SessionState.SESSION_STATE_RUNNING)
+                        .setLatestCheckpointSeq(1));
+        var second = bookings.host();
+
+        mvc.perform(post("/v1/hosts/" + booked.host().id() + "/stop")
+                        .header("Authorization", booked.host().agent().bearer))
+                .andExpect(status().is2xxSuccessful());
+        second.reply(bookings.awaitOffer(second).getOfferId(), true, TestBookings.ACCEPT);
+        var next = run(second, booked.sessionId());
+
+        assertThat(next.getAttempt()).isEqualTo(2);
+        assertThat(next.getResumeFrom().getSeq()).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "select host_id from metering.waivers where session_id = ? and attempt = 1",
+                        UUID.class,
+                        booked.sessionId()))
+                .as("the minutes after the last checkpoint aren't charged")
+                .isEqualTo(booked.host().id());
+    }
+
+    @Test
     void theHostIsLostOnlyAfterTheLeaseAndTheTransitAllowanceHavePassed() throws Exception {
         var booked = bookings.bookAndAccept();
         run(booked);

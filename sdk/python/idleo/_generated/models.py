@@ -442,6 +442,7 @@ class DemandHour(BaseModel):
     )
     asked: int
     hour: int
+    minutes: int
     served: int
     unmet: int
 
@@ -493,6 +494,7 @@ class EarningsEntry(BaseModel):
     )
     amount_paise: Annotated[int, Field(alias="amountPaise")]
     created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    electricity_paise: Annotated[int | None, Field(alias="electricityPaise")] = None
     host_id: Annotated[UUID, Field(alias="hostId")]
     id: UUID
     kind: str
@@ -545,6 +547,13 @@ class EditMessageRequest(BaseModel):
         populate_by_name=True,
     )
     body: Annotated[str, Field(max_length=8000, min_length=0)]
+
+
+class ElectricityRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    price_paise_per_kwh: Annotated[int, Field(alias="pricePaisePerKwh", ge=0, le=100000)]
 
 
 class EmailCodeConfirm(BaseModel):
@@ -755,12 +764,53 @@ class GstState(BaseModel):
     name: str
 
 
+class HealthDay(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    agent_version: Annotated[str | None, Field(alias="agentVersion")] = None
+    date: date_aliased
+    driver_version: Annotated[str | None, Field(alias="driverVersion")] = None
+    minutes_hot: Annotated[int, Field(alias="minutesHot")]
+    minutes_online: Annotated[int, Field(alias="minutesOnline")]
+    power_avg_w: Annotated[int | None, Field(alias="powerAvgW")] = None
+    self_tests_failed: Annotated[int, Field(alias="selfTestsFailed")]
+    self_tests_passed: Annotated[int, Field(alias="selfTestsPassed")]
+    sessions_lost: Annotated[int, Field(alias="sessionsLost")]
+    steady_gflops: Annotated[int | None, Field(alias="steadyGflops")] = None
+    temp_avg_c: Annotated[int | None, Field(alias="tempAvgC")] = None
+    temp_max_c: Annotated[int | None, Field(alias="tempMaxC")] = None
+    times_offline: Annotated[int, Field(alias="timesOffline")]
+
+
+class HealthMeasurement(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    first_minute_gflops: Annotated[int, Field(alias="firstMinuteGflops")]
+    max_temp_c: Annotated[int, Field(alias="maxTempC")]
+    measured_at: Annotated[AwareDatetime, Field(alias="measuredAt")]
+    note: str
+    power_limit_w: Annotated[int | None, Field(alias="powerLimitW")] = None
+    power_w: Annotated[int | None, Field(alias="powerW")] = None
+    steady_clock_mhz: Annotated[int, Field(alias="steadyClockMhz")]
+    steady_gflops: Annotated[int, Field(alias="steadyGflops")]
+    verdict: str
+
+
 class HistoryReference(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
     id: UUID
     type: str
+
+
+class HostHealthHistory(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    days: list[HealthDay]
 
 
 class HostPriceRange(BaseModel):
@@ -1152,6 +1202,14 @@ class Lowers(BaseModel):
     kind: str
 
 
+class MaintenanceRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    from_: Annotated[AwareDatetime | None, Field(alias="from")] = None
+    until: AwareDatetime | None = None
+
+
 class MarkDeliveredRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1374,25 +1432,6 @@ class Outputs(BaseModel):
     files: list[Output]
     links_expire_at: Annotated[AwareDatetime, Field(alias="linksExpireAt")]
     session_id: Annotated[UUID, Field(alias="sessionId")]
-
-
-class OwnerEarnings(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    busy: list[EarningsBusyDay]
-    days: list[EarningsDay]
-    history: EarningsPage
-    machines: list[EarningsMachine]
-    minutes_rented_this_week: Annotated[int, Field(alias="minutesRentedThisWeek")]
-    month_paise: Annotated[int, Field(alias="monthPaise")]
-    payouts_start: Annotated[str, Field(alias="payoutsStart")]
-    rented: EarningsMinutes
-    today_paise: Annotated[int, Field(alias="todayPaise")]
-    total_paise: Annotated[int, Field(alias="totalPaise")]
-    week_paise: Annotated[int, Field(alias="weekPaise")]
-    week_starts_at: Annotated[AwareDatetime, Field(alias="weekStartsAt")]
-    weeks: list[EarningsWeek]
 
 
 class PanView(BaseModel):
@@ -2458,6 +2497,21 @@ class TagCount(BaseModel):
     tag: str
 
 
+class TakeHome(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    assumed_minutes: Annotated[int, Field(alias="assumedMinutes")]
+    earned_paise: Annotated[int, Field(alias="earnedPaise")]
+    electricity_paise: Annotated[int | None, Field(alias="electricityPaise")] = None
+    fee_paise: Annotated[int, Field(alias="feePaise")]
+    left_paise: Annotated[int, Field(alias="leftPaise")]
+    minutes: int
+    renter_paid_paise: Annotated[int, Field(alias="renterPaidPaise")]
+    tax_paise: Annotated[int, Field(alias="taxPaise")]
+    watt_hours: Annotated[int, Field(alias="wattHours")]
+
+
 class TaxNumberKind(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2982,6 +3036,7 @@ class Demand(BaseModel):
     days: int
     enough: bool
     hours: list[DemandHour]
+    laptops: int
     served: int
     unmet: int
     vram_mb: Annotated[int, Field(alias="vramMb")]
@@ -3248,6 +3303,20 @@ class RefundList(BaseModel):
     requests: list[RefundView]
 
 
+class RunningCosts(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    assumed_gpu_watts: Annotated[int, Field(alias="assumedGpuWatts")]
+    commission_percent: Annotated[int, Field(alias="commissionPercent")]
+    month: TakeHome
+    price_paise_per_kwh: Annotated[int | None, Field(alias="pricePaisePerKwh")] = None
+    rest_watts: Annotated[int, Field(alias="restWatts")]
+    suggested: bool
+    today: TakeHome
+    week: TakeHome
+
+
 class SelfTestStatus(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -3371,10 +3440,15 @@ class HostResponse(BaseModel):
     agent_version: Annotated[str | None, Field(alias="agentVersion")] = None
     created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
     current_session: Annotated[CurrentSession | None, Field(alias="currentSession")] = None
+    emergency_stopped_at: Annotated[AwareDatetime | None, Field(alias="emergencyStoppedAt")] = None
+    failed_checks: Annotated[list[str], Field(alias="failedChecks")]
     gpus: list[GpuResponse]
+    health: HealthMeasurement | None = None
     id: UUID
     last_seen_at: Annotated[AwareDatetime | None, Field(alias="lastSeenAt")] = None
     listing: Listing | None = None
+    maintenance_from: Annotated[AwareDatetime | None, Field(alias="maintenanceFrom")] = None
+    maintenance_until: Annotated[AwareDatetime | None, Field(alias="maintenanceUntil")] = None
     mirrored_network: Annotated[bool, Field(alias="mirroredNetwork")]
     name: str
     new_jobs_stopped: Annotated[bool, Field(alias="newJobsStopped")]
@@ -3386,6 +3460,7 @@ class HostResponse(BaseModel):
     presence: Presence
     rating: Rating | None = None
     reliability: ReliabilityModel
+    restart_pending: Annotated[bool, Field(alias="restartPending")]
     status: str
     update_notice: Annotated[str | None, Field(alias="updateNotice")] = None
     update_required: Annotated[bool, Field(alias="updateRequired")]
@@ -3407,6 +3482,26 @@ class ImageResponse(BaseModel):
     reference: str
     result: ImageResult | None = None
     state: State1
+
+
+class OwnerEarnings(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    busy: list[EarningsBusyDay]
+    costs: RunningCosts
+    days: list[EarningsDay]
+    history: EarningsPage
+    machines: list[EarningsMachine]
+    minutes_rented_this_week: Annotated[int, Field(alias="minutesRentedThisWeek")]
+    month_paise: Annotated[int, Field(alias="monthPaise")]
+    payouts_start: Annotated[str, Field(alias="payoutsStart")]
+    rented: EarningsMinutes
+    today_paise: Annotated[int, Field(alias="todayPaise")]
+    total_paise: Annotated[int, Field(alias="totalPaise")]
+    week_paise: Annotated[int, Field(alias="weekPaise")]
+    week_starts_at: Annotated[AwareDatetime, Field(alias="weekStartsAt")]
+    weeks: list[EarningsWeek]
 
 
 class TemplateList(BaseModel):

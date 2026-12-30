@@ -100,6 +100,11 @@ class NotificationDeliveryTests {
             public Optional<UUID> hostOfAttempt(UUID sessionId, int attempt) {
                 return Optional.ofNullable(hosts.get(sessionId + ":" + attempt));
             }
+
+            @Override
+            public boolean endedByItsOwner(UUID sessionId, int attempt) {
+                return false;
+            }
         };
         SessionCosts costs = sessionIds -> sessionIds.stream()
                 .collect(java.util.stream.Collectors.toMap(

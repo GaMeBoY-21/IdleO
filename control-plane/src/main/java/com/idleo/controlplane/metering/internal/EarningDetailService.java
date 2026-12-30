@@ -139,6 +139,85 @@ class EarningDetailService implements EarningDetails {
                 .single();
     }
 
+    /** A settlement's minutes of work on one attempt. */
+    private record Worked(UUID txnId, UUID sessionId, int attempt, Drawn drawn) {}
+
+    @Override
+    public DrawnLately drawn(Collection<UUID> hostIds, Instant today, Instant week, Instant month) {
+        var from = week.isBefore(month) ? week : month;
+        var ran = sessions.ranOn(hostIds, from);
+        var mine = new java.util.HashSet<>(hostIds);
+        var hosts = sessions.hostsByAttempt(ran);
+        var sums = new Drawn[] {Drawn.NOTHING, Drawn.NOTHING, Drawn.NOTHING};
+        if (!ran.isEmpty()) {
+            // One row for each attempt and period it has minutes in: "since" is the latest period's start it falls in.
+            jdbc.sql("""
+                            select session_id, agent_attempt,
+                                   (minute_at >= :today) as today, (minute_at >= :week) as week,
+                                   (minute_at >= :month) as month,
+                                   coalesce(sum(gpu_power_w), 0) as watts, count(gpu_power_w) as measured,
+                                   count(*) - count(gpu_power_w) as unmeasured
+                            from metering.usage_minutes
+                            where session_id in (:sessions) and agent_reported and minute_at >= :from
+                            group by session_id, agent_attempt, 3, 4, 5
+                            """)
+                    .param("sessions", ran)
+                    .param("today", Timestamp.from(today))
+                    .param("week", Timestamp.from(week))
+                    .param("month", Timestamp.from(month))
+                    .param("from", Timestamp.from(from))
+                    .query(rs -> {
+                        var host = hosts.getOrDefault(rs.getObject("session_id", UUID.class), Map.of())
+                                .get(rs.getInt("agent_attempt"));
+                        if (host == null || !mine.contains(host)) {
+                            return;
+                        }
+                        var drawn = new Drawn(rs.getLong("watts"), rs.getLong("measured"), rs.getLong("unmeasured"));
+                        var in = new boolean[] {rs.getBoolean("today"), rs.getBoolean("week"), rs.getBoolean("month")};
+                        for (int i = 0; i < sums.length; i++) {
+                            if (in[i]) {
+                                sums[i] = sums[i].plus(drawn);
+                            }
+                        }
+                    });
+        }
+        return new DrawnLately(sums[0], sums[1], sums[2]);
+    }
+
+    @Override
+    public Map<Key, Drawn> drawnBySettlement(Collection<Key> keys) {
+        var drawn = new HashMap<Key, Drawn>();
+        if (keys.isEmpty()) {
+            return drawn;
+        }
+        var txns = keys.stream().map(Key::txnId).distinct().toList();
+        var wanted = new java.util.HashSet<>(keys);
+        var rows = new java.util.ArrayList<Worked>();
+        jdbc.sql("""
+                        select settlement_txn, session_id, agent_attempt, coalesce(sum(gpu_power_w), 0) as watts,
+                               count(gpu_power_w) as measured, count(*) - count(gpu_power_w) as unmeasured
+                        from metering.usage_minutes
+                        where settlement_txn in (:txns) and agent_reported
+                        group by settlement_txn, session_id, agent_attempt
+                        """).param("txns", txns).query(rs -> {
+            rows.add(new Worked(
+                    rs.getObject("settlement_txn", UUID.class),
+                    rs.getObject("session_id", UUID.class),
+                    rs.getInt("agent_attempt"),
+                    new Drawn(rs.getLong("watts"), rs.getLong("measured"), rs.getLong("unmeasured"))));
+        });
+        var hosts = sessions.hostsByAttempt(
+                rows.stream().map(Worked::sessionId).distinct().toList());
+        for (var row : rows) {
+            var host = hosts.getOrDefault(row.sessionId(), Map.of()).get(row.attempt());
+            var key = host == null ? null : new Key(row.txnId(), host);
+            if (key != null && wanted.contains(key)) {
+                drawn.merge(key, row.drawn(), Drawn::plus);
+            }
+        }
+        return drawn;
+    }
+
     @Override
     public Map<LocalDate, Busy> busy(Collection<UUID> hostIds, Instant from, ZoneId zone) {
         if (hostIds.isEmpty()) {

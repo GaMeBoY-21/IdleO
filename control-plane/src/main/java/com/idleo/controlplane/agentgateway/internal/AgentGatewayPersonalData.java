@@ -72,7 +72,30 @@ class AgentGatewayPersonalData implements PersonalData {
                         "state", rs.getString("state"),
                         "at", rs.getTimestamp("at").toInstant().toString()))
                 .list();
-        return changes.isEmpty() ? List.of() : List.of(new Part("hosting", "presenceChanges", changes));
+        var days = jdbc.sql("""
+                        select host_id, day, temp_max_c, temp_avg_c, power_avg_w, minutes_online, minutes_hot,
+                               times_offline, sessions_lost, self_tests_passed, self_tests_failed, steady_gflops,
+                               agent_version, driver_version
+                        from agentgateway.health_days where host_id in (:hosts) order by day
+                        """).param("hosts", hosts).query().listOfRows().stream()
+                .map(row -> {
+                    var shown = new java.util.LinkedHashMap<String, Object>();
+                    row.forEach((column, value) -> {
+                        if (value != null) {
+                            shown.put(column, value.toString());
+                        }
+                    });
+                    return java.util.Collections.<String, Object>unmodifiableMap(shown);
+                })
+                .toList();
+        var parts = new java.util.ArrayList<Part>();
+        if (!changes.isEmpty()) {
+            parts.add(new Part("hosting", "presenceChanges", changes));
+        }
+        if (!days.isEmpty()) {
+            parts.add(new Part("hosting", "healthDays", days));
+        }
+        return parts;
     }
 
     @Override
@@ -86,6 +109,9 @@ class AgentGatewayPersonalData implements PersonalData {
                 .param("hosts", hosts)
                 .update();
         jdbc.sql("delete from agentgateway.presence_states where host_id in (:hosts)")
+                .param("hosts", hosts)
+                .update();
+        jdbc.sql("delete from agentgateway.health_days where host_id in (:hosts)")
                 .param("hosts", hosts)
                 .update();
     }

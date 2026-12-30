@@ -142,8 +142,13 @@ class Presence implements HostPresence, AgentPresence {
         var lookup = lookup(hostIds);
         var connections = new java.util.HashMap<UUID, Connection>();
         lookup.agents()
-                .forEach((hostId, agent) ->
-                        connections.put(hostId, new Connection(agent.connectedAt(), agent.mirroredNetwork())));
+                .forEach((hostId, agent) -> connections.put(
+                        hostId,
+                        new Connection(
+                                agent.connectedAt(),
+                                agent.mirroredNetwork(),
+                                agent.failedChecks(),
+                                agent.restartPending())));
         return new Seen(connections, lookup.known());
     }
 
@@ -158,6 +163,8 @@ class Presence implements HostPresence, AgentPresence {
             boolean ownerActive,
             boolean outOfDate,
             boolean mirroredNetwork,
+            List<String> failedChecks,
+            boolean restartPending,
             int netUpKbps,
             @Nullable Integer freeDiskMb,
             String gpusJson,
@@ -177,6 +184,8 @@ class Presence implements HostPresence, AgentPresence {
                     Map.entry("owner_active", Boolean.toString(ownerActive)),
                     Map.entry("out_of_date", Boolean.toString(outOfDate)),
                     Map.entry("mirrored_network", Boolean.toString(mirroredNetwork)),
+                    Map.entry("failed_checks", String.join(",", failedChecks)),
+                    Map.entry("restart_pending", Boolean.toString(restartPending)),
                     Map.entry("net_up_kbps", Integer.toString(netUpKbps)),
                     Map.entry("gpus", gpusJson),
                     Map.entry("heartbeat_at", heartbeatAt.toString()));
@@ -231,6 +240,11 @@ class Presence implements HostPresence, AgentPresence {
         }
     }
 
+    private static List<String> listed(Map<?, ?> fields, String field) {
+        var value = text(fields, field);
+        return value.isEmpty() ? List.of() : List.of(value.split(","));
+    }
+
     private LiveAgent liveAgent(UUID hostId, Map<?, ?> fields) {
         var temps = new ArrayList<Integer>();
         var readings = new ArrayList<GpuReading>();
@@ -259,6 +273,8 @@ class Presence implements HostPresence, AgentPresence {
                 Boolean.parseBoolean(text(fields, "owner_active")),
                 Boolean.parseBoolean(text(fields, "out_of_date")),
                 Boolean.parseBoolean(text(fields, "mirrored_network")),
+                listed(fields, "failed_checks"),
+                Boolean.parseBoolean(text(fields, "restart_pending")),
                 freeDisk.isEmpty() ? null : Integer.valueOf(freeDisk),
                 List.copyOf(temps),
                 List.copyOf(readings),

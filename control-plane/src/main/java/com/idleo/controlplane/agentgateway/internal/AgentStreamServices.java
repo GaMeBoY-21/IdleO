@@ -53,6 +53,7 @@ class AgentStreamServices implements DisposableBean {
     private final InstanceId instanceId;
     private final JsonMapper json;
     private final Clock clock;
+    private final HealthDays days;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
         var thread = new Thread(runnable, "agent-hello-timer");
         thread.setDaemon(true);
@@ -85,7 +86,9 @@ class AgentStreamServices implements DisposableBean {
             IdGenerator ids,
             InstanceId instanceId,
             JsonMapper json,
-            Clock clock) {
+            Clock clock,
+            HealthDays days) {
+        this.days = days;
         this.reports = reports;
         this.hostRequests = hostRequests;
         this.hostStatus = hostStatus;
@@ -223,6 +226,10 @@ class AgentStreamServices implements DisposableBean {
 
     JsonMapper json() {
         return json;
+    }
+
+    HealthDays days() {
+        return days;
     }
 
     Clock clock() {

@@ -40,6 +40,27 @@ public interface EarningDetails {
     Minutes minutes(Collection<UUID> hostIds, Instant today, Instant week, Instant month);
 
     /**
+     * What these hosts drew for the minutes of work they reported, charged or not: {@code gpuWattMinutes} of the
+     * {@code minutes} that said their power, and {@code unmeasured} minutes that didn't.
+     */
+    record Drawn(long gpuWattMinutes, long minutes, long unmeasured) {
+
+        public static final Drawn NOTHING = new Drawn(0, 0, 0);
+
+        public Drawn plus(Drawn other) {
+            return new Drawn(
+                    gpuWattMinutes + other.gpuWattMinutes, minutes + other.minutes, unmeasured + other.unmeasured);
+        }
+    }
+
+    record DrawnLately(Drawn today, Drawn week, Drawn month) {}
+
+    DrawnLately drawn(Collection<UUID> hostIds, Instant today, Instant week, Instant month);
+
+    /** The same for the minutes each of these settlements charged; one that charged none isn't in the map. */
+    Map<Key, Drawn> drawnBySettlement(Collection<Key> keys);
+
+    /**
      * @param minutes minutes on these hosts that were charged and not given back
      * @param avgGpuPct the GPU's average use in them, as the laptop reported it; null where no minute said
      */

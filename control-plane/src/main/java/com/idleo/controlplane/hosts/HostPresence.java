@@ -27,8 +27,10 @@ public interface HostPresence {
      *
      * @param since when the stream opened
      * @param mirroredNetwork its WSL is on mirrored networking, so it takes no new session until its owner changes it back
+     * @param failedChecks the checks of its own that fail; while there is one it takes no new session
+     * @param restartPending Windows waits for a restart on it
      */
-    record Connection(Instant since, boolean mirroredNetwork) {}
+    record Connection(Instant since, boolean mirroredNetwork, List<String> failedChecks, boolean restartPending) {}
 
     /** The live streams among {@code hostIds}; a host with none isn't in the map. Empty when presence can't be read. */
     Map<UUID, Connection> connections(Collection<UUID> hostIds);

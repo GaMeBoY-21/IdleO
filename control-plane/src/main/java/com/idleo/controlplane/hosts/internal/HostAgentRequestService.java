@@ -3,8 +3,10 @@ package com.idleo.controlplane.hosts.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.hosts.HostAgentRequests;
+import com.idleo.controlplane.hosts.HostHealth;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -21,8 +23,10 @@ class HostAgentRequestService implements HostAgentRequests {
     private final HostLifecycle lifecycle;
     private final HostRepository hosts;
     private final Clock clock;
+    private final HostHealth health;
 
-    HostAgentRequestService(HostLifecycle lifecycle, HostRepository hosts, Clock clock) {
+    HostAgentRequestService(HostLifecycle lifecycle, HostRepository hosts, Clock clock, HostHealth health) {
+        this.health = health;
         this.lifecycle = lifecycle;
         this.hosts = hosts;
         this.clock = clock;
@@ -36,6 +40,15 @@ class HostAgentRequestService implements HostAgentRequests {
     @Override
     public void resume(UUID hostId) {
         lifecycle.resume(owner(hostId), hostId);
+    }
+
+    @Override
+    public void emergencyStop(UUID hostId, boolean stopped) {
+        if (stopped) {
+            lifecycle.emergencyStop(owner(hostId), hostId);
+        } else {
+            lifecycle.endEmergencyStop(owner(hostId), hostId);
+        }
     }
 
     @Override
@@ -54,13 +67,22 @@ class HostAgentRequestService implements HostAgentRequests {
         var now = Instant.now(clock);
         return hosts.findById(hostId).map(host -> {
             var status = HostStatus.valueOf(host.status().toUpperCase(java.util.Locale.ROOT));
-            return switch (status) {
-                case REMOVED -> new Standing("removed", null);
-                case SUSPENDED -> new Standing("suspended", null);
-                case PENDING, VERIFIED -> new Standing("pending", null);
-                case ACTIVE ->
-                    host.paused(now) ? new Standing("paused", host.pausedUntil()) : new Standing("active", null);
+            var state = switch (status) {
+                case REMOVED -> "removed";
+                case SUSPENDED -> "suspended";
+                case PENDING, VERIFIED -> "pending";
+                case ACTIVE -> host.paused(now) ? "paused" : "active";
             };
+            var planned = lifecycle.planned(List.of(hostId), now).getOrDefault(hostId, HostLifecycle.Planned.NOTHING);
+            return new Standing(
+                    state,
+                    "paused".equals(state) ? host.pausedUntil() : null,
+                    planned.emergencyStoppedAt() != null,
+                    planned.maintenanceFrom(),
+                    planned.maintenanceUntil(),
+                    health.latest(hostId)
+                            .map(HostHealth.HealthMeasurement::note)
+                            .orElse(null));
         });
     }
 

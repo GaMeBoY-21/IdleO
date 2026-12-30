@@ -59,6 +59,9 @@ public interface MeteredSessions {
     /** The session's attempts, first first. */
     List<Attempt> attempts(UUID sessionId);
 
+    /** The sessions with an attempt on any of these hosts that was still going at {@code since}, or after it. */
+    List<UUID> ranOn(Collection<UUID> hostIds, Instant since);
+
     /** The host each attempt of these sessions ran on, by session and then attempt. */
     Map<UUID, Map<Integer, UUID>> hostsByAttempt(Collection<UUID> sessionIds);
 

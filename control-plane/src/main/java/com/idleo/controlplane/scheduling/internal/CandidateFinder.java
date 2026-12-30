@@ -116,6 +116,7 @@ class CandidateFinder {
                 && !agent.ownerActive()
                 && !agent.outOfDate()
                 && !agent.mirroredNetwork()
+                && agent.failedChecks().isEmpty()
                 && agent.gpuTempsC().stream().allMatch(temp -> temp < candidate.gpuTempCapC())
                 && Objects.requireNonNullElse(freeDiskMb(host), -1) >= 0
                 && !busy(view, host);

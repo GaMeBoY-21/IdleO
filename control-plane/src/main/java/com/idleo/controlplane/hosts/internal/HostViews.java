@@ -3,6 +3,7 @@ package com.idleo.controlplane.hosts.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.hosts.AgentVersions;
+import com.idleo.controlplane.hosts.HostHealth;
 import com.idleo.controlplane.hosts.HostListings;
 import com.idleo.controlplane.hosts.HostPresence;
 import com.idleo.controlplane.hosts.HostRatings;
@@ -47,6 +48,8 @@ class HostViews {
      * Linux apps its owner has on it, which share Windows' Linux layer with ours (ADR 0081). {@code newJobsStopped} says it gets
      * no new job, and its unpaid earnings wait, while we look at something it did (ADR 0093). {@code mirroredNetwork} says its
      * WSL is on mirrored networking, so it gets no new job until its owner changes that back; false while it's offline.
+     * {@code emergencyStoppedAt} is set from the owner's emergency stop until they turn it off, and {@code
+     * maintenanceFrom} and {@code maintenanceUntil} are the maintenance they planned that is still ahead or on (ADR 0107).
      */
     record HostResponse(
             UUID id,
@@ -71,6 +74,12 @@ class HostViews {
             Reliability reliability,
             boolean newJobsStopped,
             boolean mirroredNetwork,
+            java.util.List<String> failedChecks,
+            boolean restartPending,
+            @Nullable Instant emergencyStoppedAt,
+            @Nullable Instant maintenanceFrom,
+            @Nullable Instant maintenanceUntil,
+            HostHealth.@Nullable HealthMeasurement health,
             Instant createdAt) {}
 
     private final HostService hosts;
@@ -81,6 +90,8 @@ class HostViews {
     private final AgentReleaseFeed releases;
     private final HostScoreService scores;
     private final AgentVersions versions;
+    private final HostLifecycle lifecycle;
+    private final HostHealth health;
     private final Clock clock;
 
     HostViews(
@@ -92,7 +103,11 @@ class HostViews {
             AgentReleaseFeed releases,
             HostScoreService scores,
             AgentVersions versions,
+            HostLifecycle lifecycle,
+            HostHealth health,
             Clock clock) {
+        this.health = health;
+        this.lifecycle = lifecycle;
         this.versions = versions;
         this.scores = scores;
         this.hosts = hosts;
@@ -129,6 +144,7 @@ class HostViews {
         var scored = scores.stored(ids);
         var stopped = hosts.stopped(ids);
         var now = Instant.now(clock);
+        var planned = lifecycle.planned(ids, now);
         return list.stream()
                 .map(host -> {
                     boolean paused = host.paused(now);
@@ -165,6 +181,15 @@ class HostViews {
                             reliability(scored.get(host.id())),
                             stopped.contains(host.id()),
                             connection != null && connection.mirroredNetwork(),
+                            connection == null ? List.of() : connection.failedChecks(),
+                            connection != null && connection.restartPending(),
+                            planned.getOrDefault(host.id(), HostLifecycle.Planned.NOTHING)
+                                    .emergencyStoppedAt(),
+                            planned.getOrDefault(host.id(), HostLifecycle.Planned.NOTHING)
+                                    .maintenanceFrom(),
+                            planned.getOrDefault(host.id(), HostLifecycle.Planned.NOTHING)
+                                    .maintenanceUntil(),
+                            health.latest(host.id()).orElse(null),
                             host.createdAt());
                 })
                 .toList();

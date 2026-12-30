@@ -5,10 +5,12 @@ import com.idleo.controlplane.sessions.MeteredSessions;
 import gpu.agent.v1.Session.UsageReport;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,6 +25,7 @@ import org.springframework.stereotype.Component;
 class UsageRecorder implements UsageReports {
 
     private static final Logger log = LoggerFactory.getLogger(UsageRecorder.class);
+    private static final int MOST_WATTS = 2000;
 
     private final MeteredSessions sessions;
     private final JdbcClient jdbc;
@@ -98,11 +101,13 @@ class UsageRecorder implements UsageReports {
         }
         jdbc.sql("""
                         insert into metering.usage_minutes
-                            (session_id, minute_index, minute_at, agent_reported, agent_attempt, gpu_seconds, avg_util_pct)
-                        values (:sessionId, :index, :minuteAt, true, :attempt, :seconds, :util)
+                            (session_id, minute_index, minute_at, agent_reported, agent_attempt, gpu_seconds, avg_util_pct,
+                             gpu_power_w)
+                        values (:sessionId, :index, :minuteAt, true, :attempt, :seconds, :util, :power)
                         on conflict (session_id, minute_index, minute_at) do update
                         set agent_reported = true, agent_attempt = excluded.agent_attempt,
-                            gpu_seconds = excluded.gpu_seconds, avg_util_pct = excluded.avg_util_pct
+                            gpu_seconds = excluded.gpu_seconds, avg_util_pct = excluded.avg_util_pct,
+                            gpu_power_w = excluded.gpu_power_w
                         where not usage_minutes.agent_reported
                         """)
                 .param("sessionId", sessionId)
@@ -111,7 +116,18 @@ class UsageRecorder implements UsageReports {
                 .param("attempt", report.getAttempt())
                 .param("seconds", report.getGpuSeconds())
                 .param("util", report.getAvgUtilPct())
+                .param("power", power(report), Types.INTEGER)
                 .update();
+    }
+
+    /**
+     * The power it drew, for the owner's electricity figures: none when the laptop didn't say or said something no laptop
+     * draws. Never a reason to drop a minute, which money rests on.
+     */
+    private static @Nullable Integer power(UsageReport report) {
+        return report.hasGpuPowerW() && report.getGpuPowerW() >= 0 && report.getGpuPowerW() <= MOST_WATTS
+                ? report.getGpuPowerW()
+                : null;
     }
 
     private boolean closed(UUID sessionId) {

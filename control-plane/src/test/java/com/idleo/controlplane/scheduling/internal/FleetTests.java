@@ -94,6 +94,8 @@ class FleetTests {
                 false,
                 outOfDate.contains(hostId),
                 mirrored.contains(hostId),
+                List.of(),
+                false,
                 100_000,
                 List.of(50),
                 List.of(),

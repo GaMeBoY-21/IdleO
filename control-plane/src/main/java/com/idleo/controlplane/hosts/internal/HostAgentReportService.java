@@ -39,6 +39,7 @@ class HostAgentReportService implements HostAgentReports {
     private final IdGenerator ids;
     private final HostScoreService scores;
     private final GpuSpeeds gpuSpeeds;
+    private final GpuHealthChecks healthChecks;
 
     HostAgentReportService(
             JdbcClient jdbc,
@@ -49,7 +50,9 @@ class HostAgentReportService implements HostAgentReports {
             SelfTestRuns runs,
             IdGenerator ids,
             HostScoreService scores,
-            GpuSpeeds gpuSpeeds) {
+            GpuSpeeds gpuSpeeds,
+            GpuHealthChecks healthChecks) {
+        this.healthChecks = healthChecks;
         this.gpuSpeeds = gpuSpeeds;
         this.scores = scores;
         this.metrics = metrics;
@@ -137,6 +140,11 @@ class HostAgentReportService implements HostAgentReports {
     public void recordSelfTestProgress(
             UUID hostId, UUID runId, HostAgentReports.@Nullable SelfTestCheck check, @Nullable String refused) {
         runs.progress(hostId, runId, check, refused);
+    }
+
+    @Override
+    public void recordGpuHealth(UUID hostId, GpuHealth health) {
+        healthChecks.record(hostId, health);
     }
 
     @Override

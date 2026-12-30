@@ -24,7 +24,8 @@ class HostAgentRequestServiceTests {
     private final UUID hostId = UUID.randomUUID();
     private final HostLifecycle lifecycle = mock(HostLifecycle.class);
     private final HostRepository hosts = mock(HostRepository.class);
-    private final HostAgentRequestService service = new HostAgentRequestService(lifecycle, hosts, Clock.systemUTC());
+    private final HostAgentRequestService service = new HostAgentRequestService(
+            lifecycle, hosts, Clock.systemUTC(), mock(com.idleo.controlplane.hosts.HostHealth.class));
 
     HostAgentRequestServiceTests() {
         when(hosts.findById(hostId))

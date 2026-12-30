@@ -3,6 +3,7 @@ package com.idleo.controlplane.hosts.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.hosts.HostEmergencyStopped;
 import com.idleo.controlplane.hosts.HostRemoved;
 import com.idleo.controlplane.hosts.HostStandingChanged;
 import com.idleo.controlplane.hosts.HostWork;
@@ -11,6 +12,9 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -30,6 +34,24 @@ import org.springframework.transaction.annotation.Transactional;
 class HostLifecycle {
 
     static final Duration LONGEST_PAUSE = Duration.ofDays(7);
+
+    /** How far ahead maintenance may start, and how long one with an end may last (ADR 0107). */
+    static final Duration FARTHEST_MAINTENANCE = Duration.ofDays(30);
+
+    /** A start this little in the past is "now": the request took a moment to arrive. */
+    private static final Duration JUST_NOW = Duration.ofMinutes(5);
+
+    /**
+     * What an owner planned or stopped: when the emergency stop was used, and the maintenance that is still ahead or on;
+     * one that has ended counts as none.
+     */
+    record Planned(
+            @Nullable Instant emergencyStoppedAt,
+            @Nullable Instant maintenanceFrom,
+            @Nullable Instant maintenanceUntil) {
+
+        static final Planned NOTHING = new Planned(null, null, null);
+    }
 
     private final JdbcClient jdbc;
     private final HostRepository hosts;
@@ -88,6 +110,81 @@ class HostLifecycle {
     }
 
     /**
+     * The emergency stop (ADR 0107): no new offers until it's turned off, and whatever runs ends now, without saving
+     * anything more. It keeps the time it was first used.
+     */
+    @Transactional
+    Optional<Host> emergencyStop(UUID owner, UUID hostId) {
+        var now = Instant.now(clock);
+        var host = change(
+                owner,
+                hostId,
+                "emergency_stopped_at = coalesce(emergency_stopped_at, :now)",
+                update -> update.param("now", Timestamp.from(now)));
+        host.ifPresent(stopped -> events.publishEvent(new HostEmergencyStopped(hostId)));
+        return host;
+    }
+
+    @Transactional
+    Optional<Host> endEmergencyStop(UUID owner, UUID hostId) {
+        return change(owner, hostId, "emergency_stopped_at = null", update -> update);
+    }
+
+    /**
+     * No new jobs from {@code from} (now when null) until {@code until}, or until the owner ends it when that's null. A
+     * job running when it starts is saved and moves. It replaces any maintenance planned before.
+     */
+    @Transactional
+    Optional<Host> planMaintenance(UUID owner, UUID hostId, @Nullable Instant from, @Nullable Instant until) {
+        var now = Instant.now(clock);
+        var starts = from == null ? now : from;
+        if (starts.isBefore(now.minus(JUST_NOW)) || starts.isAfter(now.plus(FARTHEST_MAINTENANCE))) {
+            throw ApiProblem.invalid("from", "must be between now and 30 days from now.");
+        }
+        if (until != null && (!until.isAfter(starts) || !until.isAfter(now))) {
+            throw ApiProblem.invalid("until", "must be after the maintenance starts.");
+        }
+        if (until != null && until.isAfter(starts.plus(FARTHEST_MAINTENANCE))) {
+            throw ApiProblem.invalid("until", "must be within 30 days of the start.");
+        }
+        return change(
+                owner,
+                hostId,
+                "maintenance_from = :from, maintenance_until = :until",
+                update -> update.param("from", Timestamp.from(starts))
+                        .param("until", until == null ? null : Timestamp.from(until), java.sql.Types.TIMESTAMP));
+    }
+
+    @Transactional
+    Optional<Host> endMaintenance(UUID owner, UUID hostId) {
+        return change(owner, hostId, "maintenance_from = null, maintenance_until = null", update -> update);
+    }
+
+    /** What each host's owner planned or stopped, as of {@code now}. */
+    Map<UUID, Planned> planned(Collection<UUID> hostIds, Instant now) {
+        var found = new HashMap<UUID, Planned>();
+        if (hostIds.isEmpty()) {
+            return found;
+        }
+        jdbc.sql("""
+                        select id, emergency_stopped_at, maintenance_from, maintenance_until
+                        from hosts.hosts where id in (:hostIds)
+                        """).param("hostIds", hostIds).query(rs -> {
+            var stopped = rs.getTimestamp("emergency_stopped_at");
+            var from = rs.getTimestamp("maintenance_from");
+            var until = rs.getTimestamp("maintenance_until");
+            boolean over = until != null && !until.toInstant().isAfter(now);
+            found.put(
+                    rs.getObject("id", UUID.class),
+                    new Planned(
+                            stopped == null ? null : stopped.toInstant(),
+                            from == null || over ? null : from.toInstant(),
+                            until == null || over ? null : until.toInstant()));
+        });
+        return found;
+    }
+
+    /**
      * Removes the host for good: refused with {@code host-busy} while it runs a session; otherwise its certificates
      * are revoked, its enrolment code is gone, and {@link HostRemoved} closes its stream. The row stays.
      */
@@ -110,6 +207,7 @@ class HostLifecycle {
         jdbc.sql("""
                         update hosts.hosts
                         set status = 'removed', removed_at = :now, paused_at = null, paused_until = null,
+                            emergency_stopped_at = null, maintenance_from = null, maintenance_until = null,
                             updated_at = :now, version = version + 1
                         where id = :hostId
                         """).param("now", now).param("hostId", hostId).update();

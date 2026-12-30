@@ -98,6 +98,12 @@ class GpuSpeeds {
         return range == null ? OptionalInt.empty() : OptionalInt.of(range.most());
     }
 
+    /** The least this model does; empty for one we have no figure for. */
+    static OptionalInt least(String model) {
+        var range = MODELS.get(key(model));
+        return range == null ? OptionalInt.empty() : OptionalInt.of(range.least());
+    }
+
     /** Why renters shouldn't see it, or null when it's what such a GPU can do. */
     static @Nullable String doubt(String model, int gflops) {
         var range = MODELS.get(key(model));

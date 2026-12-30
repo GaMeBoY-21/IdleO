@@ -305,6 +305,23 @@ public final class People {
                 host,
                 ts(now));
         jdbc.update(
+                "insert into hosts.gpu_health (host_id, gpu_uuid, measured_at, first_minute_gflops, steady_gflops,"
+                        + " method, seconds, start_temp_c, max_temp_c, first_clock_mhz, steady_clock_mhz,"
+                        + " driver_version, verdict) values (?, 'GPU-1', ?, 900, 850, 2, 600, 40, 80, 1800, 1700,"
+                        + " '560.94', 'healthy')",
+                host,
+                ts(now));
+        jdbc.update(
+                "insert into agentgateway.health_days (host_id, day, minutes_online, minutes_hot, times_offline,"
+                        + " sessions_lost, self_tests_passed, self_tests_failed) values (?, ?, 60, 0, 1, 0, 1, 0)",
+                host,
+                java.sql.Date.valueOf(java.time.LocalDate.ofInstant(now, java.time.ZoneOffset.UTC)));
+        jdbc.update(
+                "insert into billing.electricity_prices (user_id, paise_per_kwh, currency, updated_at)"
+                        + " values (?, 800, 'INR', ?)",
+                me,
+                ts(now));
+        jdbc.update(
                 "insert into hosts.enrolment_codes (host_id, code_hash, expires_at, created_at) values (?, ?, ?, ?)",
                 host,
                 random32(),

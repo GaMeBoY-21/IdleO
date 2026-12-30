@@ -62,7 +62,8 @@ class HostsPersonalData implements PersonalData {
                 // The export's key, as the personal-data map names it: a name in the file, not a sentence.
                 new Part("hosting", "machines", rows.list(jdbc, """
                                 select id, name, status, os, agent_version, created_at, last_seen_at, paused_at,
-                                       paused_until, keep_free_gb, removed_at
+                                       paused_until, keep_free_gb, removed_at, emergency_stopped_at,
+                                       maintenance_from, maintenance_until
                                 from hosts.hosts where owner_user_id = :user order by created_at
                                 """, params)),
                 new Part("hosting", "gpus", rows.list(jdbc, """
@@ -86,6 +87,13 @@ class HostsPersonalData implements PersonalData {
                                 select s.host_id, s.gpu_uuid, s.gflops, s.method, s.seconds, s.measured_at, s.state
                                 from hosts.gpu_speeds s join hosts.hosts h on h.id = s.host_id
                                 where h.owner_user_id = :user order by s.measured_at
+                                """, params)),
+                new Part("hosting", "health", rows.list(jdbc, """
+                                select g.host_id, g.gpu_uuid, g.measured_at, g.first_minute_gflops, g.steady_gflops,
+                                       g.max_temp_c, g.first_clock_mhz, g.steady_clock_mhz, g.power_w,
+                                       g.power_limit_w, g.driver_version, g.verdict
+                                from hosts.gpu_health g join hosts.hosts h on h.id = g.host_id
+                                where h.owner_user_id = :user order by g.measured_at
                                 """, params)),
                 new Part("hosting", "prices", rows.list(jdbc, """
                                 select p.host_id, p.workload_type, p.price_per_hour, p.currency, p.updated_at
@@ -153,6 +161,7 @@ class HostsPersonalData implements PersonalData {
                         "hosts.host_gpus",
                         "hosts.machines",
                         "hosts.gpu_speeds",
+                        "hosts.gpu_health",
                         "hosts.self_tests",
                         "hosts.self_test_results",
                         "hosts.self_test_runs",

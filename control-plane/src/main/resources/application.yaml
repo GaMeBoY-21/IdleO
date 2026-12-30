@@ -816,6 +816,9 @@ retention:
     agent-commands: 30d
     # Each host's presence changes (ADR 0056): the host page's history, utilisation and reconnects.
     presence-changes: 90d
+    # How each laptop is doing (ADR 0107): a row a day, and each health measurement.
+    health-days: 90d
+    gpu-health: 90d
     # Our test jobs once they're over (ADR 0093); what says a session's job ran is kept as long as what it did each minute.
     test-jobs: 180d
     # How each session was matched; setup's measurements; what each person was told; durable events once delivered;

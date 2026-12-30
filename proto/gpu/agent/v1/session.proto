@@ -393,6 +393,8 @@ enum OfferDeclineReason {
   // WSL is on mirrored networking, which the sandbox's network rules weren't
   // built for; it takes no session until its owner changes it back.
   OFFER_DECLINE_REASON_MIRRORED_NETWORK = 9;
+  // One of the laptop's own checks fails (ADR 0107): no job until it passes.
+  OFFER_DECLINE_REASON_CHECK_FAILED = 10;
 }
 
 // Agent to control plane: the answer to an Offer. Acked.
@@ -602,6 +604,10 @@ message UsageReport {
   int64 printed_lines = 11;
   // How many of the job's new connections the fair-use limit dropped.
   int64 connections_dropped = 12;
+  // Mean power the session's GPUs drew over the minute, added up, in watts,
+  // for the owner's electricity figures; never billed on. Absent where a GPU
+  // doesn't report it, and from agents older than this field.
+  optional uint32 gpu_power_w = 13;
 }
 
 // Agent to control plane: its runner saw something in a session that an admin

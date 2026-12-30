@@ -41,6 +41,9 @@ class SessionProgress implements SessionStatuses {
     /** The code the agent gives a STOPPED status when the owner took the machine back, with a checkpoint saved. */
     static final String OWNER_RETURNED = "owner_returned";
 
+    /** The code of a STOPPED status after the owner's emergency stop (ADR 0107): nothing was saved on the way out. */
+    static final String OWNER_STOPPED = "owner_stopped";
+
     private static final Logger log = LoggerFactory.getLogger(SessionProgress.class);
     private static final Pattern ERROR_CODE = Pattern.compile("[a-z0-9_]{1,64}");
     private static final int BATCH = 50;
@@ -144,7 +147,11 @@ class SessionProgress implements SessionStatuses {
             case SESSION_STATE_STOPPED ->
                 losses.lost(
                         sessionId,
-                        OWNER_RETURNED.equals(status.getError().getCode()) ? OWNER_RETURNED : "stopped_on_host");
+                        switch (status.getError().getCode()) {
+                            case OWNER_RETURNED -> OWNER_RETURNED;
+                            case OWNER_STOPPED -> OWNER_STOPPED;
+                            default -> "stopped_on_host";
+                        });
             default -> {
                 // PREPARING changes nothing here.
             }

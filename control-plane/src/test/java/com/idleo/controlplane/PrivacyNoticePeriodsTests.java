@@ -50,6 +50,10 @@ class PrivacyNoticePeriodsTests {
             promise("(its settings and input links), 30 days", setting("retention.periods.agent-commands")),
             promise("matched to a machine, a year", setting("retention.periods.offers")),
             promise("when each was online, 90 days", setting("retention.periods.presence-changes")),
+            promise(
+                    "and each speed measurement, 90 days",
+                    setting("retention.periods.health-days"),
+                    setting("retention.periods.gpu-health")),
             promise("the self-tests you asked for 30 days", setting("retention.periods.self-test-runs")),
             promise("the results of self-tests 60 days", setting("retention.periods.self-test-results")),
             promise("what setup measured, a year", setting("retention.periods.install-events")),

@@ -133,6 +133,14 @@ class BillingPersonalData implements PersonalData {
                                 "select state_code, gstin, business_name, updated_at from billing.billing_details"
                                         + " where user_id = :user",
                                 params)),
+                new Part(
+                        "hosting",
+                        "electricityPrice",
+                        rows.one(
+                                jdbc,
+                                "select paise_per_kwh, currency, updated_at from billing.electricity_prices"
+                                        + " where user_id = :user",
+                                params)),
                 new Part("money", "invoices", rows.list(jdbc, """
                                 select number, kind, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise,
                                        issued_at, document
@@ -237,6 +245,9 @@ class BillingPersonalData implements PersonalData {
         // Invoices stay whole: the law keeps them (legal.retention.money-records). Billing details go; a refund's
         // own words go, its amounts and Razorpay's ids stay.
         jdbc.sql("delete from billing.billing_details where user_id = :user")
+                .param("user", userId)
+                .update();
+        jdbc.sql("delete from billing.electricity_prices where user_id = :user")
                 .param("user", userId)
                 .update();
         jdbc.sql("update billing.credit_refunds set note = null where user_id = :user")

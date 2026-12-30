@@ -49,4 +49,13 @@ class HostsRetention {
                         .param("before", Timestamp.from(now.minus(periods.of("self-test-runs"))))
                         .update());
     }
+
+    @Bean
+    RetentionRule gpuHealthRule(JdbcClient jdbc, RetentionPeriods periods) {
+        return RetentionRule.of(
+                "gpu-health",
+                now -> jdbc.sql("delete from hosts.gpu_health where measured_at < :before")
+                        .param("before", java.sql.Timestamp.from(now.minus(periods.of("gpu-health"))))
+                        .update());
+    }
 }

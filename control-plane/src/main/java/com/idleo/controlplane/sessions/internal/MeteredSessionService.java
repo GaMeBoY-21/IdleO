@@ -92,6 +92,20 @@ class MeteredSessionService implements MeteredSessions {
     }
 
     @Override
+    public List<UUID> ranOn(Collection<UUID> hostIds, Instant since) {
+        return hostIds.isEmpty()
+                ? List.of()
+                : jdbc.sql("""
+                                select distinct session_id from sessions.attempts
+                                where host_id in (:hostIds) and (ended_at is null or ended_at >= :since)
+                                """)
+                        .param("hostIds", hostIds)
+                        .param("since", Timestamp.from(since))
+                        .query(UUID.class)
+                        .list();
+    }
+
+    @Override
     public Map<UUID, Map<Integer, UUID>> hostsByAttempt(Collection<UUID> sessionIds) {
         var hosts = new HashMap<UUID, Map<Integer, UUID>>();
         if (!sessionIds.isEmpty()) {

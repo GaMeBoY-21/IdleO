@@ -3,10 +3,16 @@ package com.idleo.controlplane.billing.internal;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.billing.EarningDetails;
+import com.idleo.controlplane.billing.SessionCharges;
+import com.idleo.controlplane.billing.TaxTaken;
 import com.idleo.controlplane.hosts.HostOwners;
+import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.KeyScope;
 import com.idleo.controlplane.identity.NeedsKeyScope;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -18,9 +24,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -43,6 +53,9 @@ class OwnerEarningsController {
     private final Clock clock;
 
     private final AccountProfiles profiles;
+    private final Electricity electricity;
+    private final TaxTaken tax;
+    private final SessionCharges charges;
 
     OwnerEarningsController(
             HostOwners owners,
@@ -51,7 +64,13 @@ class OwnerEarningsController {
             PayoutHoldService holds,
             Clawbacks clawbacks,
             Clock clock,
-            AccountProfiles profiles) {
+            AccountProfiles profiles,
+            Electricity electricity,
+            TaxTaken tax,
+            SessionCharges charges) {
+        this.electricity = electricity;
+        this.tax = tax;
+        this.charges = charges;
         this.profiles = profiles;
         this.clawbacks = clawbacks;
         this.owners = owners;
@@ -92,6 +111,7 @@ class OwnerEarningsController {
             long amountPaise,
             UUID sessionId,
             boolean payoutHeld,
+            @Nullable Long electricityPaise,
             Instant createdAt) {}
 
     record EarningsPage(
@@ -120,7 +140,56 @@ class OwnerEarningsController {
             long todayPaise,
             long monthPaise,
             EarningsMinutes rented,
-            List<EarningsBusyDay> busy) {}
+            List<EarningsBusyDay> busy,
+            RunningCosts costs) {}
+
+    /**
+     * One period's line (ADR 0107): what renters paid for these laptops, our share of it, what that left as earnings, the
+     * tax deducted on payouts made in the period, electricity (an estimate, null without a price) and what's left.
+     * {@code wattHours} is the electricity used in {@code minutes} of work, {@code assumedMinutes} of which didn't say
+     * the GPU's power.
+     */
+    record TakeHome(
+            long renterPaidPaise,
+            long feePaise,
+            long earnedPaise,
+            long taxPaise,
+            @Nullable Long electricityPaise,
+            long leftPaise,
+            long wattHours,
+            long minutes,
+            long assumedMinutes) {}
+
+    /**
+     * @param pricePaisePerKwh the price a unit the figures use; null when we have none to suggest and the owner set none
+     * @param suggested it is our suggestion, not the owner's own
+     * @param restWatts what the rest of the laptop is taken to draw, and {@code assumedGpuWatts} a GPU that didn't say
+     * @param commissionPercent our share of what renters pay
+     */
+    record RunningCosts(
+            @Nullable Long pricePaisePerKwh,
+            boolean suggested,
+            int restWatts,
+            int assumedGpuWatts,
+            int commissionPercent,
+            TakeHome today,
+            TakeHome week,
+            TakeHome month) {}
+
+    record ElectricityRequest(
+            @Min(0) @Max(Electricity.MOST_PER_KWH) long pricePaisePerKwh) {}
+
+    /** The price the owner pays for a unit of electricity, in their currency's minor unit; theirs to change. */
+    @BrowserSignInOnly
+    @PutMapping("/v1/earnings/electricity")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setElectricity(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody ElectricityRequest request) {
+        electricity.set(user.id(), request.pricePaisePerKwh(), currency(user.id()));
+    }
+
+    private String currency(UUID userId) {
+        return profiles.of(userId).currency().getCurrencyCode();
+    }
 
     /** Minutes paid for, less those given back: today, this week from Monday, this month and in all. */
     record EarningsMinutes(long today, long week, long month, long all) {}
@@ -172,11 +241,12 @@ class OwnerEarningsController {
                     0,
                     0,
                     new EarningsMinutes(0, 0, 0, 0),
-                    busy(busyFrom, Map.of()));
+                    busy(busyFrom, Map.of()),
+                    costs(user.id(), List.of(), dayStartsAt, weekStartsAt, monthStartsAt, tomorrow));
         }
         var totals = queries.totals(hostIds);
         var minutes = details.minutes(hostIds, dayStartsAt, weekStartsAt, monthStartsAt);
-        var page = history(hostIds, names, cursor, limit, zone);
+        var page = history(user.id(), hostIds, names, cursor, limit, zone);
         return new OwnerEarnings(
                 totals.values().stream().mapToLong(Long::longValue).sum(),
                 weekStartsAt,
@@ -208,7 +278,54 @@ class OwnerEarningsController {
                 queries.between(hostIds, dayStartsAt, tomorrow),
                 queries.between(hostIds, monthStartsAt, tomorrow),
                 new EarningsMinutes(minutes.today(), minutes.week(), minutes.month(), minutes.all()),
-                busy(busyFrom, details.busy(hostIds, busyFrom.atStartOfDay(zone).toInstant(), zone)));
+                busy(busyFrom, details.busy(hostIds, busyFrom.atStartOfDay(zone).toInstant(), zone)),
+                costs(user.id(), hostIds, dayStartsAt, weekStartsAt, monthStartsAt, tomorrow));
+    }
+
+    private RunningCosts costs(
+            UUID userId, List<UUID> hostIds, Instant today, Instant week, Instant month, Instant to) {
+        var price = electricity.price(userId, currency(userId)).orElse(null);
+        var drawn = hostIds.isEmpty()
+                ? new EarningDetails.DrawnLately(
+                        EarningDetails.Drawn.NOTHING, EarningDetails.Drawn.NOTHING, EarningDetails.Drawn.NOTHING)
+                : details.drawn(hostIds, today, week, month);
+        return new RunningCosts(
+                price == null ? null : price.perKwh(),
+                price != null && price.suggested(),
+                Electricity.REST_OF_LAPTOP_WATTS,
+                Electricity.ASSUMED_GPU_WATTS,
+                charges.commissionPercent(),
+                takeHome(userId, hostIds, today, to, drawn.today(), price),
+                takeHome(userId, hostIds, week, to, drawn.week(), price),
+                takeHome(userId, hostIds, month, to, drawn.month(), price));
+    }
+
+    private TakeHome takeHome(
+            UUID userId,
+            List<UUID> hostIds,
+            Instant from,
+            Instant to,
+            EarningDetails.Drawn drawn,
+            Electricity.@Nullable Price price) {
+        long earned = hostIds.isEmpty() ? 0 : queries.between(hostIds, from, to);
+        long fee = Electricity.fee(earned, charges.commissionPercent());
+        long taken = tax.deducted(userId, from, to);
+        var cost = price == null ? null : Electricity.cost(drawn, price.perKwh());
+        return new TakeHome(
+                earned + fee,
+                fee,
+                earned,
+                taken,
+                cost,
+                earned - taken - (cost == null ? 0 : cost),
+                (Electricity.wattMinutes(drawn) + 30) / 60,
+                drawn.minutes() + drawn.unmeasured(),
+                drawn.unmeasured());
+    }
+
+    private static @Nullable Long electricityFor(
+            EarningDetails.@Nullable Drawn drawn, Electricity.@Nullable Price price) {
+        return drawn == null || price == null ? null : Electricity.cost(drawn, price.perKwh());
     }
 
     private static List<EarningsBusyDay> busy(LocalDate first, Map<LocalDate, EarningDetails.Busy> found) {
@@ -254,11 +371,17 @@ class OwnerEarningsController {
     }
 
     private EarningsPage history(
-            List<UUID> hostIds, Map<UUID, String> names, @Nullable String cursor, int limit, ZoneId zone) {
+            UUID userId, List<UUID> hostIds, Map<UUID, String> names, @Nullable String cursor, int limit, ZoneId zone) {
         var after = cursor == null ? null : LedgerPages.Cursor.decode(cursor);
         var rows = queries.page(hostIds, after, limit + 1);
         var shown = rows.size() > limit ? rows.subList(0, limit) : rows;
         var found = details.of(shown.stream()
+                .map(entry -> new EarningDetails.Key(entry.txnId(), entry.hostId()))
+                .distinct()
+                .toList());
+        var price = electricity.price(userId, currency(userId)).orElse(null);
+        var drawn = details.drawnBySettlement(shown.stream()
+                .filter(entry -> entry.refType().equals(SessionChargeService.CHARGE_REF))
                 .map(entry -> new EarningDetails.Key(entry.txnId(), entry.hostId()))
                 .distinct()
                 .toList());
@@ -292,6 +415,7 @@ class OwnerEarningsController {
                             entry.amountPaise(),
                             entry.refId(),
                             held.contains(entry.refId()),
+                            electricityFor(drawn.get(new EarningDetails.Key(entry.txnId(), entry.hostId())), price),
                             entry.createdAt());
                 })
                 .toList();

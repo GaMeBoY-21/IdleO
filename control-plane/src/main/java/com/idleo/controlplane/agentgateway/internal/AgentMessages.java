@@ -8,6 +8,7 @@ import com.idleo.controlplane.hosts.HostAgentReports.SelfTest;
 import com.idleo.controlplane.hosts.HostAgentReports.SelfTestCheck;
 import com.idleo.controlplane.hosts.HostAgentReports.UpdateOutcome;
 import gpu.agent.v1.AgentGateway.Hello;
+import gpu.agent.v1.Host.GpuHealthReport;
 import gpu.agent.v1.Host.SelfTestProgress;
 import gpu.agent.v1.Host.SelfTestReport;
 import gpu.agent.v1.Host.UpdateResult;
@@ -43,6 +44,7 @@ final class AgentMessages {
     private static final int LEAST_SPEED_SECONDS = 60;
 
     private static final int MAX_SPEED_METHOD = 1_000;
+    private static final int MOST_GFLOPS = 100_000_000;
 
     private AgentMessages() {}
 
@@ -147,6 +149,69 @@ final class AgentMessages {
                 ? null
                 : new HostAgentReports.GpuSpeed(
                         speed.getGpuUuid(), speed.getGflops(), speed.getMethod(), speed.getSeconds());
+    }
+
+    /** A health measurement, or null for one that says nothing usable. */
+    static HostAgentReports.@Nullable GpuHealth health(GpuHealthReport report) {
+        boolean usable = !report.getGpuUuid().isBlank()
+                && report.getGpuUuid().length() <= 100
+                && report.getMethod() > 0
+                && report.getMethod() <= MAX_SPEED_METHOD
+                && report.getSeconds() >= 0
+                && inRange(report.getFirstMinuteGflops(), 0, MOST_GFLOPS)
+                && inRange(report.getSteadyGflops(), 0, MOST_GFLOPS)
+                && inRange(report.getStartTempC(), 0, 200)
+                && inRange(report.getMaxTempC(), 0, 200)
+                && inRange(report.getFirstClockMhz(), 0, 10_000)
+                && inRange(report.getSteadyClockMhz(), 0, 10_000)
+                && report.getDriverVersion().length() <= 40;
+        if (!usable) {
+            return null;
+        }
+        var slowed = java.util.EnumSet.noneOf(HostAgentReports.Slowdown.class);
+        for (var cause : report.getSlowedByList()) {
+            switch (cause) {
+                case SLOWDOWN_CAUSE_HEAT -> slowed.add(HostAgentReports.Slowdown.HEAT);
+                case SLOWDOWN_CAUSE_POWER_LIMIT -> slowed.add(HostAgentReports.Slowdown.POWER_LIMIT);
+                case SLOWDOWN_CAUSE_BATTERY -> slowed.add(HostAgentReports.Slowdown.BATTERY);
+                case SLOWDOWN_CAUSE_OTHER_PROGRAM -> slowed.add(HostAgentReports.Slowdown.OTHER_PROGRAM);
+                default -> {
+                    // A cause added later says nothing to this release.
+                }
+            }
+        }
+        return new HostAgentReports.GpuHealth(
+                report.getGpuUuid(),
+                report.getFirstMinuteGflops(),
+                report.getSteadyGflops(),
+                report.getMethod(),
+                report.getSeconds(),
+                report.getStartTempC(),
+                report.getMaxTempC(),
+                report.getFirstClockMhz(),
+                report.getSteadyClockMhz(),
+                report.hasPowerW() ? watts(report.getPowerW()) : null,
+                report.hasPowerLimitW() ? watts(report.getPowerLimitW()) : null,
+                report.hasDefaultPowerLimitW() ? watts(report.getDefaultPowerLimitW()) : null,
+                slowed,
+                report.getDriverVersion());
+    }
+
+    private static boolean inRange(int value, int least, int most) {
+        return value >= least && value <= most;
+    }
+
+    private static @Nullable Integer watts(int value) {
+        return inRange(value, 1, 2_000) ? value : null;
+    }
+
+    /** The names of the laptop's failing checks: short words only, and no more of them than it has checks. */
+    static java.util.List<String> failedChecks(Heartbeat heartbeat) {
+        return heartbeat.getFailedChecksList().stream()
+                .filter(name -> name.matches("[a-z0-9_]{1,40}"))
+                .distinct()
+                .limit(40)
+                .toList();
     }
 
     /** Why a heartbeat is invalid, or empty if it is valid for a host with these GPUs. */

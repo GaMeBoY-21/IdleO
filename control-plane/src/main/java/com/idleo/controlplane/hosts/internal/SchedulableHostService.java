@@ -66,7 +66,10 @@ class SchedulableHostService implements SchedulableHosts {
                                coalesce(h.test_renter_id, k.renter_id) as test_renter_id, h.owner_user_id, h.listing_id, m.cpu_name, m.cpu_cores, m.memory_mb,
                                m.job_memory_mb, m.disk_mb, m.takes_secrets, m.linux_memory_mb, m.disk_limit_gb, m.takes_pieces, t.upload_kbps, t.download_kbps, v.gflops, v.measured_at,
                                sc.sessions_finished + sc.sessions_lost as sessions_known,
-                               h.paused_at is not null and (h.paused_until is null or h.paused_until > :now) as paused,
+                               (h.paused_at is not null and (h.paused_until is null or h.paused_until > :now))
+                                   or h.emergency_stopped_at is not null
+                                   or (h.maintenance_from <= :now
+                                       and (h.maintenance_until is null or h.maintenance_until > :now)) as paused,
                                coalesce(sc.reliability, 0.5) as reliability, coalesce(sc.bandwidth, 0.5) as bandwidth
                         from hosts.hosts h
                         left join hosts.host_scores sc on sc.host_id = h.id

@@ -19,13 +19,28 @@ public interface HostAgentRequests {
     void resume(UUID hostId);
 
     /**
+     * The emergency stop (ADR 0107): no new job until it's turned off again, and whatever runs ends now. Turning it on
+     * twice changes nothing.
+     */
+    void emergencyStop(UUID hostId, boolean stopped);
+
+    /**
      * Removes the host for good, as its owner's Remove does: its certificates are revoked and its stream closes.
      * Refused with {@code host-busy} while it runs a session. Removing a removed host changes nothing.
      */
     void leave(UUID hostId);
 
-    /** Where a host stands: {@code state} is pending, active, paused, suspended or removed. */
-    record Standing(String state, @Nullable Instant pausedUntil) {}
+    /**
+     * Where a host stands: {@code state} is pending, active, paused, suspended or removed. {@code emergencyStopped} and
+     * the maintenance its owner planned (ADR 0107), from a time until another or until they end it, are beside it.
+     */
+    record Standing(
+            String state,
+            @Nullable Instant pausedUntil,
+            boolean emergencyStopped,
+            @Nullable Instant maintenanceFrom,
+            @Nullable Instant maintenanceUntil,
+            @Nullable String healthNote) {}
 
     /** The host's standing now; empty for a host that doesn't exist. */
     Optional<Standing> standing(UUID hostId);
