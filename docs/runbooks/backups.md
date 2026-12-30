@@ -48,6 +48,10 @@ It checks that every ledger transaction balances, all debits equal all credits, 
 
 **To reopen on the restored database** (both instances and their disks gone, or the data wrong throughout): "Reopening on the backups", below.
 
+## What a restore undoes
+
+Everything after the moment restored to is as if it never happened. After losing the database or the server that is at most the last 30 seconds or so. After rewinding past a mistake it is everything since the moment chosen, and some of it matters for safety: API keys and laptop certificates revoked, accounts suspended or signed out everywhere, passkeys and saved secrets removed, messages deleted. Erasures are put back by `reapply-erasures`, and the retention rules run again by themselves; the rest is done by hand. The list of what admins and owners did is the audit log: read it from the live database before reopening, or from its copy in the audit bucket (audit-chain.md), and repeat what still stands.
+
 ## Reopening on the backups
 
 When `idleo-database` itself is lost: both instances and their disks gone, or its data wrong throughout. `ops/backup/reopen.sh` makes it again from the backups, as the chart makes it, and checks it before anything writes. Nothing is lost but what was committed since the last archived WAL segment, at most 30 seconds' worth.

@@ -441,3 +441,29 @@ Each rule is one scheduled job (`RetentionRule`), idempotent, run daily under an
 | `image-scans` | What a check found for a digest, with its files' hashes, once no renter's image names it | 30 days | `retention.periods.image-scans` |
 
 Not deleted yet, by decision (ADR 0037): money records and the audit log (`legal.retention.money-records` and `legal.retention.audit-log`, 8 years, LEGAL(confirm)): both are append-only by design, and the first of them reaches its period in 2034; how to delete them then, keeping the ledger balanced and the log trustworthy, is a later decision. Backups delete themselves after `legal.retention.backups` (`ops/backup/`). Valkey's keys expire on their own.
+
+## What we promise, and what proves it
+
+The pilot's privacy notice (docs/site/legal/in/privacy.md) against the settings and their proof. `PrivacyNoticePeriodsTests` fails when a period in the notice and its setting differ, when the notice states a period with no setting behind it, or when a retention setting is neither in the notice nor named as not listed. "Moved clock" is `RetentionOnAMovedClockTests`: a row is kept a day short of its period and gone a day past it.
+
+| Promised | Set | Proved by |
+| --- | --- | --- |
+| Account details while the account is open; deleted 7 days after asking | `legal.erasure.waiting-period` | `ErasureTests` |
+| An unfinished upload a day; an upload 30 days after its last use | `sessions.uploads.pending-ttl`, `ready-ttl` | `UploadApiTests` |
+| Checkpoints 7 days, results and logs 30 days after the session ends | `retention.periods.checkpoints`, `outputs` | `SessionFilesRetentionTests` |
+| A registry token 30 days; an image's record 180 days | `legal.retention.registry-tokens`, `retention.periods.images` | moved clock |
+| Usage each minute 90 days; a settled case a year; a pair of accounts a year | `legal.retention.behaviour`, `abuse-reviews`, `retention.periods.paired-rentals` | moved clock, `AbuseReviewTests` |
+| What a machine was sent 30 days; how a session was matched a year | `retention.periods.agent-commands`, `offers` | moved clock |
+| When each machine was online 90 days; self-tests asked for 30 days, results 60; setup's measurements a year; a link 7 days after it runs out | `retention.periods.presence-changes`, `self-test-runs`, `self-test-results`, `install-events`, `host-links` | moved clock |
+| The security log and who looked at your data, a year | `legal.retention.security-events` | moved clock, `SecurityLogTests` |
+| A sign-in code's record 2 days; a device sign-in 7 days; tries at a code a day | `retention.periods.email-codes`, `phone-code-requests`, `cli-logins`, `activation-attempts` | moved clock |
+| Notices a year; support messages a year after resolved; a wait for a GPU 30 days | `retention.periods.notifications`, `legal.retention.support-tickets`, `retention.periods.gpu-waits` | moved clock |
+| Conversations 2 years after their last message; a deleted message's words 30 days | `retention.periods.message-threads`, `message-deleted-words` | `MessagingTests`, `MessagingConversationTests`, moved clock |
+| A copy of your data 7 days, asked for once a day | `privacy.export-keep`, `export-every` | `ExportTests` |
+| A complaint acknowledged within 24 hours, resolved within 15 days | at once by email; `legal.support.response-due` | `SupportTests` |
+| Server logs 180 days | `infra/server/keep-logs.py`; the API's audit log, k3s's `audit-log-maxage` | `scripts/checks/deploy.sh` step 9 on a moved date, `check-server.sh` on the server; k3s's own rotation isn't ours to test |
+| Grafana Cloud keeps logs and measurements 14 days | its free plan (docs/runbooks/monitoring.md) | the provider's; nothing of ours deletes them |
+| Money and admin records 8 years | `legal.retention.money-records`, `audit-log`; the audit copies' R2 lock | nothing deletes them yet (first due 2034); `AuditChainTests` and the database's triggers hold them append-only |
+| Database backups 30 days | `legal.retention.backups`, the chart's `database.backups.retention` | the setting; Barman deletes. **It keeps the last base backup older than the window too**, so the oldest can be 31 days old |
+
+**Valkey** holds nothing to promise about: every key that names a person or a laptop expires (seconds for presence and typing, an hour for telemetry, 25 hours for "active today", a rate limit's window), and it writes nothing to disk. **R2** holds what the rows above delete, the backups, the audit log's copies (locked 8 years) and, under `erasures/`, the ids and times of erased accounts, kept for good so a restore can't bring anyone back. **A restored backup** brings back whatever was deleted after the moment it's restored to: the retention rules delete it again two minutes after the control plane starts, `reapply-erasures` erases erased accounts again before anyone uses the database, and what people and admins did by hand since is listed in backups.md, "What a restore undoes".
