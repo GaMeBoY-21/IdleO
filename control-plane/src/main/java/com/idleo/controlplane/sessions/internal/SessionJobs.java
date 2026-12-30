@@ -101,6 +101,10 @@ class SessionJobs {
                                 .setName(file.storedPath())
                                 .setSizeBytes(file.sizeBytes())
                                 .setSlot(named.name())
+                                .setPieceBytes(
+                                        named.upload().inPieces()
+                                                ? named.upload().pieceBytes()
+                                                : 0)
                                 .build()))
                 .toList();
     }

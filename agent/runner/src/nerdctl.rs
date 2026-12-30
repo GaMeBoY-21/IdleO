@@ -1015,6 +1015,7 @@ impl Machine for Nerdctl {
                 development: Self::development(),
                 blocklist_version: self.blocklist.get().version().to_owned(),
                 takes_secrets: true,
+                takes_pieces: true,
                 memory_mb: std::fs::read_to_string("/proc/meminfo")
                     .ok()
                     .as_deref()

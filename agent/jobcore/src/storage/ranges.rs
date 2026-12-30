@@ -15,7 +15,7 @@ use reqwest::header::{CONTENT_RANGE, ETAG, HeaderValue, IF_MATCH, RANGE};
 use reqwest::{Response, StatusCode};
 use rusty_s3::actions::S3Action;
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncSeekExt, AsyncWriteExt};
+use tokio::io::{AsyncSeekExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio::time::Instant;
@@ -120,6 +120,51 @@ pub(super) async fn download(
             Err(error)
         }
     }
+}
+
+/// The object at `key`, read into memory with the same patience as a download, for a piece of a file (ADR 0104): `None`
+/// for an object that isn't exactly `length` bytes.
+pub(super) async fn piece(
+    requests: Requests,
+    downloads: Downloads,
+    key: &str,
+    length: u64,
+    pause: Duration,
+) -> Result<Option<Vec<u8>>, StorageError> {
+    let unused: Arc<Path> = PathBuf::new().into();
+    let fetch = Fetch { requests, downloads, key: key.into(), part: unused, began: Instant::now(), pause };
+    let Some(end) = length.checked_sub(1) else { return Ok(None) };
+    let mut body = Vec::with_capacity(usize::try_from(length).unwrap_or(0));
+    let (mut at, mut tries, mut object) = (0, 0, None);
+    while at <= end {
+        let permit = fetch.downloads.permit().await;
+        let (response, described) = match fetch.ask(at, end, object.as_ref()).await {
+            Ok(Some(answer)) => answer,
+            Ok(None) => return Ok(None),
+            Err(Short::Final(error)) => return Err(error),
+            Err(Short::Again(why)) => {
+                drop(permit);
+                fetch.pause_or_give_up(&why, &mut tries).await?;
+                continue;
+            }
+        };
+        if described.size != length {
+            return Ok(None);
+        }
+        object = Some(described);
+        let before = at;
+        let outcome = fetch.receive(response, &mut body, &mut at, end).await;
+        drop(permit);
+        if at > before {
+            tries = 0;
+        }
+        match outcome {
+            Ok(()) => {}
+            Err(Short::Final(error)) => return Err(error),
+            Err(Short::Again(why)) => fetch.pause_or_give_up(&why, &mut tries).await?,
+        }
+    }
+    Ok(Some(body))
 }
 
 /// Where a download is written until it's whole: in the same folder, under a name no object's file can have (`~` is in no
@@ -284,10 +329,10 @@ impl Fetch {
 
     /// Writes what a request for `..=end` brings, moving `at` past every byte written. An answer that ends cleanly
     /// before `end`, or goes past it, isn't the part asked for; one that breaks off is asked for again from `at`.
-    async fn receive(
+    async fn receive<W: AsyncWrite + Unpin + Send>(
         &self,
         mut response: Response,
-        file: &mut tokio::fs::File,
+        file: &mut W,
         at: &mut u64,
         end: u64,
     ) -> Result<(), Short> {

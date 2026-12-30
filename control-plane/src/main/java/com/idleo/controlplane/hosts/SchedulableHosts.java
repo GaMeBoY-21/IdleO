@@ -67,6 +67,7 @@ public interface SchedulableHosts {
      * @param takesSecrets whether its app gives a job the renter's secrets (ADR 0088)
      * @param linuxMemoryMb the memory its jobs' Linux side has; null from an app too old to say
      * @param diskLimitGb the most disk its owner lets that side use; null from an app too old to say
+     * @param takesPieces whether its app copies files while they're uploaded (ADR 0104)
      */
     record Facts(
             @Nullable String cpu,
@@ -82,11 +83,12 @@ public interface SchedulableHosts {
             String reliability,
             boolean takesSecrets,
             @Nullable Integer linuxMemoryMb,
-            @Nullable Integer diskLimitGb) {
+            @Nullable Integer diskLimitGb,
+            boolean takesPieces) {
 
         /** A laptop that has reported nothing and has no history. */
         public static final Facts NONE =
-                new Facts(null, null, null, null, null, null, null, null, null, null, "new", false, null, null);
+                new Facts(null, null, null, null, null, null, null, null, null, null, "new", false, null, null, false);
     }
 
     /**

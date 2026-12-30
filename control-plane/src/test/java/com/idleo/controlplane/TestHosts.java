@@ -88,6 +88,18 @@ public final class TestHosts {
         return host;
     }
 
+    /** A host as {@link #ready}'s, whose app copies a job's files while they're still uploaded (ADR 0104). */
+    public static ConnectedHost readyTakingPieces(MockMvc mvc, int grpcPort, JdbcTemplate jdbc, int pricePaisePerMin)
+            throws Exception {
+        var hello = TestAgent.hello("0.1.0", TestAgent.GPU_A).toBuilder();
+        hello.getHelloBuilder()
+                .setMachine(gpu.agent.v1.Telemetry.MachineInfo.newBuilder().setTakesInputPieces(true));
+        var host = open(TestAgent.enrol(mvc, grpcPort), grpcPort, hello.build(), TestAgent.GPU_A);
+        list(mvc, host.agent(), pricePaisePerMin, 85);
+        jdbc.update("update hosts.hosts set status = 'active' where id = ?", host.id());
+        return host;
+    }
+
     /** Enrols a host, opens its stream with Hello for {@code gpuUuids}, and waits for Welcome. */
     public static ConnectedHost connect(MockMvc mvc, int grpcPort, String... gpuUuids) throws Exception {
         return open(TestAgent.enrol(mvc, grpcPort), grpcPort, "0.1.0", gpuUuids);
@@ -130,9 +142,16 @@ public final class TestHosts {
 
     private static ConnectedHost open(TestAgent agent, int grpcPort, String agentVersion, String... gpuUuids)
             throws InterruptedException {
+        var hello = TestAgent.hello(agentVersion, gpuUuids.length == 0 ? new String[] {TestAgent.GPU_A} : gpuUuids);
+        return open(agent, grpcPort, hello, gpuUuids);
+    }
+
+    private static ConnectedHost open(
+            TestAgent agent, int grpcPort, gpu.agent.v1.AgentGateway.OpenStreamRequest hello, String... gpuUuids)
+            throws InterruptedException {
         var channel = agent.channel(grpcPort);
         var stream = TestAgent.open(channel);
-        stream.send(TestAgent.hello(agentVersion, gpuUuids.length == 0 ? new String[] {TestAgent.GPU_A} : gpuUuids));
+        stream.send(hello);
         var welcome = stream.next(Duration.ofSeconds(5));
         assertThat(welcome.hasWelcome()).as("Welcome").isTrue();
         var gpu = gpuUuids.length == 0 ? TestAgent.GPU_A : gpuUuids[0];

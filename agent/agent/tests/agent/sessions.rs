@@ -28,6 +28,7 @@ pub(crate) fn start_session(session_id: Uuid, command_id: &str, lease_ttl: i64) 
     OpenStreamResponse {
         message_id: Uuid::now_v7().to_string(),
         body: Some(ServerBody::StartSession(StartSession {
+            pieces: Vec::new(),
             session_id: session_id.to_string(),
             command_id: command_id.to_owned(),
             attempt: 1,

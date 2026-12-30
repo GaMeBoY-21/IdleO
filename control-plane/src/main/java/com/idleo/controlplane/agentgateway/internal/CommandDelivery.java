@@ -183,7 +183,10 @@ class CommandDelivery implements ValkeyHints.Listener {
         }
         return start
                 ? message.toBuilder()
-                        .setStartSession(message.getStartSession().toBuilder().setCredentials(minted.get()))
+                        .setStartSession(message.getStartSession().toBuilder()
+                                .setCredentials(minted.get())
+                                .clearPieces()
+                                .addAllPieces(credentials.getObject().pieces(message.getStartSession())))
                         .build()
                 : message.toBuilder()
                         .setRefreshCredentials(

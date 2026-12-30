@@ -15,13 +15,14 @@ import org.jspecify.annotations.Nullable;
  * @param memoryMb the least memory its container needs; it gets what the laptop {@link #lends}, up to its template's most
  * @param cudaNeeded the CUDA version a renter's own image needs (ADR 0042); null when any driver runs it
  * @param secrets the job names secrets (ADR 0088), which only a laptop whose app gives them can run
+ * @param pieces an input is kept in pieces (ADR 0104), which only a laptop whose app copies them can run
  */
 public record GpuNeeds(
-        int vramMb, int diskMb, int memoryMb, @Nullable String cudaNeeded, boolean secrets) {
+        int vramMb, int diskMb, int memoryMb, @Nullable String cudaNeeded, boolean secrets, boolean pieces) {
 
-    /** A job that names no secret. */
+    /** A job that names no secret and reads no upload kept in pieces. */
     public GpuNeeds(int vramMb, int diskMb, int memoryMb, @Nullable String cudaNeeded) {
-        this(vramMb, diskMb, memoryMb, cudaNeeded, false);
+        this(vramMb, diskMb, memoryMb, cudaNeeded, false, false);
     }
 
     /** What Linux and the job runner keep for themselves of the Linux side's memory, in MB. */
@@ -51,7 +52,8 @@ public record GpuNeeds(
         MEMORY("memory", "it lends jobs too little memory"),
         DISK("disk", "it has too little disk free"),
         DRIVER("driver", "its GPU driver is too old"),
-        APP("app", "its IdleO app is too old to give a job secrets");
+        APP("app", "its IdleO app is too old to give a job secrets"),
+        APP_PIECES("app", "its IdleO app is too old to copy files while they upload");
 
         private final String code;
         private final String words;
@@ -77,7 +79,8 @@ public record GpuNeeds(
                 checked.diskNeededMb(),
                 checked.template().minMemoryMb(),
                 checked.image() == null ? null : checked.image().cudaNeeded(),
-                !checked.secrets().isEmpty());
+                !checked.secrets().isEmpty(),
+                checked.inPieces());
     }
 
     /**
@@ -103,6 +106,9 @@ public record GpuNeeds(
         }
         if (secrets && !facts.takesSecrets()) {
             missing.add(Missing.APP);
+        }
+        if (pieces && !facts.takesPieces()) {
+            missing.add(Missing.APP_PIECES);
         }
         return missing;
     }

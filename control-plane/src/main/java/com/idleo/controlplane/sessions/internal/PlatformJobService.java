@@ -93,7 +93,8 @@ class PlatformJobService implements PlatformJobs {
                         account,
                         job.key().toString(),
                         job.folder(),
-                        List.of(new UploadService.FileSpec(PROGRAM, content.length)))
+                        List.of(new UploadService.FileSpec(PROGRAM, content.length)),
+                        false)
                 .upload();
         if (upload.status() == UploadStore.Status.PENDING) {
             storage.write(files.files(upload.id()).getFirst().objectKey(), content);

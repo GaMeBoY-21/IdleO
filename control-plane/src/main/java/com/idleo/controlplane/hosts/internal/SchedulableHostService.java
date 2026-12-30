@@ -64,7 +64,7 @@ class SchedulableHostService implements SchedulableHosts {
                         select distinct on (h.id) h.id, h.country, l.price_per_hour, l.currency, h.gpu_temp_cap_c, g.gpu_uuid,
                                g.vram_mb, g.model, g.driver_version, g.cuda_driver_version, h.keep_free_gb,
                                coalesce(h.test_renter_id, k.renter_id) as test_renter_id, h.owner_user_id, h.listing_id, m.cpu_name, m.cpu_cores, m.memory_mb,
-                               m.job_memory_mb, m.disk_mb, m.takes_secrets, m.linux_memory_mb, m.disk_limit_gb, t.upload_kbps, t.download_kbps, v.gflops, v.measured_at,
+                               m.job_memory_mb, m.disk_mb, m.takes_secrets, m.linux_memory_mb, m.disk_limit_gb, m.takes_pieces, t.upload_kbps, t.download_kbps, v.gflops, v.measured_at,
                                sc.sessions_finished + sc.sessions_lost as sessions_known,
                                h.paused_at is not null and (h.paused_until is null or h.paused_until > :now) as paused,
                                coalesce(sc.reliability, 0.5) as reliability, coalesce(sc.bandwidth, 0.5) as bandwidth
@@ -123,7 +123,8 @@ class SchedulableHostService implements SchedulableHosts {
                         .toLowerCase(Locale.ROOT),
                 rs.getBoolean("takes_secrets"),
                 rs.getObject("linux_memory_mb", Integer.class),
-                rs.getObject("disk_limit_gb", Integer.class));
+                rs.getObject("disk_limit_gb", Integer.class),
+                rs.getBoolean("takes_pieces"));
     }
 
     @Override

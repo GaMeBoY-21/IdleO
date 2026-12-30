@@ -1,9 +1,11 @@
 package com.idleo.controlplane.agentgateway;
 
 import gpu.agent.v1.Session.Credentials;
+import gpu.agent.v1.Session.FilePieces;
 import gpu.agent.v1.Session.RefreshCredentials;
 import gpu.agent.v1.Session.StartSession;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,6 +22,12 @@ public interface SessionCredentials {
      * command stays queued and is tried again.
      */
     Optional<Credentials> mint(UUID hostId, StartSession start);
+
+    /**
+     * The pieces of {@code start}'s inputs that are in storage as it's sent (ADR 0104), filled in at each delivery: a
+     * resend names those that have landed since.
+     */
+    List<FilePieces> pieces(StartSession start);
 
     /** {@code start} went down the host's stream at {@code sentAt}: from then on, the agent may hold a lease. */
     void delivered(UUID hostId, StartSession start, Instant sentAt);

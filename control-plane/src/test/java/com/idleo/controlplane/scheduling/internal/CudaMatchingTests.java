@@ -62,7 +62,8 @@ class CudaMatchingTests {
                     host == newer);
         }
 
-        assertThat(free(new GpuNeeds(1024, 0, 0, null, true), older, newer)).containsExactly(newer.id());
+        assertThat(free(new GpuNeeds(1024, 0, 0, null, true, false), older, newer))
+                .containsExactly(newer.id());
         assertThat(free(new GpuNeeds(1024, 0, 0, null), older, newer))
                 .containsExactlyInAnyOrder(older.id(), newer.id());
     }

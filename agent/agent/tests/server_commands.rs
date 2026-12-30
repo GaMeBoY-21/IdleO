@@ -23,6 +23,7 @@ const COMMANDS: &[(&str, &str)] = &[
     ("run_self_test", "the app's own checks"),
     ("update_blocklist", "a list signed by the release key: what a job may not run"),
     ("update_host_minimums", "a list signed by the release key: the oldest Windows and drivers"),
+    ("input_pieces", "more of a job's files to copy into its folder, through its read link, each checked by its hash"),
 ];
 
 /// Every process the app's programs start: the file, and what names the program.

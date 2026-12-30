@@ -90,7 +90,8 @@ class CandidateFinder {
                         request.diskNeededMb(),
                         request.memoryNeededMb(),
                         request.cudaNeeded(),
-                        request.secrets()),
+                        request.secrets(),
+                        request.pieces()),
                 request.terms(),
                 request.renterId(),
                 blocks.of(request.renterId()));

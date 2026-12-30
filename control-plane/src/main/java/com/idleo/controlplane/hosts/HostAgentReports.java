@@ -130,6 +130,7 @@ public interface HostAgentReports {
      * @param takesSecrets whether its app gives a job the renter's secrets (ADR 0088)
      * @param linuxMemoryMb the memory its jobs' Linux side has
      * @param diskLimitGb the most disk its owner lets that side use
+     * @param takesPieces whether its app copies files while they're uploaded (ADR 0104)
      */
     record Machine(
             @Nullable String cpuName,
@@ -139,7 +140,8 @@ public interface HostAgentReports {
             @Nullable Integer jobMemoryMb,
             boolean takesSecrets,
             @Nullable Integer linuxMemoryMb,
-            @Nullable Integer diskLimitGb) {}
+            @Nullable Integer diskLimitGb,
+            boolean takesPieces) {}
 
     /** One GPU as the agent reports it. */
     record ReportedGpu(

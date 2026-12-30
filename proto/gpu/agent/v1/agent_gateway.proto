@@ -104,6 +104,8 @@ message OpenStreamResponse {
     // A newer list of the oldest Windows and NVIDIA drivers a host may have,
     // signed with the release key. Acked.
     UpdateHostMinimums update_host_minimums = 22;
+    // Pieces of a preparing attempt's inputs that are now in storage. Acked.
+    InputPieces input_pieces = 23;
   }
 }
 

@@ -156,10 +156,12 @@ impl Harness {
                     name: name.clone(),
                     size_bytes: i64::try_from(body.len()).unwrap(),
                     slot: "data".to_owned(),
+                    piece_bytes: 0,
                 }
             })
             .collect();
         Start {
+            pieces: Vec::new(),
             session: session.to_owned(),
             attempt,
             spec: Spec {

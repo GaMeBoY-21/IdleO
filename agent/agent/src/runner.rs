@@ -18,11 +18,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use agent_proto::v1::{CheckpointRef, Credentials, InputRef, SessionSpec, SessionState};
+use agent_proto::v1::{CheckpointRef, Credentials, FilePieces, InputRef, SessionSpec, SessionState};
 use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
 use crate::logs::{LogEvent, LogWriter};
+use crate::staging::Arrivals;
 use crate::storage::ObjectStore;
 
 /// A stop, as the supervisor asks a runner for it.
@@ -64,6 +65,8 @@ pub struct Job {
     pub logs: LogWriter,
     /// Every uploaded input file to stage, for a runner that stages them itself ([`SessionRunner::stages_inputs`]).
     pub input_refs: Vec<InputRef>,
+    /// The pieces of its inputs known to be in storage (ADR 0104), which grow as more land.
+    pub arrivals: Arrivals,
     /// The attempt's raw storage grants, for a runner that holds them elsewhere (the container runner passes them to
     /// `idleo-runner`, which keeps them in memory only). Never printed.
     pub credentials: Option<Credentials>,
@@ -160,6 +163,16 @@ pub trait SessionRunner: Send + Sync {
     fn takes_secrets(&self) -> bool {
         false
     }
+
+    /// Whether it runs a job whose inputs are kept in pieces, as they land (ADR 0104): the supervisor's own staging
+    /// does, so a runner that stages inputs itself says so itself. The control plane sends such a job only to an agent
+    /// that says so in its Hello.
+    fn takes_pieces(&self) -> bool {
+        !self.stages_inputs()
+    }
+
+    /// More pieces of an attempt's inputs are in storage, for a runner that stages them itself.
+    fn pieces(&self, _session_id: Uuid, _attempt: i32, _files: &[FilePieces]) {}
 
     /// The memory the jobs' Linux has, in MB, when it's known: less than the laptop's, and all a job can be given.
     fn linux_memory_mb(&self) -> Option<u64> {

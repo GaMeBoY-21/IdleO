@@ -19,7 +19,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_proto::v1::{Credentials, SessionState};
+use agent_proto::v1::{Credentials, FilePieces, SessionState};
 use jobcore::link::{Link, RunnerEvent};
 use jobcore::logs::LogEvent;
 use jobcore::protocol::{
@@ -268,6 +268,7 @@ impl ContainerRunner {
                 read: credentials.read_grant.as_ref().map(GrantWire::from_message),
             },
             resume_from: job.resume_from.as_ref().map(|from| ResumeFrom { prefix: from.prefix.clone(), seq: from.seq }),
+            pieces: job.arrivals.all().iter().map(Into::into).collect(),
             inputs: job
                 .input_refs
                 .iter()
@@ -276,6 +277,7 @@ impl ContainerRunner {
                     name: input.name.clone(),
                     size_bytes: input.size_bytes,
                     slot: input.slot.clone(),
+                    piece_bytes: input.piece_bytes,
                 })
                 .collect(),
             lease_ttl_secs: u32::try_from(job.lease_ttl.as_secs()).unwrap_or(u32::MAX),
@@ -646,6 +648,12 @@ impl SessionRunner for ContainerRunner {
                 let _ = reports.send(Report::Failed { code: code::RUNNER_FAILED.to_owned(), message, exit_code: None });
                 return;
             }
+            let in_pieces = start.inputs.iter().any(|input| input.piece_bytes > 0);
+            if in_pieces && !this.hello().await.is_ok_and(|hello| hello.takes_pieces) {
+                let message = "the job runner can't copy files while they upload".to_owned();
+                let _ = reports.send(Report::Failed { code: code::RUNNER_FAILED.to_owned(), message, exit_code: None });
+                return;
+            }
             let (session, attempt) = (job.session_id.to_string(), job.attempt);
             // Listening before the start: no event of the attempt can be missed. And if this future is dropped while the
             // start is in flight, the attempt is stopped as well.
@@ -658,6 +666,11 @@ impl SessionRunner for ContainerRunner {
                 return;
             }
             guard.over = true;
+            // What landed while the start was on its way, which the runner had no attempt to be told of.
+            let landed = job.arrivals.all();
+            if in_pieces && !landed.is_empty() {
+                this.pieces(job.session_id, job.attempt, &landed);
+            }
             follow(this.link.clone(), events, session, attempt, reports, job.stop_requested.clone(), job.fence.clone())
                 .await;
         })
@@ -669,6 +682,18 @@ impl SessionRunner for ContainerRunner {
 
     fn takes_secrets(&self) -> bool {
         true
+    }
+
+    fn takes_pieces(&self) -> bool {
+        true
+    }
+
+    fn pieces(&self, session_id: Uuid, attempt: i32, files: &[FilePieces]) {
+        self.link.notify(Request::Pieces {
+            session: session_id.to_string(),
+            attempt,
+            files: files.iter().map(Into::into).collect(),
+        });
     }
 
     fn linux_memory_mb(&self) -> Option<u64> {
@@ -774,6 +799,8 @@ impl SessionRunner for ContainerRunner {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
+
+    use jobcore::staging::Arrivals;
     use std::time::Duration;
 
     use agent_proto::v1::{SessionSpec, StorageGrant, StoragePermission};
@@ -852,6 +879,7 @@ mod tests {
                                 development: true,
                                 blocklist_version: using.lock().unwrap().clone(),
                                 takes_secrets: takes.load(std::sync::atomic::Ordering::SeqCst),
+                                takes_pieces: true,
                                 memory_mb: 7_900,
                             })),
                             Request::Start(_) => match refusing.lock().unwrap().clone() {
@@ -907,6 +935,7 @@ mod tests {
         let (stop, stop_requested) = watch::channel(None);
         let fence = Fence::new();
         let job = Job {
+            arrivals: Arrivals::default(),
             session_id: Uuid::parse_str(SESSION).unwrap(),
             attempt: 1,
             spec: SessionSpec {
@@ -941,6 +970,7 @@ mod tests {
                 name: "train.jsonl".to_owned(),
                 size_bytes: 8,
                 slot: "data".to_owned(),
+                piece_bytes: 0,
             }],
             credentials: Some(Credentials {
                 attempt_grant: Some(grant(&[&format!("sessions/{SESSION}/attempt-1/")], StoragePermission::ReadWrite)),

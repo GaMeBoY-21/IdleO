@@ -124,7 +124,8 @@ final class AgentMessages {
                 within(machine.getJobMemoryMb(), MAX_MACHINE_MB),
                 machine.getTakesJobSecrets(),
                 within(machine.getLinuxMemoryMb(), MAX_MACHINE_MB),
-                within(machine.getDiskLimitGb(), MAX_DISK_LIMIT_GB));
+                within(machine.getDiskLimitGb(), MAX_DISK_LIMIT_GB),
+                machine.getTakesInputPieces());
     }
 
     private static @Nullable Integer within(int value, int most) {

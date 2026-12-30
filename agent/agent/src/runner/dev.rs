@@ -542,6 +542,7 @@ mod tests {
         let read_store =
             resume_from.as_ref().map(|from| store(objects, &format!("{}{:08}/", from.prefix, from.seq), false));
         Job {
+            arrivals: crate::staging::Arrivals::default(),
             session_id: session,
             attempt,
             spec: spec(&["--duration", "20s"], Duration::from_secs(5)),

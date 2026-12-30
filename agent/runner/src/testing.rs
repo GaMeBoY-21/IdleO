@@ -272,6 +272,7 @@ impl Machine for FakeMachine {
                 development: self.development.load(Ordering::SeqCst),
                 blocklist_version: self.abuse_blocklist().version().to_owned(),
                 takes_secrets: true,
+                takes_pieces: true,
                 memory_mb: 0,
             }
         })

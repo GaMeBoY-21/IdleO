@@ -63,6 +63,13 @@ final class TestBookings implements AutoCloseable {
         return host;
     }
 
+    /** A host as {@link #host}'s, whose app copies files while they're still uploaded (ADR 0104). */
+    ConnectedHost hostTakingPieces() throws Exception {
+        var host = TestHosts.readyTakingPieces(mvc, grpcPort, jdbc, 2);
+        hosts.add(host);
+        return host;
+    }
+
     TestUser renter() throws Exception {
         return renter(50_000);
     }

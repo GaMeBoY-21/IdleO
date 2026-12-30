@@ -26,8 +26,8 @@ use agent_proto::v1::InputRef;
 use jobcore::lease_clock::LeaseClock;
 use jobcore::logs::{self, LogEvent, LogWriter};
 use jobcore::protocol::{
-    AgentNotes, Answer, Check, Ended, Event, Failure, Frame, HelloAnswer, Outcome, Phase, Refresh, SAVE_OUTPUTS_FOR,
-    SessionInfo, Start, code,
+    AgentNotes, Answer, Check, Ended, Event, Failure, Frame, HelloAnswer, InputPieces, Outcome, Phase, Refresh,
+    SAVE_OUTPUTS_FOR, SessionInfo, Start, code,
 };
 use jobcore::staging;
 use jobcore::storage::ObjectStore;
@@ -82,6 +82,8 @@ pub struct Entry {
     state: Mutex<State>,
     stop: watch::Sender<Option<Asked>>,
     refresh: Mutex<Option<Refresher>>,
+    /// The pieces of its inputs known to be in storage (ADR 0104).
+    arrivals: staging::Arrivals,
 }
 
 struct State {
@@ -96,6 +98,13 @@ struct State {
     /// `max_runtime`, for what an attempt that isn't running yet has left of it: all of it.
     max_runtime: Duration,
     agent: AgentNotes,
+}
+
+/// The pieces a start names, to begin with.
+fn arrivals(pieces: &[InputPieces]) -> staging::Arrivals {
+    let arrivals = staging::Arrivals::default();
+    arrivals.add(&pieces.iter().map(Into::into).collect::<Vec<_>>());
+    arrivals
 }
 
 impl Entry {
@@ -353,6 +362,7 @@ impl Registry {
             }),
             stop,
             refresh: Mutex::new(None),
+            arrivals: arrivals(&start.pieces),
         });
         {
             let mut entries = self.entries();
@@ -426,6 +436,17 @@ impl Registry {
             return Err(Failure::new(code::BAD_REQUEST, "that attempt isn't running"));
         };
         replace(&refresh.grants).map_err(|message| Failure::new(code::BAD_REQUEST, message))
+    }
+
+    /// More of an attempt's inputs are in storage: those it's staging are fetched as they're told. Told of an ended
+    /// attempt, or again of a piece it has, nothing changes.
+    ///
+    /// # Errors
+    /// If there's no such attempt.
+    pub fn pieces(&self, session: &str, attempt: i32, files: &[InputPieces]) -> Result<(), Failure> {
+        let entry = self.entry(session, attempt)?;
+        entry.arrivals.add(&files.iter().map(Into::into).collect::<Vec<_>>());
+        Ok(())
     }
 
     /// Deletes the record of an ended attempt.
@@ -508,6 +529,7 @@ impl Registry {
             Request::Hello => Outcome::Ok(Answer::Hello(self.hello().await)),
             Request::List => Outcome::Ok(Answer::List { sessions: self.list() }),
             Request::Start(start) => done(self.start(*start)),
+            Request::Pieces { session, attempt, files } => done(self.pieces(&session, attempt, &files)),
             Request::Stop { session, attempt, grace_secs, save_outputs } => {
                 done(self.stop(&session, attempt, grace_secs, save_outputs))
             }
@@ -669,6 +691,7 @@ impl Registry {
                 name: file.name.clone(),
                 size_bytes: file.size_bytes,
                 slot: file.slot.clone(),
+                piece_bytes: file.piece_bytes,
             })
             .collect();
         let read_grant = start
@@ -676,7 +699,10 @@ impl Registry {
             .read
             .as_ref()
             .and_then(|wire| jobcore::storage::Grant::from_message(&wire.to_message(), self.clock.now()).ok());
-        if let Err(why) = staging::check_covered(&input_refs, read_grant.as_ref()) {
+        let pieces: Vec<_> = start.pieces.iter().map(Into::into).collect();
+        if let Err(why) = staging::check_covered(&input_refs, read_grant.as_ref())
+            .and_then(|()| staging::check_pieces(&input_refs, &pieces, read_grant.as_ref()))
+        {
             return failed(code::INVALID_INPUT, why);
         }
         if start.resume_from.as_ref().is_some_and(|from| from.prefix.is_empty() || from.seq <= 0)
@@ -716,9 +742,12 @@ impl Registry {
         if let Some(store) = read_store {
             let fetch = async {
                 if !input_refs.is_empty() {
-                    match staging::stage(Arc::clone(store), &input_refs, &scratch.root, log).await {
+                    let staged =
+                        staging::stage(Arc::clone(store), &input_refs, &emitter.entry.arrivals, &scratch.root, log)
+                            .await;
+                    match staged {
                         Ok(folders) => slots = folders.into_keys().collect(),
-                        Err(why) => return Err(failed("input_unavailable", why)),
+                        Err(why) => return Err(failed(why.code(), why.to_string())),
                     }
                 }
                 timings.staging = mark.elapsed();

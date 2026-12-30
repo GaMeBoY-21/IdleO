@@ -239,9 +239,10 @@ message CheckpointRef {
   int32 seq = 2;
 }
 
-// One file of a session's input: one uploaded object, read through
-// Credentials.read_grant. The agent downloads it into the attempt's scratch
-// folder, input/{slot}/{name}, before the job starts, and checks its size.
+// One file of a session's input, read through Credentials.read_grant: one
+// uploaded object, or, when piece_bytes is set, the file's pieces (InputPiece).
+// The agent downloads it into the attempt's scratch folder,
+// input/{slot}/{name}, before the job starts, and checks its size.
 // An upload of a folder is one InputRef per file, all with the same slot.
 message InputRef {
   // The folder the object's name is relative to, for example
@@ -254,7 +255,7 @@ message InputRef {
   // StartSession.input (deprecated), a single segment.
   // Empty is invalid; the receiver rejects the message.
   string name = 2;
-  // The object's size in bytes; a download of any other size is refused.
+  // The file's size in bytes; a download of any other size is refused.
   // Zero is valid: the agent writes an empty file without downloading.
   int64 size_bytes = 3;
   // The template's name for the input this file belongs to, such as
@@ -263,6 +264,55 @@ message InputRef {
   // (deprecated); in StartSession.inputs, empty is invalid and the receiver
   // rejects the message.
   string slot = 4;
+  // Set when the file is kept in pieces (ADR 0104): each holds this many of its
+  // bytes, the last what's left. No object is at prefix + name then; the pieces
+  // are named by StartSession.pieces and InputPieces. Zero for a file kept
+  // whole. Sent only to an agent whose MachineInfo.takes_input_pieces says so.
+  int64 piece_bytes = 5;
+}
+
+// One piece of an input file that is in storage (ADR 0104).
+message InputPiece {
+  // From 1: it holds the file's bytes from (number - 1) * piece_bytes.
+  // Zero is invalid; the receiver rejects the message.
+  uint32 number = 1;
+  // The piece's object, inside the read grant.
+  // Empty is invalid; the receiver rejects the message.
+  string key = 2;
+  // How long the object is; a download of any other length is refused.
+  int64 stored_bytes = 3;
+  // SHA-256 of the file's bytes it holds, before any encoding: 32 bytes. A
+  // piece that doesn't match is fetched again and never reaches the job.
+  bytes sha256 = 4;
+  // How the object holds those bytes: "plain", as they are. The receiver
+  // fails the attempt on one it doesn't know.
+  string encoding = 5;
+}
+
+// Pieces of one input file, named as its InputRef is.
+message FilePieces {
+  // The input's slot. Empty is invalid; the receiver rejects the message.
+  string slot = 1;
+  // The file's name under it. Empty is invalid; the receiver rejects the
+  // message.
+  string name = 2;
+  // Some or all of the pieces of that file that are in storage.
+  repeated InputPiece pieces = 3;
+}
+
+// Pieces of a preparing attempt's inputs that have landed in storage since its
+// StartSession, or, after a reconnect, every one there is. The agent fetches
+// those it doesn't have, and ignores the message for any attempt it isn't
+// preparing.
+message InputPieces {
+  // Empty is invalid; the receiver rejects the message.
+  string session_id = 1;
+  // Zero is invalid; the receiver rejects the message.
+  int32 attempt = 2;
+  // A UUIDv7, as every command's.
+  string command_id = 3;
+  // The pieces, by the file they're of.
+  repeated FilePieces files = 4;
 }
 
 // One session as the agent sees it right now. Shared by Hello and Heartbeat.
@@ -420,6 +470,9 @@ message StartSession {
   // than run a job without what it needs.
   // Zero means the job gets none.
   int32 secret_count = 12;
+  // For the inputs kept in pieces (InputRef.piece_bytes), those in storage as
+  // this is sent: the rest follow in InputPieces as they land.
+  repeated FilePieces pieces = 13;
 }
 
 // Control plane to agent: fresh storage credentials for a running attempt.

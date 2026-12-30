@@ -445,9 +445,10 @@ impl Manager {
         let largest_gpu_vram_mb = gpus.iter().map(|gpu| gpu.vram_mb).max().unwrap_or(0);
         let (outbound, requests) = mpsc::channel(16);
         let takes_job_secrets = self.options.runner.as_ref().is_some_and(|runner| runner.takes_secrets());
+        let takes_input_pieces = self.options.runner.as_ref().is_some_and(|runner| runner.takes_pieces());
         let limits = self.options.host.settings().limits;
         let linux_mb = self.options.runner.as_ref().and_then(|runner| runner.linux_memory_mb());
-        let machine = system::machine(&self.options.data_dir, &limits, linux_mb, takes_job_secrets);
+        let machine = system::machine(&self.options.data_dir, &limits, linux_mb, takes_job_secrets, takes_input_pieces);
         // What the control plane was last told of what may change while we're connected.
         let mut told = (limits.max_memory_percent, limits.max_disk_gb, linux_mb);
         let hello = Hello {
@@ -528,7 +529,7 @@ impl Manager {
                     let now_told = (limits.max_memory_percent, limits.max_disk_gb, linux_mb);
                     let machine = (now_told != told).then(|| {
                         told = now_told;
-                        system::machine(&self.options.data_dir, &limits, linux_mb, takes_job_secrets)
+                        system::machine(&self.options.data_dir, &limits, linux_mb, takes_job_secrets, takes_input_pieces)
                     });
                     let heartbeat = Heartbeat {
                         gpus: self.readings.summarise().into_iter().map(|r| GpuTelemetry {
@@ -628,6 +629,12 @@ impl Manager {
                     Ok(Some(OpenStreamResponse { message_id, body: Some(ServerBody::StartSession(start)) })) => {
                         let received_at = self.options.lease_clock.now();
                         let ack = self.sessions.lock().start(&message_id, start, received_at);
+                        if let Some(ack) = ack {
+                            let _ = outbound.send(ack).await;
+                        }
+                    }
+                    Ok(Some(OpenStreamResponse { message_id, body: Some(ServerBody::InputPieces(landed)) })) => {
+                        let ack = self.sessions.lock().input_pieces(&message_id, &landed);
                         if let Some(ack) = ack {
                             let _ = outbound.send(ack).await;
                         }
@@ -1009,6 +1016,7 @@ fn log_unhandled(message: &OpenStreamResponse) {
         Some(ServerBody::Welcome(_)) => "Welcome",
         Some(ServerBody::Offer(_)) => "Offer",
         Some(ServerBody::StartSession(_)) => "StartSession",
+        Some(ServerBody::InputPieces(_)) => "InputPieces",
         Some(ServerBody::LeaseRenew(_)) => "LeaseRenew",
         Some(ServerBody::StopSession(_)) => "StopSession",
         Some(ServerBody::UpdateAgent(_)) => "UpdateAgent",

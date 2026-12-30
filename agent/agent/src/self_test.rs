@@ -623,6 +623,7 @@ mod tests {
                     development: false,
                     blocklist_version: "2026-10-22".to_owned(),
                     takes_secrets: true,
+                    takes_pieces: true,
                     memory_mb: 7_900,
                 }),
                 checks: vec![

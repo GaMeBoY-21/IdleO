@@ -7,6 +7,7 @@ import com.idleo.controlplane.images.CheckedImages;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import gpu.agent.v1.Session.CheckpointRef;
 import gpu.agent.v1.Session.Credentials;
+import gpu.agent.v1.Session.FilePieces;
 import gpu.agent.v1.Session.JobSecret;
 import gpu.agent.v1.Session.RefreshCredentials;
 import gpu.agent.v1.Session.StartSession;
@@ -14,6 +15,7 @@ import gpu.agent.v1.Session.StoragePermission;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,6 +52,7 @@ class SessionStarts implements SessionCredentials {
     private final Checkpoints checkpoints;
     private final CheckedImages images;
     private final JobSecrets secrets;
+    private final InputArrivals arrivals;
 
     SessionStarts(
             JdbcClient jdbc,
@@ -63,8 +66,10 @@ class SessionStarts implements SessionCredentials {
             LeaseBook leaseBook,
             Checkpoints checkpoints,
             CheckedImages images,
-            JobSecrets secrets) {
+            JobSecrets secrets,
+            InputArrivals arrivals) {
         this.secrets = secrets;
+        this.arrivals = arrivals;
         this.images = images;
         this.jdbc = jdbc;
         this.commands = commands;
@@ -191,6 +196,11 @@ class SessionStarts implements SessionCredentials {
             }
         }
         return null;
+    }
+
+    @Override
+    public List<FilePieces> pieces(StartSession start) {
+        return arrivals.present(UUID.fromString(start.getSessionId()));
     }
 
     @Override

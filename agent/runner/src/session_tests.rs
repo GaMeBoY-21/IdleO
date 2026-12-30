@@ -44,6 +44,7 @@ pub(crate) fn sample_start(attempt: i32) -> Start {
 
 fn start(attempt: i32) -> Start {
     Start {
+        pieces: Vec::new(),
         session: SESSION.to_owned(),
         attempt,
         spec: Spec {
@@ -351,8 +352,13 @@ async fn a_jobs_time_doesnt_include_staging_its_files() {
     let mut short = start(1);
     short.spec.max_runtime_secs = 1;
     short.grants.read = Some(grant(&[upload], false));
-    short.inputs =
-        vec![InputFile { prefix: upload.to_owned(), name: "data.bin".to_owned(), size_bytes: 4, slot: "d".to_owned() }];
+    short.inputs = vec![InputFile {
+        prefix: upload.to_owned(),
+        name: "data.bin".to_owned(),
+        size_bytes: 4,
+        slot: "d".to_owned(),
+        piece_bytes: 0,
+    }];
     rig.registry.start(short).unwrap();
     tokio::time::sleep(Duration::from_millis(1200)).await;
     let preparing = &rig.registry.list()[0];
@@ -683,12 +689,14 @@ async fn inputs_are_staged_into_the_scratch_disk_and_a_checkpoint_comes_down_to_
             name: "config.json".to_owned(),
             size_bytes: 2,
             slot: "model".to_owned(),
+            piece_bytes: 0,
         },
         InputFile {
             prefix: upload.to_owned(),
             name: "weights/w.bin".to_owned(),
             size_bytes: 4,
             slot: "model".to_owned(),
+            piece_bytes: 0,
         },
     ];
     resumed.resume_from = Some(ResumeFrom { prefix: checkpoints, seq: 3 });
@@ -717,6 +725,7 @@ async fn an_input_that_cant_be_staged_or_a_checkpoint_that_isnt_whole_fails_the_
         name: "gone.bin".to_owned(),
         size_bytes: 4,
         slot: "data".to_owned(),
+        piece_bytes: 0,
     }];
     rig.registry.start(missing).unwrap();
     assert_eq!(failed_code(&rig.ended(1).await), "input_unavailable");
@@ -735,6 +744,7 @@ async fn an_input_that_cant_be_staged_or_a_checkpoint_that_isnt_whole_fails_the_
         name: "a".to_owned(),
         size_bytes: 1,
         slot: "data".to_owned(),
+        piece_bytes: 0,
     }];
     rig.registry.start(outside).unwrap();
     assert_eq!(failed_code(&rig.ended(3).await), code::INVALID_INPUT, "an input outside the read grant");

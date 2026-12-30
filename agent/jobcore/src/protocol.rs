@@ -27,6 +27,10 @@ pub mod code {
     pub const IMAGE_PULL_FAILED: &str = "image_pull_failed";
     /// A renter's own image didn't finish downloading within its time limit (ADR 0042): before minute 0, so uncharged.
     pub const IMAGE_PULL_TIMED_OUT: &str = "image_pull_timed_out";
+    /// A job's file couldn't be fetched or written.
+    pub const INPUT_UNAVAILABLE: &str = "input_unavailable";
+    /// A piece of one didn't match what was said of it, however often it was fetched (ADR 0104).
+    pub const INPUT_DAMAGED: &str = "input_damaged";
     /// An input or the resume checkpoint couldn't be staged, or isn't valid.
     pub const INVALID_INPUT: &str = "invalid_input";
     /// The sandbox's network rules aren't loaded, so no job runs.
@@ -142,6 +146,16 @@ pub enum Request {
     List,
     /// Run an attempt.
     Start(Box<Start>),
+    /// More pieces of an attempt's inputs are in storage, or all of them again (ADR 0104). Only a runner that says it
+    /// takes them ([`HelloAnswer::takes_pieces`]) is sent any.
+    Pieces {
+        /// The session.
+        session: String,
+        /// Its attempt.
+        attempt: i32,
+        /// Them, by file.
+        files: Vec<InputPieces>,
+    },
     /// Stop an attempt: SIGTERM, wait up to `grace_secs` for it to save and exit, then SIGKILL.
     Stop {
         /// The session.
@@ -300,6 +314,69 @@ pub struct InputFile {
     pub size_bytes: i64,
     /// The template's name for the input.
     pub slot: String,
+    /// The size of every piece but the last of a file kept in pieces (ADR 0104); 0 for one kept whole.
+    #[serde(default)]
+    pub piece_bytes: i64,
+}
+
+/// Pieces of one input file that are in storage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InputPieces {
+    /// The template's name for the input.
+    pub slot: String,
+    /// The file's path inside it.
+    pub name: String,
+    /// The pieces.
+    pub pieces: Vec<Piece>,
+}
+
+/// One piece of an input file, as the control plane said it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Piece {
+    /// From 1.
+    pub number: u32,
+    /// Its object.
+    pub key: String,
+    /// The object's length.
+    pub stored_bytes: i64,
+    /// Of the file's bytes it holds, in hex.
+    pub sha256: String,
+    /// How the object holds them.
+    pub encoding: String,
+}
+
+impl From<&agent_proto::v1::FilePieces> for InputPieces {
+    fn from(file: &agent_proto::v1::FilePieces) -> Self {
+        let piece = |piece: &agent_proto::v1::InputPiece| Piece {
+            number: piece.number,
+            key: piece.key.clone(),
+            stored_bytes: piece.stored_bytes,
+            sha256: crate::storage::hex(&piece.sha256),
+            encoding: piece.encoding.clone(),
+        };
+        Self { slot: file.slot.clone(), name: file.name.clone(), pieces: file.pieces.iter().map(piece).collect() }
+    }
+}
+
+impl From<&InputPieces> for agent_proto::v1::FilePieces {
+    fn from(file: &InputPieces) -> Self {
+        let piece = |piece: &Piece| agent_proto::v1::InputPiece {
+            number: piece.number,
+            key: piece.key.clone(),
+            stored_bytes: piece.stored_bytes,
+            // A hash that doesn't read as one matches nothing, so its piece never reaches a job.
+            sha256: unhex(&piece.sha256).unwrap_or_default(),
+            encoding: piece.encoding.clone(),
+        };
+        Self { slot: file.slot.clone(), name: file.name.clone(), pieces: file.pieces.iter().map(piece).collect() }
+    }
+}
+
+fn unhex(text: &str) -> Option<Vec<u8>> {
+    if !text.is_ascii() || !text.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..text.len()).step_by(2).map(|at| u8::from_str_radix(&text[at..at + 2], 16).ok()).collect()
 }
 
 /// The checkpoint to resume from.
@@ -418,6 +495,9 @@ pub struct Start {
     /// Every uploaded input file.
     #[serde(default)]
     pub inputs: Vec<InputFile>,
+    /// The pieces in storage already, of the inputs kept in pieces.
+    #[serde(default)]
+    pub pieces: Vec<InputPieces>,
     /// The first lease: the attempt may run this long from now, until the agent renews it.
     pub lease_ttl_secs: u32,
     /// What the agent needs back when it reattaches after a restart.
@@ -524,6 +604,10 @@ pub struct HelloAnswer {
     /// couldn't be read, and from an older runner.
     #[serde(default)]
     pub memory_mb: u64,
+    /// Whether it puts an input together from its pieces as they land ([`Request::Pieces`]); an older runner can't read an
+    /// upload kept in pieces.
+    #[serde(default)]
+    pub takes_pieces: bool,
 }
 
 /// One check of a self-check.
@@ -827,6 +911,18 @@ mod tests {
                 name: "train.jsonl".to_owned(),
                 size_bytes: 8,
                 slot: "data".to_owned(),
+                piece_bytes: 4,
+            }],
+            pieces: vec![InputPieces {
+                slot: "data".to_owned(),
+                name: "train.jsonl".to_owned(),
+                pieces: vec![Piece {
+                    number: 1,
+                    key: "uploads/u/pieces/train.jsonl/00001".to_owned(),
+                    stored_bytes: 4,
+                    sha256: "ab".repeat(32),
+                    encoding: "plain".to_owned(),
+                }],
             }],
             lease_ttl_secs: 120,
             agent: AgentNotes { minute_index_base: 3, gpus: vec!["GPU-1".to_owned()] },
@@ -853,6 +949,7 @@ mod tests {
             Frame::request(5, Request::Lease { session: "s".to_owned(), attempt: 1, ttl_secs: 120 }),
             Frame::request(6, Request::Pull { image: "r/i@sha256:1".to_owned() }),
             Frame::request(9, Request::CancelPulls),
+            Frame::request(10, Request::Pieces { session: "s".to_owned(), attempt: 1, files: start().pieces }),
             Frame::request(7, Request::Forget { session: "s".to_owned(), attempt: 1 }),
             Frame::request(8, Request::SelfCheck { cuda_image: None, quick: false }),
             Frame::reply(1, Outcome::Ok(Answer::Done)),

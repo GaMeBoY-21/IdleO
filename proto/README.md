@@ -130,6 +130,9 @@ uploads/{upload_id}/
                              0022): a folder of files, or one, each at its path,
                              every segment only letters, digits, ".", "_" and "-";
                              agents can only read it, through the read grant
+  pieces/{path}/{n}          the same file in pieces of InputRef.piece_bytes (ADR
+                             0104), n from 1 as 5 zero-padded digits, each
+                             readable as soon as it lands
 sessions/{session_id}/
   attempt-{n}/               one folder per attempt; only attempt n can write here
     checkpoints/
@@ -148,7 +151,7 @@ speedtest/{host_id}/
                              through a grant (SpeedTestGrant) for this folder only
 ```
 
-The control plane writes `uploads/` itself, through pre-signed multipart links the renter's client PUTs to, one multipart upload per file; nothing an agent holds can write there. An upload belongs to its renter, not to one session: it's kept in their My files, so the same model can be several sessions' input. Uploads made before folders (ADR 0022) keep their one file at `uploads/{upload_id}/{name}`; `InputRef.prefix` names whichever folder a file is in.
+The control plane writes `uploads/` itself, through pre-signed links the renter's client PUTs to: one multipart upload per file, or one PUT per piece, its exact length signed, for an upload kept in pieces (ADR 0104); nothing an agent holds can write there. An upload belongs to its renter, not to one session: it's kept in their My files, so the same model can be several sessions' input. Uploads made before folders (ADR 0022) keep their one file at `uploads/{upload_id}/{name}`; `InputRef.prefix` names whichever folder a file is in.
 
 ### Grants
 
@@ -186,6 +189,7 @@ An attempt can't write its input or another attempt's folder. That's fencing enf
 **Inputs** (ADR 0019, ADR 0022)
 - A template names its inputs (`model`, `data`); renters bring their own model, data and code, and we never supply a model.
 - `StartSession.inputs` lists every uploaded file the job reads, one `InputRef` each: its folder, its path inside it, its size, and its `slot`, the input it belongs to. The agent (the job runner, for a container) downloads each into the attempt's scratch folder, `input/{slot}/{name}`, keeping the path, while PREPARING, before minute 0. It checks each size and writes an empty file without downloading. It downloads in ranges, however long that takes, and fails the attempt with `input_unavailable` only when asking again can't help or nothing has arrived for 5 minutes (ADR 0097). An attempt on another host stages it again from storage.
+- A file kept in pieces has `InputRef.piece_bytes` set and may still be arriving. `StartSession.pieces` names the pieces in storage as it's sent; `InputPieces` brings the rest, in batches, and every one again after a reconnect. The agent fetches each, checks its length and SHA-256, and writes it at its place; a bad piece is fetched again, and after three the attempt fails with `input_damaged`. It doesn't fetch a piece it has already checked. The job starts when every file is complete. Only an agent whose `MachineInfo.takes_input_pieces` is true is given one.
 - While it downloads them, and the checkpoint to carry on from, each heartbeat's `RunningSession.staged_bytes` says how many bytes have arrived, 0 as it begins. Once an agent has said it, the control plane fails the start (`start_timeout`) when neither it nor `image_done_bytes` has grown for 5 minutes; for an agent that doesn't send it, the time allowed grows with the inputs' size.
 - `SessionSpec.scratch_mb` includes room for the inputs, which are on the job's disk, and `max_runtime` is counted from RUNNING.
 - The job finds each uploaded input's folder as `SESSION_INPUT_{NAME}_DIR` (`/work/input/{name}/`) in `SessionSpec.env`.

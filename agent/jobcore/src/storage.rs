@@ -96,6 +96,9 @@ pub trait ObjectStore: Send + Sync {
     /// were written. The file takes that name only once it's whole; one already there is replaced. A slow line makes it
     /// slow, never failed: it fails only when nothing arrives ([`GIVE_UP_AFTER`]), or asking again can't help.
     fn download<'a>(&'a self, key: &'a str, path: &'a Path) -> StorageFuture<'a, u64>;
+    /// Reads the object at `key` into memory, as patiently as [`ObjectStore::download`] and counted by
+    /// [`ObjectStore::arrived`] the same: `None` for one that isn't exactly `length` bytes. For a piece of a file.
+    fn fetch<'a>(&'a self, key: &'a str, length: u64) -> StorageFuture<'a, Option<Vec<u8>>>;
     /// The bytes downloads through this store have brought so far, to say how far staging has got.
     fn arrived(&self) -> u64;
     /// Uploads an opened file to `key` a part at a time, never holding more than one part in memory, retrying each
@@ -665,6 +668,10 @@ impl ObjectStore for S3Store {
         Box::pin(ranges::download(self.requests.clone(), self.downloads.clone(), key, path, self.retry_delay))
     }
 
+    fn fetch<'a>(&'a self, key: &'a str, length: u64) -> StorageFuture<'a, Option<Vec<u8>>> {
+        Box::pin(ranges::piece(self.requests.clone(), self.downloads.clone(), key, length, self.retry_delay))
+    }
+
     fn arrived(&self) -> u64 {
         self.downloads.arrived()
     }
@@ -818,6 +825,17 @@ pub mod testing {
                 tokio::fs::write(path, &body).await.map_err(|e| StorageError::Failed(e.to_string()))?;
                 self.arrived.fetch_add(body.len() as u64, Ordering::SeqCst);
                 Ok(body.len() as u64)
+            })
+        }
+
+        fn fetch<'a>(&'a self, key: &'a str, length: u64) -> StorageFuture<'a, Option<Vec<u8>>> {
+            Box::pin(async move {
+                let body = self.get(key).await?;
+                if !self.download_takes.is_zero() {
+                    tokio::time::sleep(self.download_takes).await;
+                }
+                self.arrived.fetch_add(body.len() as u64, Ordering::SeqCst);
+                Ok(Some(body).filter(|body| body.len() as u64 == length))
             })
         }
 

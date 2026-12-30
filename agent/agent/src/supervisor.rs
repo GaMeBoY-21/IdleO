@@ -33,8 +33,8 @@ use std::time::Duration;
 
 use agent_proto::v1::open_stream_request::Body as AgentBody;
 use agent_proto::v1::{
-    AbuseSignal, Ack, InputRef, LeaseRenew, OpenStreamRequest, RefreshCredentials, RunningSession, SessionError,
-    SessionState, SessionStatus, StartSession, StopReason, StopSession, UsageReport, abuse_signal,
+    AbuseSignal, Ack, InputPieces, InputRef, LeaseRenew, OpenStreamRequest, RefreshCredentials, RunningSession,
+    SessionError, SessionState, SessionStatus, StartSession, StopReason, StopSession, UsageReport, abuse_signal,
 };
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::{AbortHandle, JoinHandle};
@@ -106,6 +106,8 @@ struct Attempt {
     image_pull: (i64, i64),
     /// Bytes of inputs and checkpoint downloaded while PREPARING; none until staging says it has begun.
     staged: Option<i64>,
+    /// The pieces of its inputs known to be in storage, for staging that's under way.
+    arrivals: staging::Arrivals,
     fence: Fence,
     tasks: Vec<AbortHandle>,
     state: SessionState,
@@ -191,6 +193,7 @@ impl Attempt {
             gpus: Vec::new(),
             running_since: None,
             minutes_reported: 0,
+            arrivals: staging::Arrivals::default(),
             stop_signal: None,
             stopping: None,
             stores: None,
@@ -461,6 +464,12 @@ impl Supervisor {
             return Err("resume_from without a read grant".to_owned());
         }
         staging::check_covered(&start.inputs, read_grant.as_ref())?;
+        staging::check_pieces(&start.inputs, &start.pieces, read_grant.as_ref())?;
+        if start.inputs.iter().any(|input| input.piece_bytes > 0) && !runner.takes_pieces() {
+            return Err("an input is kept in pieces, which this agent's runner doesn't copy".to_owned());
+        }
+        let arrivals = staging::Arrivals::default();
+        arrivals.add(&start.pieces);
         let attempt_s3 = Arc::new(S3Store::new(attempt_grant, http.clone(), Arc::clone(&self.clock))?);
         let read_s3 = match read_grant {
             Some(grant) => Some(Arc::new(S3Store::new(grant, http, Arc::clone(&self.clock))?)),
@@ -501,6 +510,7 @@ impl Supervisor {
             inputs: BTreeMap::new(),
             logs,
             input_refs: start.inputs.clone(),
+            arrivals: arrivals.clone(),
             credentials: Some(credentials),
             lease_ttl,
             minute_index_base,
@@ -516,6 +526,7 @@ impl Supervisor {
                 max_runtime,
                 image_pull: (0, 0),
                 staged: None,
+                arrivals,
                 fence,
                 tasks,
                 state: SessionState::Preparing,
@@ -622,6 +633,25 @@ impl Supervisor {
             stopping += 1;
         }
         stopping
+    }
+
+    /// An `InputPieces`: more of a preparing attempt's inputs are in storage. Acked; one for any other attempt changes
+    /// nothing, as its start names the pieces there are by then.
+    pub fn input_pieces(&mut self, message_id: &str, landed: &InputPieces) -> Option<OpenStreamRequest> {
+        self.check_deadlines();
+        let Ok(session_id) = Uuid::parse_str(&landed.session_id) else {
+            tracing::warn!("ignored InputPieces without a valid session id");
+            return None;
+        };
+        let attempt =
+            self.attempts.get(&session_id).filter(|attempt| attempt.number == landed.attempt && attempt.is_live());
+        if let (Some(attempt), Some(runner)) = (attempt, &self.runner) {
+            attempt.arrivals.add(&landed.files);
+            if runner.stages_inputs() {
+                runner.pieces(session_id, landed.attempt, &landed.files);
+            }
+        }
+        Some(ack(message_id))
     }
 
     /// A `RefreshCredentials`, received at `received_at` on the lease clock: the running attempt's grants are
@@ -735,6 +765,7 @@ impl Supervisor {
                     minute_index_base: found.minute_index_base,
                     gpus: found.gpus,
                     running_since: started.then(|| now.saturating_sub(found.running_for)),
+                    arrivals: staging::Arrivals::default(),
                     minutes_reported: minutes_done,
                     stop_signal: Some(stop_signal),
                     stopping: None,
@@ -1061,12 +1092,13 @@ fn spawn(
             let said = |done_bytes| {
                 let _ = sender.send(Report::Staged { done_bytes });
             };
-            let fetch = staging::stage(Arc::clone(&store), &inputs, &job.folder, &job.logs);
+            let arrivals = job.arrivals.clone();
+            let fetch = staging::stage(Arc::clone(&store), &inputs, &arrivals, &job.folder, &job.logs);
             match staging::reporting(store.as_ref(), STAGED_EVERY, said, fetch).await {
                 Ok(folders) => job.inputs = folders,
-                Err(message) => {
-                    let _ =
-                        sender.send(Report::Failed { code: "input_unavailable".to_owned(), message, exit_code: None });
+                Err(why) => {
+                    let code = why.code().to_owned();
+                    let _ = sender.send(Report::Failed { code, message: why.to_string(), exit_code: None });
                     return;
                 }
             }
@@ -1218,6 +1250,7 @@ mod tests {
 
     fn start(session_id: Uuid, attempt: i32, command_id: &str) -> StartSession {
         StartSession {
+            pieces: Vec::new(),
             session_id: session_id.to_string(),
             command_id: command_id.to_owned(),
             attempt,
@@ -1906,6 +1939,7 @@ mod tests {
             name: "train.jsonl".to_owned(),
             size_bytes: 12,
             slot: "data".to_owned(),
+            piece_bytes: 0,
         }];
 
         setup.shared.lock().start("m1", message, Duration::ZERO);
@@ -1937,6 +1971,7 @@ mod tests {
             name: "train.jsonl".to_owned(),
             size_bytes: 12,
             slot: "data".to_owned(),
+            piece_bytes: 0,
         }];
 
         setup.shared.lock().start("m1", message, Duration::ZERO);

@@ -68,6 +68,10 @@ message MachineInfo {
   // The most disk the owner lets the Linux side use, in GB. Zero from agents
   // older than this field.
   uint32 disk_limit_gb = 8;
+  // The agent, and its job runner, copy an input kept in pieces while it's
+  // still being uploaded (InputRef.piece_bytes, InputPieces). False from an
+  // older one: a session with such an input is never offered to it.
+  bool takes_input_pieces = 9;
 }
 
 // One GPU's readings at heartbeat time.

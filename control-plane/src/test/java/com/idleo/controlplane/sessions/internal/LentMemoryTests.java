@@ -44,11 +44,11 @@ class LentMemoryTests {
             // An app that says what Linux has says what it lends; an older one says its owner's share alone.
             int said = linux == null ? total * row.get("share_percent").asInt() / 100 : lends;
             var laptop = laptop(new SchedulableHosts.Facts(
-                    null, null, total, said, null, null, null, null, null, null, "new", true, linux, null));
+                    null, null, total, said, null, null, null, null, null, null, "new", true, linux, null, false));
 
             assertThat(GpuNeeds.lends(laptop.facts())).as(name).isEqualTo(lends);
             for (var template : templates) {
-                var needs = new GpuNeeds(0, 0, template.minMemoryMb(), null, false);
+                var needs = new GpuNeeds(0, 0, template.minMemoryMb(), null);
                 assertThat(!needs.missing(laptop, 0).contains(GpuNeeds.Missing.MEMORY))
                         .as("%s, %s", name, template.id())
                         .isEqualTo(row.get("takes").asBoolean());
