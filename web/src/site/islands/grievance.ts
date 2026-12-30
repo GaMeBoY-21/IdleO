@@ -35,8 +35,8 @@ export function showGrievance(root: HTMLElement): void {
     .then(() => contact(api))
     .then((details) => {
       if (!details) {
-        set("name", "We couldn't load the officer's details.");
-        set("email", "Write to us with the form on the Contact page.");
+        set("name", "Couldn't load the officer's details.");
+        set("email", "Use the form on the Contact page.");
         return;
       }
       set("name", details.grievanceOfficer.name);

@@ -79,9 +79,9 @@ function render(root: HTMLElement, outcome: Outcome): void {
     outcome.kind === "stale"
       ? `Couldn't refresh. Prices from ${asOf}; trying again in a minute.`
       : live
-        ? `Live prices where enough hosts are online, typical elsewhere, as of ${asOf}.`
+        ? `Live prices where enough hosts are online, else typical, as of ${asOf}.`
         : online
-          ? `Typical prices: too few hosts online for live ones, as of ${asOf}.`
+          ? `Typical prices: too few hosts for live ones, as of ${asOf}.`
           : `Typical prices: no GPUs are online right now, as of ${asOf}.`,
   );
   // One line whose height the page already holds: what a new account starts with, and how many sessions have run.
