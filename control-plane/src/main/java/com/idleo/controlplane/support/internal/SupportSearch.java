@@ -24,7 +24,7 @@ class SupportSearch {
     /** Security reports are found only by those who may read them (ADR 0106). */
     @Bean
     AdminSearch securityReportsAdminSearch(JdbcClient jdbc) {
-        return search(jdbc, "ticket", AdminPermission.TICKETS_SECURITY, "topic = 'security'");
+        return search(jdbc, "securityReport", AdminPermission.TICKETS_SECURITY, "topic = 'security'");
     }
 
     /** What a ticket's notes are on: the person who sent it, when they have an account. */

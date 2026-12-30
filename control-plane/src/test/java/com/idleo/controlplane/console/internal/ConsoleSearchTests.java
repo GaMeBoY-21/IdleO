@@ -38,7 +38,18 @@ import tools.jackson.databind.json.JsonMapper;
 class ConsoleSearchTests {
 
     private static final Set<String> KINDS = Set.of(
-            "user", "host", "session", "payment", "refund", "invoice", "payout", "ticket", "image", "upi", "pan");
+            "user",
+            "host",
+            "session",
+            "payment",
+            "refund",
+            "invoice",
+            "payout",
+            "ticket",
+            "securityReport",
+            "image",
+            "upi",
+            "pan");
 
     @Autowired
     MockMvc mvc;
@@ -75,6 +86,14 @@ class ConsoleSearchTests {
                 ticket,
                 user,
                 TestTime.sqlNow(),
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
+        var report = UUID.randomUUID();
+        jdbc.update(
+                "insert into support.tickets (id, user_id, topic, status, created_at, updated_at)"
+                        + " values (?, ?, 'security', 'open', ?, ?)",
+                report,
+                user,
                 TestTime.sqlNow(),
                 TestTime.sqlNow());
         var upi = "search." + UUID.randomUUID().toString().substring(0, 8) + "@okhdfc";
@@ -133,6 +152,9 @@ class ConsoleSearchTests {
         values.put(
                 "ticket",
                 "#" + jdbc.queryForObject("select number from support.tickets where id = ?", Long.class, ticket));
+        values.put(
+                "securityReport",
+                "#" + jdbc.queryForObject("select number from support.tickets where id = ?", Long.class, report));
         values.put("image", digest);
         values.put("upi", upi);
         values.put("pan", "abcpe4321f");

@@ -299,7 +299,6 @@ class SupportController {
     }
 
     /** A link that downloads one file of the person's own ticket; never shown in the browser. */
-    @OpenToWaitingUsers
     @OpenToHeldAccounts
     @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping("/v1/support/tickets/{id}/attachments/{attachment}")

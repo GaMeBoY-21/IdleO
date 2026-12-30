@@ -31,6 +31,7 @@ const GROUP_NAMES: Record<string, string> = {
   invoice: "Invoices",
   payout: "Payouts",
   ticket: "Tickets",
+  securityReport: "Security reports",
   image: "Images",
   upi: "UPI IDs",
   pan: "PANs",

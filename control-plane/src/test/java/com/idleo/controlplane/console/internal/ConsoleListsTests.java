@@ -129,6 +129,7 @@ class ConsoleListsTests {
             Map.entry("/admin/v1/sessions/{id}/usage", "one record"),
             Map.entry("/admin/v1/tags", "the vocabulary, a picker's choices"),
             Map.entry("/admin/v1/tickets/{id}", "one thread"),
+            Map.entry("/admin/v1/bugs/{id}", "one bug report, with its own files and the few reports it may repeat"),
             Map.entry("/admin/v1/timeline", "merged across modules, with a cursor of its own (ADR 0052)"),
             Map.entry("/admin/v1/users/{id}", "one account, with its few ways to sign in"),
             Map.entry("/admin/v1/users/{id}/credit", "one record"),
