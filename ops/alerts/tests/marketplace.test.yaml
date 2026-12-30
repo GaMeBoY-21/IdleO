@@ -167,3 +167,20 @@ tests:
       - eval_time: 40m
         alertname: ImageCheckBacklog
         exp_alerts: []
+
+  # Two sessions left in MATCHED from 6m: told after 5 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'sessions_stuck{job="control-plane", instance="cp-1", state="MATCHED"}'
+        values: '0x5 2x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: SessionsStuck
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: SessionsStuck
+        exp_alerts:
+          - exp_labels: {env: production, severity: page, state: MATCHED}
+            exp_annotations:
+              summary: '2 sessions are stuck in MATCHED.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#sessions-stuck

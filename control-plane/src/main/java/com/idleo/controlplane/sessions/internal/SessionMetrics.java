@@ -1,13 +1,19 @@
 package com.idleo.controlplane.sessions.internal;
 
 import com.idleo.controlplane.AfterCommit;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,13 +28,27 @@ import org.springframework.stereotype.Component;
  *   <li>{@code sessions.time-to-gpu}: from booking to a host accepting its first offer, by {@code host_free}: whether
  *       a matching host was free when it was booked (the objective counts only those, ADR 0076);
  *   <li>{@code sessions.time-to-first-log}: from booking to the first log chunk of its first attempt;
- *   <li>{@code sessions.accept-to-running}: from a GPU taking an attempt on to its job running.
+ *   <li>{@code sessions.accept-to-running}: from a GPU taking an attempt on to its job running;
+ *   <li>{@code sessions.stuck}: sessions still in a state long past when its own time limit should have moved them on,
+ *       by {@code state}: what moves them isn't running, or can't.
  * </ul>
  *
  * <p>And each rental's first run leaves one trace ({@link RentalTrace}).
  */
 @Component
 class SessionMetrics {
+
+    /**
+     * How long in a state is too long: well past what that state's own limit allows, so this is a sweep that stopped and
+     * never a slow session. A download may move for hours (ADR 0097), as may a large job's outputs; running is bounded
+     * by the renter's hours, not by this.
+     */
+    static final Map<SessionState, Duration> STUCK_AFTER = new EnumMap<>(Map.of(
+            SessionState.REQUESTED, Duration.ofMinutes(30),
+            SessionState.MATCHED, Duration.ofMinutes(5),
+            SessionState.PROVISIONING, Duration.ofHours(6),
+            SessionState.HOST_LOST, Duration.ofMinutes(30),
+            SessionState.FINISHING, Duration.ofHours(2)));
 
     /** A reason is a code; anything else (never expected) is counted as {@code other}, so it can't add series. */
     private static final Pattern CODE = Pattern.compile("[a-z][a-z_]{0,39}");
@@ -40,8 +60,21 @@ class SessionMetrics {
     private final Timer acceptToRunning;
     private final RentalTrace trace;
 
-    SessionMetrics(MeterRegistry registry, RentalTrace trace) {
+    SessionMetrics(MeterRegistry registry, RentalTrace trace, JdbcClient jdbc, Clock clock) {
         this.registry = registry;
+        STUCK_AFTER.forEach((state, limit) -> Gauge.builder(
+                        "sessions.stuck",
+                        () -> jdbc.sql(
+                                        "select count(*) from sessions.sessions where state = :state and state_changed_at < :before")
+                                .param("state", state.name())
+                                .param(
+                                        "before",
+                                        Timestamp.from(Instant.now(clock).minus(limit)))
+                                .query(Long.class)
+                                .single())
+                .description("Sessions in one state long past its own time limit")
+                .tag("state", state.name())
+                .register(registry));
         this.trace = trace;
         this.acceptToRunning = Timer.builder("sessions.accept-to-running")
                 .description("From a GPU accepting an attempt's offer to its job running")

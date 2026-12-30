@@ -149,3 +149,49 @@ groups:
         annotations:
           summary: 'The release of {{ $labels.name }} in {{ $labels.environment }} failed its canary and was rolled back.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#canary-failed
+
+      - alert: ServerMemoryLow
+        # Nine tenths of the servers memory in use and not reclaimable, for 10 minutes (ServerMeters): the next thing to
+        # start is killed, or something already running is.
+        expr: max(server_memory_used{job="control-plane"}) > 0.9
+        for: 10m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'The server''s memory is {{ $value | humanizePercentage }} used.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#server-memory
+
+      - alert: ServerProcessorBusy
+        # All the servers processors busy for a quarter of an hour: everything on it is slow. A deploys new pods pass in minutes.
+        expr: max(server_cpu_busy{job="control-plane"}) > 0.9
+        for: 15m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'The server''s processors have been {{ $value | humanizePercentage }} busy for 15 minutes.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#server-processor
+
+      - alert: NetworkRetransmitting
+        # More than one TCP segment in twenty sent again, for a quarter of an hour: packets are being lost between this
+        # instance and what it talks to.
+        expr: max by (instance) (server_network_retransmitted{job="control-plane"}) > 0.05
+        for: 15m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of what an instance sends over the network is being sent again.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#network-errors
+
+      - alert: ContainerRestarting
+        # A container that started again more than three times in an hour (kube-state-metrics): it crashes, runs out of
+        # memory or fails its health check, and Kubernetes starting it again hides that.
+        expr: sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{job="kube-state"}[1h])) > 3
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) keeps restarting.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#container-restarting

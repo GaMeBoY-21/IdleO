@@ -51,6 +51,8 @@ class KernelTests {
             "EventPublicationsPersonalData",
             "OneAtATime",
             "JobAges");
+    /** The server this instance is on, which no module owns. */
+    private static final Set<String> THE_SERVER = Set.of("ServerMeters");
     /** Kill switches and maintenance mode (ADR 0056). */
     private static final Set<String> FLAGS = Set.of("Flag", "Flags", "OpenDuringMaintenance", "ResumeRequirement");
     /** Security plumbing. */
@@ -173,6 +175,7 @@ class KernelTests {
                         IDS_AND_TIME,
                         ERRORS,
                         IDEMPOTENCY_AND_EVENTS,
+                        THE_SERVER,
                         FLAGS,
                         SECURITY,
                         PERSONAL_DATA,

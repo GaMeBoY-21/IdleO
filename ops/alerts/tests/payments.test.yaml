@@ -84,3 +84,20 @@ tests:
       - eval_time: 80m
         alertname: ChargebackOpened
         exp_alerts: []
+
+  # A part unsent for an hour from 6m.
+  - interval: 1m
+    input_series:
+      - series: 'billing_refunds_stuck{job="control-plane", instance="cp-1"}'
+        values: '0x5 1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: RefundStuck
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: RefundStuck
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: '1 refunds haven''t reached the payment provider after an hour.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#refund-stuck

@@ -58,3 +58,14 @@ groups:
         annotations:
           summary: 'A chargeback was opened on a payment; evidence is due in Razorpay''s dashboard.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#chargeback-opened
+
+      - alert: RefundStuck
+        # A part of a refund the payment provider hasnt taken on after an hour: its sent again every few seconds, so
+        # the provider refuses it or nothing is sending. The renter is waiting for their money.
+        expr: max(billing_refunds_stuck{job="control-plane"}) > 0
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: '{{ $value }} refunds haven''t reached the payment provider after an hour.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#refund-stuck

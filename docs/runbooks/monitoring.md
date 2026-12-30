@@ -15,14 +15,15 @@ What's measured, by the module that owns the fact:
 | Module | Meters |
 | --- | --- |
 | Every request | `http.server.requests` by route template, method and status; `grpc.server` by method |
-| Platform | database pool (`hikaricp.*`), JVM memory and GC, CPU, disk, Valkey latency (`lettuce`), errors logged (`logback.events`), event publications failed and stuck, readiness by component (`health.ready`), certificates' expiry (`hosts.ca.certificate.expiry`, `ssl.chain.expiry`) |
+| Platform | the server's memory, processor and network (`server.memory.used`, `server.cpu.busy`, `server.network.retransmitted`, from `/proc`), database pool (`hikaricp.*`), JVM memory and GC, CPU, disk, Valkey latency (`lettuce`), errors logged (`logback.events`), event publications failed and stuck, readiness by component (`health.ready`), certificates' expiry (`hosts.ca.certificate.expiry`, `ssl.chain.expiry`) |
 | hosts | `hosts` by state and online; `hosts.links` started, approved, denied; `agents.self-tests`, `agents.self-test.failures` by check; `agents.updates`, `agents.update.results` by version and outcome |
 | agentgateway | `agents.connected`, `agents.heartbeat.age.max`, streams closed and Hellos refused by reason |
-| sessions | `sessions.started`, `sessions.resumed`, `sessions.ended` by state and reason (the codes of `api/endings.json`), `sessions.time-to-gpu`, `sessions.time-to-first-log` |
-| billing | `billing.ledger.paise` by what caused it, account and direction (charged, given back, granted); `billing.ledger.transactions`; `billing.reserved.paise` |
+| sessions | `sessions.started`, `sessions.resumed`, `sessions.ended` by state and reason (the codes of `api/endings.json`), `sessions.time-to-gpu`, `sessions.time-to-first-log`, `sessions.stuck` by state |
+| billing | `billing.ledger.paise` by what caused it, account and direction (charged, given back, granted); `billing.ledger.transactions`; `billing.reserved.paise`, `billing.refunds.stuck` |
 | notifications | `notifications.emails` sent, failed, bounced, complained |
 | Backups | `backups.full.age`, `backups.wal.lag`, `backups.readable` (docs/runbooks/backups.md) |
 | The audit log | `audit.chain.broken`, `audit.chain.check.age`, `audit.offsite.age` (docs/runbooks/audit-chain.md) |
+| Containers | `kube_pod_container_status_restarts_total`, from kube-state-metrics in the cluster (`deploy/infrastructure/base/prometheus/`), the one meter the control plane can't say itself |
 | Browsers | `browser.vitals.lcp`, `.inp`, `.cls`, `.ttfb` by app, route and phone or laptop; `browser.errors` by app, route and release |
 
 ## In development
@@ -73,9 +74,9 @@ Grafana bills metrics as the larger of active series and data points a minute ov
      3. Delete the token in the service account's page. An Admin token is worth nothing to anyone once it's gone, and the next run makes its own.
    - If a call is refused with 403, the service account isn't Admin; the script names the call that was refused.
    - If the stack has more than one Prometheus data source, set `GRAFANA_PROMETHEUS_UID` to the one to use.
-   Run it again, without `--test`, whenever `ops/alerts/` changes; a second run changes nothing. Alerting → Alert rules then lists the 70 rules in their two folders. They can't be edited in the browser: change the files.
+   Run it again, without `--test`, whenever `ops/alerts/` changes; a second run changes nothing. Alerting → Alert rules then lists every rule in its two folders. They can't be edited in the browser: change the files.
    - **Before go-live (`PRE_LAUNCH`):** every rule has an `env` label. `env: production` is the running service (the control plane, the database, backups, Valkey, the agents: anything on `job="control-plane"`, `database` or `flagger`); `env: ci` is a suite CI runs (hostile, the nightly scan, failover, k8s, gitops, security, e2e, web-browser, budgets and the next runner, each on the `idleo_suite_*` metrics the suites push). With no server yet, every production rule would fire, `ControlPlaneSilent` first. So while `PRE_LAUNCH` is on, the default, the script adds the always-on mute timing *idleo-pre-launch* to the routes of `env=production`: those rules still evaluate and show in Alerting, but send nothing, while CI's rules email as usual. `PRE_LAUNCH=off ops/grafana/apply-rules.sh` takes the mute away (and deletes it); turning it off is a step of going live (docs/runbooks/deploying.md, "Going live"). Anything but on or off is refused, so a typo never unmutes production.
-5. **Phone:** alerts are email; turn on notifications for that address in your phone's mail app, or forward it to one. The external uptime check below pushes to its app too, for when everything is down.
+5. **Phone:** none of this reaches your phone by itself. Alerts are email, and nothing is sent until step 4 has been run with your address and, once the server is live, again with `PRE_LAUNCH=off`. Then either turn on notifications for that address in your phone's mail app, or, for a push that can wake you, install Grafana IRM on the phone (the free tier includes 3 users) and add it as a contact point for the *IdleO pages* folder. The external uptime check below pushes to its own app, for when everything is down.
 6. **Test it:** stop the control plane on the server for 5 minutes. `ControlPlaneSilent` should email you within about 3 to 4 minutes (measured locally: see "What it takes to hear" below), and the uptime check within 5. Start it again; both say resolved.
 
 ## From outside: the uptime check

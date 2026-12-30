@@ -40,6 +40,38 @@ Before reopening after any restore of the database: `ops/backup/verify-ledger.sh
 
 **Do:** a database query: find it in the trace, check its plan (`EXPLAIN ANALYZE`) against the indexes in the migrations. CPU at the limit: one instance is too small; add one or a bigger server (going-online.md, "Changing the server"). Valkey slow: see Platform health, "Valkey command latency"; requests carry on without Valkey, but slowly if it hangs (its timeout is 1 s).
 
+## Server memory
+
+**Means:** nine tenths of the server's memory is in use and can't be given to anything new, for 10 minutes (`server_memory_used`, read from `/proc/meminfo`). The next pod to start waits, or the kernel kills one.
+
+**Check first:** `scripts/go-online/cluster.sh kubectl top pods -A` for which grew, and `scripts/go-online/cluster.sh kubectl get pods -A` for any `OOMKilled` or `Pending`.
+
+**Do:** a control plane or scanner that grew after a release: revert its "deploy" commit (docs/runbooks/deploying.md). Grown with the load: the server is too small; the sizes and what the next one costs are in docs/reference/service-levels.md. Never delete the database's pod to make room.
+
+## Server processor
+
+**Means:** every processor on the server has been busy for a quarter of an hour (`server_cpu_busy`, from `/proc/stat`): requests slow down and leases are renewed late.
+
+**Check first:** `scripts/go-online/cluster.sh kubectl top pods -A`, then the Platform health dashboard for requests and errors over the same time.
+
+**Do:** a flood of requests is the gateway's rate limits and Cloudflare's to hold (docs/runbooks/going-online.md). One pod spinning: delete that pod and keep its log for the cause. Real load: a bigger server.
+
+## Network errors
+
+**Means:** more than one TCP segment in twenty an instance sends has to be sent again (`server_network_retransmitted`): packets are being lost. Agents drop, calls to storage and providers time out.
+
+**Check first:** whether **Agents dropped**, **Storage unreachable** or **Outside service paused** fired too, and the server provider's status page.
+
+**Do:** nothing of ours fixes lost packets. If it lasts, open a ticket with the server's provider with the times; turn on maintenance mode if sessions are failing (docs/runbooks/flags.md).
+
+## Container restarting
+
+**Means:** a container started again more than three times in an hour (`kube_pod_container_status_restarts_total`, from kube-state-metrics).
+
+**Check first:** `scripts/go-online/cluster.sh kubectl -n <namespace> describe pod <pod>` for the last state's reason (`OOMKilled`, `Error`, a failed probe), then `... logs <pod> -c <container> --previous`.
+
+**Do:** after a release, revert its "deploy" commit. `OOMKilled`: raise that container's memory limit in the chart or find the leak. A vendor's component (Flux, Kyverno, CloudNativePG): check its release notes against the version pinned in `deploy/`.
+
 ## Disk
 
 **Means:** the server's disk is over 80% full. The database lives on the same disk; PostgreSQL stops accepting writes when it fills.
@@ -132,6 +164,21 @@ Three alerts share this section.
 - One host behind most failures: `/admin/` → Hosts, suspend it (`suspend-host`, docs/runbooks/hosts.md) while you find out.
 - All hosts, since an agent release: see [Releases](#releases).
 - Renters' own failures: nothing to fix on our side; watch it doesn't come from one template.
+
+## Sessions stuck
+
+**Means:** sessions have sat in one state long past its own limit (`sessions_stuck`): the job that should move them on has stopped or keeps failing. A renter sees a session that never starts or never ends, and its credit stays held.
+
+**Check first:** which state, then the control plane's log for that sweep's warnings (`BookingJobs`, `ProvisioningTimeouts`, `HostLosses`):
+
+```sql
+select id, state, state_changed_at, host_id, attempt from sessions.sessions
+where state in ('REQUESTED', 'MATCHED', 'PROVISIONING', 'HOST_LOST', 'FINISHING')
+  and state_changed_at < now() - interval '30 minutes'
+order by state_changed_at;
+```
+
+**Do:** fix what stops the sweep (a restart of the control plane restarts every sweep); it then moves the session on and releases its hold. The console's Force stop is only for running sessions, so a session still stuck after that needs a code fix: tell its renter, and never edit its row.
 
 ## Email failing
 
@@ -472,6 +519,19 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 **Check first:** Loki, `{service_name="control-plane"} |= "Couldn't create usage partitions ahead"`: the error. On the primary: `select c.relname from pg_inherits i join pg_class c on c.oid = i.inhrelid where i.inhparent = 'metering.usage_minutes'::regclass order by 1 desc limit 5;`
 
 **Do:** fix the cause the log names (usually the function `metering.ensure_usage_partition` refused, or the job's lock was never free). Then make the months by hand through the same function, as the application's user or the migration user: `select metering.ensure_usage_partition(date_trunc('month', now() + interval '<n> month')::date);` for n from 0 to 3. The gauge reads again at the next daily run or start.
+
+## Refund stuck
+
+**Means:** a part of a refund still isn't with the payment provider an hour after it was made (`billing_refunds_stuck`). It's sent again with the same idempotency key, so nothing can be refunded twice.
+
+**Check first:** the control plane's log for `CreditRefunds`, and the part:
+
+```sql
+select id, refund_id, payment_id, amount_paise, created_at from billing.refund_parts
+where status = 'sending' and created_at < now() - interval '1 hour';
+```
+
+**Do:** the provider refusing (an empty balance, a payment too old to refund): fix it in the provider's dashboard and the next try goes. Don't refund by hand there: the part would then be refunded twice over in our books.
 
 ## Webhook signatures failing
 

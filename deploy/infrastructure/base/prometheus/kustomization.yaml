@@ -6,6 +6,7 @@ kind: Kustomization
 namespace: monitoring
 resources:
   - prometheus.yaml
+  - kube-state-metrics.yaml
 configMapGenerator:
   - name: prometheus-config
     files:

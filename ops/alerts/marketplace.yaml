@@ -89,3 +89,15 @@ groups:
         annotations:
           summary: '{{ $value | printf "%.0f" }} sessions were stopped for running software that is not allowed, in the last hour.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#abuse-stops
+
+      - alert: SessionsStuck
+        # A session in one state long past that states own limit: REQUESTED or HOST_LOST 30 minutes, MATCHED 5, 
+        # FINISHING 2 hours, PROVISIONING 6 (SessionMetrics). The sweep that moves it on has stopped, or keeps failing.
+        expr: max by (state) (sessions_stuck{job="control-plane"}) > 0
+        for: 5m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: '{{ $value }} sessions are stuck in {{ $labels.state }}.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#sessions-stuck

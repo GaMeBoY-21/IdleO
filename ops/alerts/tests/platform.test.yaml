@@ -207,3 +207,71 @@ tests:
             exp_annotations:
               summary: '30 agents have been waiting their turn to connect for 10 minutes.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#agents-waiting-to-connect
+
+  # Memory fills at 6m and stays: told after 10 minutes of it.
+  - interval: 1m
+    input_series:
+      - series: 'server_memory_used{job="control-plane", instance="cp-1"}'
+        values: '0.5x5 0.95x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ServerMemoryLow
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ServerMemoryLow
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'The server''s memory is 95% used.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#server-memory
+
+  # A short burst says nothing; a quarter of an hour does.
+  - interval: 1m
+    input_series:
+      - series: 'server_cpu_busy{job="control-plane", instance="cp-1"}'
+        values: '0.4x5 0.99x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ServerProcessorBusy
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: ServerProcessorBusy
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'The server''s processors have been 99% busy for 15 minutes.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#server-processor
+
+  # Segments sent again, one in twelve.
+  - interval: 1m
+    input_series:
+      - series: 'server_network_retransmitted{job="control-plane", instance="cp-1"}'
+        values: '0.001x5 0.08x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: NetworkRetransmitting
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: NetworkRetransmitting
+        exp_alerts:
+          - exp_labels: {env: production, severity: page, instance: cp-1}
+            exp_annotations:
+              summary: '8% of what an instance sends over the network is being sent again.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#network-errors
+
+  # Restarting every minute from 30m; none before.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{job="kube-state", namespace="idleo", pod="web-1", container="web"}'
+        values: '0x30 1+1x29'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ContainerRestarting
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: ContainerRestarting
+        exp_alerts:
+          - exp_labels: {env: production, severity: page, namespace: idleo, pod: web-1, container: web}
+            exp_annotations:
+              summary: 'idleo/web-1 (web) keeps restarting.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#container-restarting
