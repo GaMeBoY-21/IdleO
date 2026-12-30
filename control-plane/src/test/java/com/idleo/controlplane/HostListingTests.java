@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,9 @@ class HostListingTests {
 
     @LocalGrpcServerPort
     int grpcPort;
+
+    @Autowired
+    MutableClock clock;
 
     private org.springframework.test.web.servlet.ResultActions putListing(TestAgent agent, String body)
             throws Exception {
@@ -47,6 +51,34 @@ class HostListingTests {
         mvc.perform(get("/v1/hosts/" + agent.hostId).header("Authorization", agent.bearer))
                 .andExpect(jsonPath("$.listing.batchPricePaisePerMin").value(25))
                 .andExpect(jsonPath("$.listing.gpuTempCapC").value(78));
+    }
+
+    @Test
+    void aPriceAlreadySetChangesOnlyJustAfterASignIn() throws Exception {
+        var agent = TestAgent.enrol(mvc, grpcPort);
+        putListing(agent, "{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 80}")
+                .andExpect(status().isOk());
+        // The same person, signed in an hour ago.
+        var claims = SignedJWT.parse(agent.bearer.substring("Bearer ".length())).getJWTClaimsSet();
+        var stale = TestUsers.bearer(
+                claims.getSubject(),
+                claims.getStringClaim("email"),
+                clock.instant().minus(Duration.ofHours(1)),
+                Duration.ofHours(1));
+
+        mvc.perform(put("/v1/hosts/" + agent.hostId + "/listing")
+                        .header("Authorization", stale)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"batchPricePaisePerMin\": 30, \"gpuTempCapC\": 80}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/fresh-sign-in-required"));
+        // Its limits, at the price it has, need no fresh one.
+        mvc.perform(put("/v1/hosts/" + agent.hostId + "/listing")
+                        .header("Authorization", stale)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 75}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gpuTempCapC").value(75));
     }
 
     @Test

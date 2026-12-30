@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/Field";
 import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { gpuName } from "@/lib/gpu";
+import { needsFreshSignIn, SignInAgain } from "./SignInAgain";
 import {
   KEEP_FREE_MAX,
   KEEP_FREE_MIN,
@@ -284,6 +285,11 @@ export function PriceForm({
     >
       <ListingFields draft={draft} band={band} gpuModel={gpu?.model} onChange={() => save.reset()} />
       {save.isError && <Banner tone="danger">{problemMessage(save.error)}</Banner>}
+      {needsFreshSignIn(save.error) && (
+        <SignInAgain
+          onConfirmed={() => save.variables && save.mutate(save.variables, { onSuccess: onSaved })}
+        />
+      )}
       <Button
         type="submit"
         data-testid="save"

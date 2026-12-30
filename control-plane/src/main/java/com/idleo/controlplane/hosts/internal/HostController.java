@@ -1,11 +1,14 @@
 package com.idleo.controlplane.hosts.internal;
 
+import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdempotentRequests;
+import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.hosts.HostListings;
 import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.FreshSignIn;
 import com.idleo.controlplane.identity.KeyScope;
 import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.RequiresAcceptedTerms;
@@ -22,6 +25,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,6 +51,10 @@ class HostController {
 
     static final String IDEMPOTENCY_TABLE = "hosts.idempotency_keys";
 
+    /** How fresh a sign-in that changes a price already set must be, as one that changes where payouts go. */
+    static final Duration FRESH_FOR_A_PRICE = Duration.ofMinutes(10);
+
+    private final FreshSignIn fresh;
     private final HostService hosts;
     private final HostListingService listings;
     private final HostViews views;
@@ -58,7 +67,9 @@ class HostController {
             HostListingService listings,
             HostViews views,
             IdempotentRequests idempotency,
-            Flags flags) {
+            Flags flags,
+            FreshSignIn fresh) {
+        this.fresh = fresh;
         this.flags = flags;
         this.hosts = hosts;
         this.listings = listings;
@@ -84,15 +95,21 @@ class HostController {
     @PutMapping("/{id}/listing")
     HostListings.Listing putListing(
             @AuthenticationPrincipal CurrentUser user,
+            Authentication authentication,
             @PathVariable UUID id,
             @Valid @RequestBody ListingRequest request) {
         views.owned(user.id(), id);
-        return listings.put(
-                        user.id(),
-                        id,
-                        listings.priceAsked(user.id(), request.pricePerHour(), request.batchPricePaisePerMin()),
-                        request.gpuTempCapC(),
-                        request.keepFreeGb())
+        var price = listings.priceAsked(user.id(), request.pricePerHour(), request.batchPricePaisePerMin());
+        // A stolen session can't reprice a laptop: a first price, or the limits alone, needs no more than a sign-in.
+        var reprices = listings.listing(id)
+                .filter(current -> current.pricePerHour() != price.perHour().minorUnits())
+                .isPresent();
+        if (reprices && !fresh.within(authentication, FRESH_FOR_A_PRICE)) {
+            throw ApiProblem.of(
+                    Problem.FRESH_SIGN_IN_REQUIRED,
+                    "Sign in again: changing your price needs a sign-in in the last 10 minutes.");
+        }
+        return listings.put(user.id(), id, price, request.gpuTempCapC(), request.keepFreeGb())
                 .orElseThrow(HostViews::notFound);
     }
 

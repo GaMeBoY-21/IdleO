@@ -1,7 +1,5 @@
 import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation } from "wouter";
-import { ApiError } from "@/api/errors";
 import {
   useCheckUpi,
   useConfirmUpi,
@@ -11,10 +9,8 @@ import {
   type PayoutDetails as Details,
   type UpiView,
 } from "@/api/payouts";
-import { signOut } from "@/auth";
 import { Page } from "@/components/shell/AppShell";
 import { SettingsSection } from "@/features/account/SettingsSection";
-import { ConfirmWithPasskey } from "@/features/account/ConfirmWithPasskey";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Money } from "@/components/ui/Money";
@@ -30,6 +26,8 @@ import { formatDateTime } from "@/lib/time";
 import { useTitle } from "@/lib/title";
 import { HOST_PATHS } from "@/sites/host/paths";
 import { ConnectTile, NoPayouts } from "./ConnectTile";
+import { PasskeyOffer } from "./PasskeyOffer";
+import { needsFreshSignIn, SignInAgain } from "./SignInAgain";
 
 /** What's asked for depends on who pays hosts in the person's country (ADR 0066). */
 const lede = (india: boolean) =>
@@ -84,6 +82,7 @@ function Forms({ details }: { details: Details }) {
         <NoPayouts />
       )}
       <GiveUp enabled={painted} details={details} />
+      {details.provider !== "none" && <PasskeyOffer enabled={painted} />}
     </>
   );
 }
@@ -112,7 +111,6 @@ const UPI_STATE: Record<string, string> = {
 };
 
 function UpiTile({ details }: { details: Details }) {
-  const [, navigate] = useLocation();
   const check = useCheckUpi();
   const confirm = useConfirmUpi();
   const [vpa, setVpa] = useState("");
@@ -122,10 +120,7 @@ function UpiTile({ details }: { details: Details }) {
   const idempotencyKey = useMemo(() => `${typed}:${crypto.randomUUID()}`, [typed]);
   const panReady = details.pan?.state === "verified";
   const latest = details.latestCheck;
-  const needsSignIn =
-    confirm.error instanceof ApiError && confirm.error.type === "/problems/fresh-sign-in-required";
-  const signInAgain = () =>
-    void signOut().then(() => navigate(`/sign-in/?next=${encodeURIComponent(HOST_PATHS.payoutDetails)}`));
+  const needsSignIn = needsFreshSignIn(confirm.error);
   const shapeError = shown && !UPI_SHAPE.test(typed) ? "A UPI ID looks like name@bank." : undefined;
   return (
     <SettingsSection id="upi-title" title="UPI ID" description="Where the money lands." rows={false}>
@@ -194,14 +189,9 @@ function UpiTile({ details }: { details: Details }) {
         <div role="alert" className="flex flex-col gap-2">
           <p className="text-small text-danger">{problemMessage(confirm.error)}</p>
           {needsSignIn && (
-            <>
-              <ConfirmWithPasskey
-                onConfirmed={() => confirm.variables !== undefined && confirm.mutate(confirm.variables)}
-              />
-              <Button variant="ghost" className="self-start" onClick={signInAgain}>
-                Sign in again
-              </Button>
-            </>
+            <SignInAgain
+              onConfirmed={() => confirm.variables !== undefined && confirm.mutate(confirm.variables)}
+            />
           )}
         </div>
       )}

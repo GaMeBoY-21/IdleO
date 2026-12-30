@@ -26,6 +26,8 @@ export function hostingApi(): Record<string, Answer> {
     "/v1/payouts/summary": { json: payouts.summary },
     "/v1/payouts": { json: { payouts: payouts.payouts, nextCursor: null } },
     "/v1/payout-details": { json: payouts.detailsActive },
+    // Payout details offers a passkey to someone with none.
+    "/v1/me/passkeys": { json: { passkeys: [] } },
     "/v1/hosts/[^/]+/telemetry": (_call, request) => ({ json: hosting.telemetryOf(machine(request)!) }),
     "/v1/hosts/[^/]+/price-band": { json: hosting.priceBand },
     // No run from this page yet, unless a screen says otherwise: the button is on.

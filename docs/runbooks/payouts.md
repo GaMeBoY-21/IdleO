@@ -155,6 +155,8 @@ The console's Payouts, Verification lists PANs and UPI IDs waiting for an admin:
 
 A host changing their UPI ID needs a fresh sign-in, and payouts are held 48 hours with an email: if a host writes that
 they didn't make the change, suspend the account (Users) and reject the method before the hold ends.
+Changing a laptop's price needs a fresh sign-in too (a first price and the limits don't), and the payout page offers a
+passkey to a host who has none.
 
 ## Clawbacks
 
