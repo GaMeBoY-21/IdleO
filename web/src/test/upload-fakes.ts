@@ -98,6 +98,8 @@ export function fakeUploadApi(partSize = 5 * MIB) {
       sizeBytes,
       partCount: Math.ceil(sizeBytes / partSize),
       done: upload.done.has(path),
+      pieceCount: 0,
+      arrivedPieces: [],
     })),
   });
   const byId = (id: string) => [...uploads.values()].find((upload) => upload.id === id)!;
@@ -130,6 +132,10 @@ export function fakeUploadApi(partSize = 5 * MIB) {
       }
       return {};
     }),
+    pieceLinks: vi.fn(async (_id: string, pieces: { path: string; number: number; storedBytes: number }[]) =>
+      pieces.map(({ path, number }) => ({ path, number, url: `https://storage/${path}/${number}` })),
+    ),
+    record: vi.fn(async () => ({})),
     remove: vi.fn(async (id: string) => {
       byId(id).status = "deleted";
       return {};

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, data } from "@/api/client";
 import { totalBytes, type Chosen } from "./chosen-files";
+import { keepUpload } from "./keeping";
 import { Upload, type UploadApi, type UploadProgress } from "./upload";
 
 /** The API calls an upload makes (ADR 0019, ADR 0022). */
@@ -9,7 +10,7 @@ export const uploadApi: UploadApi = {
     data(
       api.POST("/v1/uploads", {
         params: { header: { "Idempotency-Key": key } },
-        body: { name, files },
+        body: { name, files, layout: "pieces" },
       }),
     ),
   partLinks: async (id, path, partNumbers) =>
@@ -20,6 +21,11 @@ export const uploadApi: UploadApi = {
     ).parts,
   complete: (id, files) =>
     data(api.POST("/v1/uploads/{id}/complete", { params: { path: { id } }, body: { files } })),
+  pieceLinks: async (id, pieces) =>
+    (await data(api.POST("/v1/uploads/{id}/piece-urls", { params: { path: { id } }, body: { pieces } })))
+      .pieces,
+  record: (id, pieces) =>
+    data(api.POST("/v1/uploads/{id}/pieces", { params: { path: { id } }, body: { pieces } })),
   remove: async (id) => {
     const { response } = await api.DELETE("/v1/uploads/{id}", { params: { path: { id } } });
     return response.status;
@@ -48,6 +54,7 @@ export function readyUpload(id: string, name: string, size: number, fileCount: n
     progress: {
       phase: "ready",
       uploadId: id,
+      inPieces: false,
       sentBytes: size,
       totalBytes: size,
       percent: 100,
@@ -62,8 +69,8 @@ export function readyUpload(id: string, name: string, size: number, fileCount: n
 /**
  * The uploads of a booking's inputs (ADR 0022), by input name: each starts as soon as its files are chosen, so it's
  * usually done by the time the rest is answered. Choosing the same files again, or "Try again" after one stopped,
- * carries on from the last part storage took. While one is going, leaving the page asks first; leaving the booking
- * stops it and deletes what was sent (a ready one stays in My files).
+ * carries on from what storage has. While one is going, leaving the page asks first; leaving the booking stops it and
+ * deletes what was sent (a ready one stays in My files), unless the GPU was rented: then it goes on (keeping.ts).
  */
 export function useUploads(initial: Record<string, InputUpload | null>) {
   const [uploads, setUploads] = useState<Record<string, InputUpload | null>>(initial);
@@ -148,5 +155,15 @@ export function useUploads(initial: Record<string, InputUpload | null>) {
     return () => uploading.forEach((upload) => void upload.cancel().catch(() => undefined));
   }, []);
 
-  return { uploads, choose, retry, pick, remove };
+  /** The GPU is rented: what it was rented with and is still going up goes on after this screen. */
+  const keep = useCallback((uploadIds: ReadonlySet<string>) => {
+    current.current.forEach((upload, name) => {
+      if (upload.uploadId !== null && uploadIds.has(upload.uploadId)) {
+        keepUpload(upload);
+        current.current.delete(name);
+      }
+    });
+  }, []);
+
+  return { uploads, choose, retry, pick, remove, keep };
 }

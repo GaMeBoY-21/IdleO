@@ -12,7 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Expires uploads (ADR 0019, ADR 0022): a pending one is aborted a day after it was opened, and a ready one is deleted
- * 30 days after a session last used it (30 days after it was completed, if none has), but never while a session that
+ * 30 days after a session last used it (30 days after it was completed, if none has), but neither while a session that
  * hasn't ended uses it; that one goes at a later run, once its session has ended. Every file of it goes. It is the
  * {@code uploads} retention rule (ADR 0037), run daily with the others, and one instance at a time, under an advisory
  * lock, like the wallet check.
@@ -29,14 +29,13 @@ class UploadExpiry implements RetentionRule {
     private final UploadStore store;
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
-    private final UploadService uploads;
+    private final UploadBytes bytes;
 
-    UploadExpiry(
-            UploadStore store, JdbcClient jdbc, PlatformTransactionManager transactionManager, UploadService uploads) {
+    UploadExpiry(UploadStore store, JdbcClient jdbc, PlatformTransactionManager transactionManager, UploadBytes bytes) {
         this.store = store;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
-        this.uploads = uploads;
+        this.bytes = bytes;
     }
 
     @Override
@@ -61,10 +60,11 @@ class UploadExpiry implements RetentionRule {
             }
             int expired = 0;
             for (var upload : store.expired(now, BATCH)) {
-                if (upload.status() == UploadStore.Status.READY && store.inUse(upload.id())) {
+                // A pending one in pieces can be a session's input too: booked while it was still arriving (ADR 0104).
+                if (store.inUse(upload.id())) {
                     continue;
                 }
-                uploads.removeStored(upload);
+                bytes.remove(upload);
                 store.finish(upload.id(), UploadStore.Status.EXPIRED, upload.completedAt(), now);
                 expired++;
                 log.info("Upload {} expired ({})", upload.id(), UploadService.status(upload));

@@ -154,6 +154,13 @@ class ArrivedMessage(BaseModel):
     up_to: Annotated[UUID, Field(alias="upTo")]
 
 
+class Arriving(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    opens_in_seconds: Annotated[int | None, Field(alias="opensInSeconds")] = None
+
+
 class BillingDetailsRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -295,6 +302,11 @@ class HostsIn(Enum):
 class IfLost(Enum):
     move = "move"
     stop = "stop"
+
+
+class Layout(Enum):
+    parts = "parts"
+    pieces = "pieces"
 
 
 class Purpose(Enum):
@@ -1513,6 +1525,22 @@ class PickedGpu(BaseModel):
     vram_mb: Annotated[int, Field(alias="vramMb")]
 
 
+class PieceLinkRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    number: Annotated[int, Field(ge=1)]
+    path: Annotated[str, Field(min_length=1)]
+    stored_bytes: Annotated[int, Field(alias="storedBytes", ge=1)]
+
+
+class PieceLinksRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    pieces: Annotated[list[PieceLinkRequest], Field(max_length=100, min_length=0)]
+
+
 class PollCliLoginRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1782,6 +1810,7 @@ class QuoteResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    arriving: Arriving | None = None
     available_paise: Annotated[int, Field(alias="availablePaise")]
     ceiling_paise_per_min: Annotated[int, Field(alias="ceilingPaisePerMin")]
     ceiling_per_hour: Annotated[int, Field(alias="ceilingPerHour")]
@@ -1849,6 +1878,23 @@ class Reading(BaseModel):
     temp_c: Annotated[int, Field(alias="tempC")]
     util_pct: Annotated[int, Field(alias="utilPct")]
     vram_used_mb: Annotated[int, Field(alias="vramUsedMb")]
+
+
+class Status(Enum):
+    pending = "pending"
+    ready = "ready"
+    failed = "failed"
+    expired = "expired"
+    deleted = "deleted"
+
+
+class RecordedPieces(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    arrived_bytes: Annotated[int, Field(alias="arrivedBytes")]
+    size_bytes: Annotated[int, Field(alias="sizeBytes")]
+    status: Status
 
 
 class RefundRequest(BaseModel):
@@ -2022,6 +2068,22 @@ class SendMessageRequest(BaseModel):
     body: Annotated[str, Field(max_length=8000, min_length=0)]
     reply_to: Annotated[UUID | None, Field(alias="replyTo")] = None
     session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
+
+
+class Encoding(Enum):
+    plain = "plain"
+
+
+class SentPiece(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    encoding: Encoding
+    number: Annotated[int, Field(ge=1)]
+    original_bytes: Annotated[int, Field(alias="originalBytes", ge=1)]
+    path: Annotated[str, Field(min_length=1)]
+    sha256: Annotated[str, Field(max_length=64, min_length=0)]
+    stored_bytes: Annotated[int, Field(alias="storedBytes", ge=1)]
 
 
 class Icon(Enum):
@@ -2556,9 +2618,11 @@ class UploadFileResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    arrived_pieces: Annotated[list[int], Field(alias="arrivedPieces")]
     done: bool
     part_count: Annotated[int, Field(alias="partCount")]
     path: str
+    piece_count: Annotated[int, Field(alias="pieceCount")]
     size_bytes: Annotated[int, Field(alias="sizeBytes")]
 
 
@@ -2578,12 +2642,21 @@ class UploadPartLinks(BaseModel):
     urls_expire_at: Annotated[AwareDatetime, Field(alias="urlsExpireAt")]
 
 
-class Status(Enum):
-    pending = "pending"
-    ready = "ready"
-    failed = "failed"
-    expired = "expired"
-    deleted = "deleted"
+class UploadPieceLink(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    number: int
+    path: str
+    url: str
+
+
+class UploadPieceLinks(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    pieces: list[UploadPieceLink]
+    urls_expire_at: Annotated[AwareDatetime, Field(alias="urlsExpireAt")]
 
 
 class UploadResponse(BaseModel):
@@ -2598,6 +2671,7 @@ class UploadResponse(BaseModel):
     last_used_at: Annotated[AwareDatetime | None, Field(alias="lastUsedAt")] = None
     name: str
     part_size_bytes: Annotated[int, Field(alias="partSizeBytes")]
+    piece_size_bytes: Annotated[int | None, Field(alias="pieceSizeBytes")] = None
     size_bytes: Annotated[int, Field(alias="sizeBytes")]
     status: Status
 
@@ -2636,7 +2710,7 @@ class UserPasskeyList(BaseModel):
     passkeys: list[UserPasskey]
 
 
-class Status1(Enum):
+class Status2(Enum):
     available = "available"
     yours = "yours"
     taken = "taken"
@@ -2650,7 +2724,7 @@ class UsernameAvailability(BaseModel):
     )
     detail: str | None = None
     name: str
-    status: Status1
+    status: Status2
     suggestions: list[str]
 
 
@@ -2792,6 +2866,7 @@ class CreateUploadRequest(BaseModel):
         populate_by_name=True,
     )
     files: Annotated[list[UploadFileRequest], Field(max_length=10000, min_length=0)]
+    layout: Layout | None = None
     name: Annotated[str, Field(min_length=1)]
     purpose: Purpose | None = None
 
@@ -3074,6 +3149,13 @@ class Rating(BaseModel):
     count_at_least: Annotated[int, Field(alias="countAtLeast")]
     stars: list[StarCount]
     tags: list[TagCount]
+
+
+class RecordPiecesRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    pieces: Annotated[list[SentPiece], Field(max_length=100, min_length=0)]
 
 
 class RefundList(BaseModel):

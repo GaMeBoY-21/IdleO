@@ -45,7 +45,14 @@ class Storage:
                 "expiresAt": "2026-11-14T10:00:00Z",
             },
             "files": [
-                {"path": p, "sizeBytes": size, "partCount": -(-size // PART), "done": p in self.completed}
+                {
+                    "path": p,
+                    "sizeBytes": size,
+                    "partCount": -(-size // PART),
+                    "done": p in self.completed,
+                    "pieceCount": 0,
+                    "arrivedPieces": [],
+                }
                 for p, size in self.files.items()
             ],
         }

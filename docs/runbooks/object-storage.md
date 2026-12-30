@@ -13,7 +13,8 @@ Agents never get a long-lived key. For each delivery of a StartSession, the cont
 One bucket per environment, laid out exactly as `proto/README.md` "Storage layout":
 
 ```
-uploads/{upload_id}/{name}                                    a renter's upload; a session's input, agents read it only
+uploads/{upload_id}/files/{path}                              a renter's file stored whole; a session's input, agents read it only
+uploads/{upload_id}/pieces/{path}/{number:05}                 16 MiB of a file, in an upload kept in pieces (ADR 0104)
 sessions/{session_id}/attempt-{n}/checkpoints/{seq:08}/...    a checkpoint, _COMPLETE written last
 sessions/{session_id}/attempt-{n}/outputs/...                 the outputs, _COMPLETE written last
 sessions/{session_id}/attempt-{n}/logs/{seq:08}.log           the job's logs, one chunk each
@@ -29,7 +30,7 @@ Pending uploads are aborted after a day and ready ones deleted 30 days after the
    - It's also the parent that every temporary agent credential derives from. Temporary credentials can never exceed their parent, which is why it covers this one bucket.
 3. **An API token to mint temporary credentials.** Under My Profile (or the account), then API Tokens, create a token with **Account → Workers R2 Storage → Edit** for this account. It calls `POST /accounts/{account_id}/r2/temp-access-credentials`: https://developers.cloudflare.com/api/resources/r2/subresources/temporary_credentials/methods/create/. Put it in the secret store.
 4. **The account id** is on the R2 overview page. The S3 endpoint is `https://<account id>.r2.cloudflarestorage.com`.
-5. **CORS, for uploads from the browser.** The web app PUTs upload parts straight to the bucket and must read each part's `ETag` to complete the upload: a renter's inputs from the renter app, an appeal's evidence from the renter app or the host site (ADR 0058). On the bucket, open Settings, then CORS policy, and set exactly this, with those two sites' origins (`https://app.idleo.in` and `https://host.idleo.in`; never `*`, never plain `http`):
+5. **CORS, for uploads from the browser.** The web app PUTs upload parts and pieces straight to the bucket and must read each part's `ETag` to complete the upload: a renter's inputs from the renter app, an appeal's evidence from the renter app or the host site (ADR 0058). On the bucket, open Settings, then CORS policy, and set exactly this, with those two sites' origins (`https://app.idleo.in` and `https://host.idleo.in`; never `*`, never plain `http`):
 
    ```json
    [

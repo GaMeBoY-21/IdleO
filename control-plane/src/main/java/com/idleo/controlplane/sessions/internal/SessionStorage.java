@@ -111,6 +111,19 @@ class SessionStorage {
                 .url();
     }
 
+    /**
+     * A link a client PUTs exactly {@code length} bytes to, as the object {@code key}, for {@code ttl}: the length is
+     * signed, so storage takes no other. The bucket's browser rules allow no header but the content type, so the piece's
+     * hash is told to our API, not to storage.
+     */
+    URL pieceLink(String key, long length, Duration ttl) {
+        return presigner
+                .presignPutObject(request -> request.signatureDuration(ttl)
+                        .putObjectRequest(
+                                put -> put.bucket(properties.bucket()).key(key).contentLength(length)))
+                .url();
+    }
+
     /** A part as the client uploaded it: its number and the ETag storage gave it. */
     record PartEtag(int number, String etag) {}
 

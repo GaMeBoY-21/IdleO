@@ -23,12 +23,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Uploads (ADR 0019, ADR 0022): a renter's folder of files, or one file, sent by the client straight to storage
- * through pre-signed multipart links; the control plane never carries the bytes. Kept in My files and reused across
- * sessions.
+ * through pre-signed links, each file whole in multipart parts or, for a caller that asks, in pieces (ADR 0104,
+ * {@link UploadPieces}); the control plane never carries the bytes. Kept in My files and reused across sessions.
  *
  * <ul>
  *   <li>Creating one records its files, their relative paths and sizes, and opens nothing in storage yet; each file's
- *       multipart upload opens when its first part links are asked for ({@link UploadParts}).
+ *       multipart upload opens when its first part links are asked for ({@link UploadParts}). In pieces, an empty file
+ *       has none and is complete at once.
  *   <li>Paths are relative, without {@code ..}, at most the configured number of files; each segment is stored as an
  *       upload's name is, and two paths that would be stored alike, or a file where another's folder is, are refused.
  *   <li>A renter holds at most the quota in pending and ready uploads; each upload, its files together, is at most
@@ -42,7 +43,7 @@ class UploadService {
 
     private final UploadStore store;
     private final UploadFileStore files;
-    private final SessionStorage storage;
+    private final UploadBytes bytes;
     private final StorageFreeTier freeTier;
     private final UploadProperties properties;
     private final JdbcClient jdbc;
@@ -53,7 +54,7 @@ class UploadService {
     UploadService(
             UploadStore store,
             UploadFileStore files,
-            SessionStorage storage,
+            UploadBytes bytes,
             StorageFreeTier freeTier,
             UploadProperties properties,
             JdbcClient jdbc,
@@ -62,7 +63,7 @@ class UploadService {
             Clock clock) {
         this.store = store;
         this.files = files;
-        this.storage = storage;
+        this.bytes = bytes;
         this.freeTier = freeTier;
         this.properties = properties;
         this.jdbc = jdbc;
@@ -84,8 +85,11 @@ class UploadService {
     /**
      * Opens an upload named {@code name} of {@code specs}. The same key with the same request returns the upload it
      * opened; with a different request it's refused.
+     *
+     * @param inPieces keep each file in pieces. A repeat of the key returns the upload as it was first opened, however
+     *     it keeps its files, so a client carries on the way the answer says.
      */
-    Created create(UUID userId, String idempotencyKey, String name, List<FileSpec> specs) {
+    Created create(UUID userId, String idempotencyKey, String name, List<FileSpec> specs, boolean inPieces) {
         UploadNames.problem(name).ifPresent(problem -> {
             throw ApiProblem.invalid("name", problem);
         });
@@ -131,6 +135,7 @@ class UploadService {
                     total,
                     specs.size(),
                     properties.partSize().toBytes(),
+                    inPieces ? Long.valueOf(properties.pieceSize().toBytes()) : null,
                     UploadStore.Status.PENDING,
                     idempotencyKey,
                     hash,
@@ -156,6 +161,14 @@ class UploadService {
                         null));
             }
             files.insert(rows);
+            if (inPieces) {
+                // An empty file has no piece to wait for.
+                rows.stream().filter(row -> row.sizeBytes() == 0).forEach(row -> files.completed(row, now));
+                if (total == 0) {
+                    store.finish(id, UploadStore.Status.READY, now, now.plus(properties.readyTtl()));
+                    return new Created(store.find(id).orElseThrow(), true);
+                }
+            }
             return new Created(upload, true);
         }));
     }
@@ -201,7 +214,7 @@ class UploadService {
     }
 
     /**
-     * Deletes the renter's upload: aborts its files' open multipart uploads and deletes what's stored. Refused while a
+     * Deletes the renter's upload: aborts what's open and deletes what's stored. Refused while a
      * session that hasn't ended uses it. Deleting one that's already gone changes nothing.
      */
     void delete(UUID userId, UUID uploadId) {
@@ -217,21 +230,9 @@ class UploadService {
             if (upload.status() != UploadStore.Status.PENDING && upload.status() != UploadStore.Status.READY) {
                 return;
             }
-            removeStored(upload);
+            bytes.remove(upload);
             store.finish(upload.id(), UploadStore.Status.DELETED, upload.completedAt(), now());
         });
-    }
-
-    /** Aborts every file's open multipart upload and deletes every stored file: for delete, expiry and failure. */
-    void removeStored(UploadStore.Upload upload) {
-        for (var file : files.files(upload.id())) {
-            if (file.multipartId() != null) {
-                storage.abortMultipart(file.objectKey(), file.multipartId());
-            }
-            if (file.done()) {
-                storage.delete(file.objectKey());
-            }
-        }
     }
 
     UploadStore.Upload owned(UUID userId, UUID uploadId) {

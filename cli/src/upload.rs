@@ -1,15 +1,17 @@
 //! A folder of files, or one file, uploaded straight to storage (ADR 0019, ADR 0022), as home internet allows: the
 //! same as the web app's upload (web/src/features/book/upload.ts), in Rust.
 //!
-//! - `POST /v1/uploads` opens it with each file's path and size; each file's parts are signed on demand
-//!   (`POST /v1/uploads/{id}/part-urls`), a hundred at a time, so a 4,000-part model never asks for 4,000 links at once;
-//! - each part is a slice of its file, never the whole file in memory, PUT three at a time;
-//! - each `ETag` is remembered in a file as it arrives (`src/resume.rs`): running the same command again opens the same
-//!   upload with the same Idempotency-Key and sends only the parts storage hasn't taken;
+//! - `POST /v1/uploads` opens it with each file's path and size, asking to send it in pieces (ADR 0104);
+//! - links are signed on demand (`POST /v1/uploads/{id}/piece-urls`), a hundred at a time, so 2,560 pieces never ask
+//!   for 2,560 links at once; each piece is a slice of its file, never the whole file in memory, PUT three at a time;
+//! - each piece is then recorded with its length and SHA-256 (`POST /v1/uploads/{id}/pieces`), a few seconds' worth to
+//!   a call, and the upload is ready once every piece is. The server remembers which it has, so running the same command
+//!   again opens the same upload with the same Idempotency-Key and sends only the rest;
+//! - an upload opened before pieces is sent in parts instead, as it always was: each `ETag` is remembered in a file as
+//!   it arrives (`src/resume.rs`), and every file completed at the end (`POST /v1/uploads/{id}/complete`);
 //! - the record outlives the upload: it is kept until the booking that uses it has been answered (`run` forgets it
 //!   then), so a re-run after a lost answer opens the same, ready upload and books with the same upload id;
-//! - every file is then completed (`POST /v1/uploads/{id}/complete`), a hundred to a call;
-//! - a failed part is retried three times with backoff; an expired link (403) gets a fresh one.
+//! - a failed send is retried three times with backoff; an expired link (403) gets a fresh one.
 
 use std::collections::BTreeMap;
 use std::io::SeekFrom;
@@ -19,24 +21,32 @@ use std::time::{Duration, Instant};
 
 use futures_util::stream::{self, StreamExt};
 use reqwest::Method;
+use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use uuid::Uuid;
 
 use crate::api::{
-    CompleteUploadRequest, CompletedFile, CompletedFilePath, CreateUploadRequest, PartLinksRequest, UploadDetail,
-    UploadFileRequest, UploadPartLinks, UploadResponseStatus, UploadedPart, UploadedPartEtag,
+    CompleteUploadRequest, CompletedFile, CompletedFilePath, CreateUploadRequest, CreateUploadRequestLayout,
+    PartLinksRequest, PieceLinkRequest, PieceLinksRequest, RecordPiecesRequest, RecordedPieces, SentPiece,
+    SentPieceEncoding, UploadDetail, UploadFileRequest, UploadPartLinks, UploadPieceLinks, UploadResponseStatus,
+    UploadedPart, UploadedPartEtag,
 };
 use crate::bytes_fmt::format_bytes;
 use crate::client::Client;
 use crate::context::Context;
 use crate::error::{CliError, Result};
 use crate::files::{self, Local, fingerprint, part_range};
+use crate::hex::hex;
 use crate::resume::{ResumeStore, Unfinished};
 
 const CONCURRENCY: usize = 3;
 /// The most part links, and the most files to complete, one request takes, as the API allows.
 const PER_REQUEST: usize = 100;
 const RETRIES: u32 = 3;
+/// How long sent pieces wait to be recorded together, so a long upload stays well inside the API's request limit.
+const RECORD_EVERY: Duration = Duration::from_secs(5);
+/// The longest wait the API's request limit may ask for that an upload sits out.
+const MOST_WAIT: u64 = 60;
 
 /// An upload that is ready, and the fingerprint its record is kept under until the booking that uses it is answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +81,7 @@ pub async fn upload(ctx: &Context, resume: &ResumeStore, root: &std::path::Path,
             })
             .collect::<Result<_>>()?,
         purpose: None,
+        layout: Some(CreateUploadRequestLayout::Pieces),
     };
     ctx.note(format!("{label}: {} file(s), {}", files.len(), format_bytes(total)));
     let (opened, mut record) = open(ctx, resume, &fp, &specs).await?;
@@ -80,9 +91,137 @@ pub async fn upload(ctx: &Context, resume: &ResumeStore, root: &std::path::Path,
         ctx.note(format!("{label}: already uploaded"));
         return Ok(Uploaded { id, fingerprint: fp });
     }
+    let by_path: BTreeMap<&str, &Local> = files.iter().map(|file| (file.path.as_str(), file)).collect();
+    let going = Going { ctx, id, by_path, label, total };
+    match opened.upload.piece_size_bytes {
+        Some(size) => {
+            let size = u64::try_from(size)
+                .map_err(|_| CliError::failed("the API sent a piece size this version can't use"))?;
+            send_pieces(&going, &opened, size).await?;
+        }
+        None => send_parts(&going, &opened, resume, &fp, record).await?,
+    }
+    ctx.note(format!("{label}: uploaded {}", format_bytes(total)));
+    Ok(Uploaded { id, fingerprint: fp })
+}
+
+/// What every send of one upload needs.
+struct Going<'a> {
+    ctx: &'a Context,
+    id: Uuid,
+    by_path: BTreeMap<&'a str, &'a Local>,
+    label: &'a str,
+    total: u64,
+}
+
+/// A piece still to send: its file, its number and its length.
+type Piece = (String, u32, u64);
+
+/// Every piece storage doesn't have yet, sent and recorded.
+async fn send_pieces(going: &Going<'_>, opened: &UploadDetail, piece_size: u64) -> Result<()> {
+    let mut todo: Vec<Piece> = Vec::new();
+    let mut base = 0_u64;
+    for file in &opened.files {
+        let size = u64::try_from(file.size_bytes).unwrap_or(0);
+        for number in 1..=u32::try_from(file.piece_count).unwrap_or(0) {
+            let (from, to) = part_range(number, piece_size, size);
+            if i32::try_from(number).is_ok_and(|number| file.arrived_pieces.contains(&number)) {
+                base += to - from;
+            } else {
+                todo.push((file.path.clone(), number, to - from));
+            }
+        }
+    }
+    let progress = Progress::new(base, going.total);
+    let links = PieceLinks::default();
+    let recorder = Recorder::new();
+    let (links, recorder, progress, todo_ref) = (&links, &recorder, &progress, &todo);
+    let sent = stream::iter(todo.clone()).map(|(path, number, length)| async move {
+        let file = going.by_path[path.as_str()];
+        let slice = Slice { file, number, size: piece_size, what: "piece" };
+        let link = async || links.url(&going.ctx.client, going.id, &path, number, todo_ref).await;
+        let forget = async || links.forget(&path, number).await;
+        let delivered = deliver(going, &slice, true, link, forget, progress).await?;
+        let piece = sent_piece(&path, number, length, &delivered.sha256)?;
+        recorder.add(&going.ctx.client, going.id, piece).await
+    });
+    let mut running = sent.buffer_unordered(CONCURRENCY);
+    while let Some(done) = running.next().await {
+        done?;
+    }
+    recorder.flush(&going.ctx.client, going.id).await
+}
+
+fn sent_piece(path: &str, number: u32, length: u64, sha256: &str) -> Result<SentPiece> {
+    let unfit = || CliError::failed("a piece the API can't take");
+    Ok(SentPiece {
+        path: path.try_into().map_err(|_| unfit())?,
+        number: std::num::NonZeroU32::new(number).ok_or_else(unfit)?,
+        original_bytes: std::num::NonZeroU64::new(length).ok_or_else(unfit)?,
+        stored_bytes: std::num::NonZeroU64::new(length).ok_or_else(unfit)?,
+        sha256: sha256.try_into().map_err(|_| unfit())?,
+        encoding: SentPieceEncoding::Plain,
+    })
+}
+
+/// Sent pieces, recorded with the API a few seconds' worth at a time.
+struct Recorder(tokio::sync::Mutex<(Vec<SentPiece>, Instant)>);
+
+impl Recorder {
+    fn new() -> Self {
+        Self(tokio::sync::Mutex::new((Vec::new(), Instant::now())))
+    }
+
+    async fn add(&self, client: &Client, id: Uuid, piece: SentPiece) -> Result<()> {
+        let mut waiting = self.0.lock().await;
+        waiting.0.push(piece);
+        if waiting.0.len() >= PER_REQUEST || waiting.1.elapsed() >= RECORD_EVERY {
+            record(client, id, &mut waiting).await?;
+        }
+        Ok(())
+    }
+
+    async fn flush(&self, client: &Client, id: Uuid) -> Result<()> {
+        record(client, id, &mut *self.0.lock().await).await
+    }
+}
+
+async fn record(client: &Client, id: Uuid, waiting: &mut (Vec<SentPiece>, Instant)) -> Result<()> {
+    waiting.1 = Instant::now();
+    while !waiting.0.is_empty() {
+        let count = waiting.0.len().min(PER_REQUEST);
+        let body = RecordPiecesRequest { pieces: waiting.0[..count].to_vec() };
+        let path = format!("/v1/uploads/{id}/pieces");
+        patiently(async || client.post::<_, RecordedPieces>(&path, &body, None).await).await?;
+        waiting.0.drain(..count);
+    }
+    Ok(())
+}
+
+/// What `call` answers, waiting out the API's request limit a few times.
+async fn patiently<T>(call: impl AsyncFn() -> Result<T>) -> Result<T> {
+    for _ in 0..RETRIES {
+        match call().await {
+            Err(error) if error.problem.as_deref() == Some("rate-limited") => match error.retry_after {
+                Some(seconds) if seconds <= MOST_WAIT => tokio::time::sleep(Duration::from_secs(seconds)).await,
+                _ => return Err(error),
+            },
+            answer => return answer,
+        }
+    }
+    call().await
+}
+
+/// Every part the record doesn't have, sent, and every unfinished file completed.
+async fn send_parts(
+    going: &Going<'_>,
+    opened: &UploadDetail,
+    resume: &ResumeStore,
+    fp: &str,
+    mut record: Unfinished,
+) -> Result<()> {
     let part_size = u64::try_from(opened.upload.part_size_bytes)
         .map_err(|_| CliError::failed("the API sent a part size this version can't use"))?;
-    let by_path: BTreeMap<&str, &Local> = files.iter().map(|file| (file.path.as_str(), file)).collect();
 
     // What storage still needs: every part of every unfinished file that the record doesn't have.
     let mut todo: Vec<(String, u32)> = Vec::new();
@@ -105,21 +244,21 @@ pub async fn upload(ctx: &Context, resume: &ResumeStore, root: &std::path::Path,
             }
         }
     }
-    let state = Arc::new(Mutex::new(record));
-    let progress = Arc::new(Progress::new(base, total));
+    let state = Mutex::new(record);
+    let progress = Progress::new(base, going.total);
     let links = Links::default();
-    let fp_ref = fp.as_str();
-    let sent = stream::iter(todo.clone()).map(|(path, number)| {
-        let file = by_path[path.as_str()];
-        let (state, progress, links) = (state.clone(), progress.clone(), links.clone());
-        let todo = &todo;
-        async move {
-            let etag = send_part(ctx, id, file, number, part_size, &links, todo, &progress, label).await?;
-            let mut record = state.lock().unwrap_or_else(PoisonError::into_inner);
-            record.parts.entry(path).or_default().insert(number, etag);
-            resume.write(fp_ref, &record);
-            Ok::<(), CliError>(())
-        }
+    let (state_ref, links, progress, todo_ref) = (&state, &links, &progress, &todo);
+    let sent = stream::iter(todo.clone()).map(|(path, number)| async move {
+        let file = going.by_path[path.as_str()];
+        let slice = Slice { file, number, size: part_size, what: "part" };
+        let link = async || links.url(&going.ctx.client, going.id, &path, number, todo_ref).await;
+        let forget = async || links.forget(&path, number).await;
+        let delivered = deliver(going, &slice, false, link, forget, progress).await?;
+        let etag = delivered.etag.ok_or_else(|| CliError::network("storage didn't say it had the part (no ETag)"))?;
+        let mut record = state_ref.lock().unwrap_or_else(PoisonError::into_inner);
+        record.parts.entry(path).or_default().insert(number, etag);
+        resume.write(fp, &record);
+        Ok::<(), CliError>(())
     });
     let mut running = sent.buffer_unordered(CONCURRENCY);
     while let Some(done) = running.next().await {
@@ -128,9 +267,7 @@ pub async fn upload(ctx: &Context, resume: &ResumeStore, root: &std::path::Path,
     drop(running);
 
     let record = state.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    complete(&ctx.client, id, &left, &record).await?;
-    ctx.note(format!("{label}: uploaded {}", format_bytes(total)));
-    Ok(Uploaded { id, fingerprint: fp })
+    complete(&going.ctx.client, going.id, &left, &record).await
 }
 
 /// The upload these files went to before, if one is remembered and still wanted, opened again with its key; else a
@@ -198,40 +335,95 @@ impl Links {
     }
 }
 
-#[allow(clippy::too_many_arguments)] // One part's whole story; splitting it only moves the arguments around.
-async fn send_part(
-    ctx: &Context,
-    id: Uuid,
-    file: &Local,
+/// Piece links already asked for, by file path and piece number.
+#[derive(Default)]
+struct PieceLinks(tokio::sync::Mutex<BTreeMap<(String, u32), String>>);
+
+impl PieceLinks {
+    /// The link for one piece, asking for it and the next still to send, a hundred at most.
+    async fn url(&self, client: &Client, id: Uuid, path: &str, number: u32, todo: &[Piece]) -> Result<String> {
+        let mut known = self.0.lock().await;
+        let asked = (path.to_owned(), number);
+        if let Some(url) = known.get(&asked) {
+            return Ok(url.clone());
+        }
+        let unfit = || CliError::failed("a piece the API can't take");
+        let pieces = todo
+            .iter()
+            .skip_while(|(p, n, _)| (p.as_str(), *n) != (path, number))
+            .filter(|(p, n, _)| !known.contains_key(&(p.clone(), *n)))
+            .take(PER_REQUEST)
+            .map(|(path, number, length)| {
+                Ok(PieceLinkRequest {
+                    path: path.as_str().try_into().map_err(|_| unfit())?,
+                    number: std::num::NonZeroU32::new(*number).ok_or_else(unfit)?,
+                    stored_bytes: std::num::NonZeroU64::new(*length).ok_or_else(unfit)?,
+                })
+            })
+            .collect::<Result<_>>()?;
+        let body = PieceLinksRequest { pieces };
+        let at = format!("/v1/uploads/{id}/piece-urls");
+        let links = patiently(async || client.post::<_, UploadPieceLinks>(&at, &body, None).await).await?;
+        for link in links.pieces {
+            known.insert((link.path, u32::try_from(link.number).unwrap_or(0)), link.url);
+        }
+        known
+            .get(&asked)
+            .cloned()
+            .ok_or_else(|| CliError::failed(format!("the API sent no link for piece {number} of {path}")))
+    }
+
+    async fn forget(&self, path: &str, number: u32) {
+        self.0.lock().await.remove(&(path.to_owned(), number));
+    }
+}
+
+/// A part or a piece of a file: number `number` of those `size` long.
+struct Slice<'a> {
+    file: &'a Local,
     number: u32,
-    part_size: u64,
-    links: &Links,
-    todo: &[(String, u32)],
+    size: u64,
+    what: &'static str,
+}
+
+/// What came of sending a slice: storage's `ETag`, and the SHA-256 of what was sent, when asked for.
+struct Delivered {
+    etag: Option<String>,
+    sha256: String,
+}
+
+/// Sends one slice of a file to its link, which `link` asks for and `forget` drops once it has expired.
+async fn deliver(
+    going: &Going<'_>,
+    slice: &Slice<'_>,
+    hashed: bool,
+    link: impl AsyncFn() -> Result<String>,
+    forget: impl AsyncFn(),
     progress: &Progress,
-    label: &str,
-) -> Result<String> {
-    let (from, to) = part_range(number, part_size, file.size);
+) -> Result<Delivered> {
+    let (from, to) = part_range(slice.number, slice.size, slice.file.size);
     let mut failures = 0;
     let mut refreshes = 0;
     loop {
-        let url = links.url(&ctx.client, id, &file.path, number, todo).await?;
-        let body = read_slice(&file.from, from, to - from).await?;
-        match put(ctx.client.transfers(), &url, body).await {
+        let url = link().await?;
+        let body = read_slice(&slice.file.from, from, to - from).await?;
+        let sha256 = if hashed { hex(&Sha256::digest(&body)) } else { String::new() };
+        match put(going.ctx.client.transfers(), &url, body).await {
             Ok(etag) => {
-                progress.add(to - from, ctx, label);
-                return Ok(etag);
+                progress.add(to - from, going.ctx, going.label);
+                return Ok(Delivered { etag, sha256 });
             }
             Err(Failure::Status(403)) if refreshes < RETRIES => {
-                // The part's link has expired: forget it, so the next try asks for a fresh one.
+                // The link has expired: forget it, so the next try asks for a fresh one.
                 refreshes += 1;
-                links.forget(&file.path, number).await;
+                forget().await;
             }
             Err(failure) => {
                 failures += 1;
                 if failures > RETRIES {
                     return Err(CliError::network(format!(
-                        "part {number} of {} couldn't be sent: {failure}",
-                        file.path
+                        "{} {} of {} couldn't be sent: {failure}",
+                        slice.what, slice.number, slice.file.path
                     )));
                 }
                 tokio::time::sleep(Duration::from_secs(2_u64.pow(failures - 1))).await;
@@ -278,18 +470,13 @@ fn describe(error: reqwest::Error) -> String {
     text
 }
 
-/// One part to its signed link; storage's answer carries the part's `ETag`.
-async fn put(http: &reqwest::Client, url: &str, body: Vec<u8>) -> std::result::Result<String, Failure> {
+/// One slice to its signed link; storage's answer carries its `ETag`.
+async fn put(http: &reqwest::Client, url: &str, body: Vec<u8>) -> std::result::Result<Option<String>, Failure> {
     let response = http.put(url).body(body).send().await.map_err(|e| Failure::Other(describe(e)))?;
     if !response.status().is_success() {
         return Err(Failure::Status(response.status().as_u16()));
     }
-    response
-        .headers()
-        .get(reqwest::header::ETAG)
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned)
-        .ok_or_else(|| Failure::Other("storage didn't say it had the part (no ETag)".to_owned()))
+    Ok(response.headers().get(reqwest::header::ETAG).and_then(|value| value.to_str().ok()).map(str::to_owned))
 }
 
 async fn complete(client: &Client, id: Uuid, left: &[String], record: &Unfinished) -> Result<()> {

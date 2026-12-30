@@ -1,10 +1,12 @@
 package com.idleo.controlplane.sessions.internal;
 
+import java.util.Locale;
 import java.util.UUID;
 
 /**
  * The bucket layout, exactly as proto/README.md "Storage layout" (ADR 0016, ADR 0019, ADR 0022). A session's input is
- * an upload, its files at {@code uploads/{id}/files/{path}}, which belongs to the uploads, not to the session.
+ * an upload, its files at {@code uploads/{id}/files/{path}}, or each file in pieces at
+ * {@code uploads/{id}/pieces/{path}/{number}} (ADR 0104), which belong to the uploads, not to the session.
  */
 final class StorageLayout {
 
@@ -20,6 +22,15 @@ final class StorageLayout {
     /** One file of an upload, by its stored path. */
     static String uploadFile(UUID uploadId, String storedPath) {
         return uploadPrefix(uploadId) + "files/" + storedPath;
+    }
+
+    /**
+     * One piece of a file of an upload kept in pieces, numbered from 1. Under the upload's own folder, so the read grant,
+     * the deletion and the erasure that go by prefix cover it. No two pieces share a key: a path can't be both a file and
+     * another file's folder.
+     */
+    static String uploadPiece(UUID uploadId, String storedPath, int number) {
+        return uploadPrefix(uploadId) + "pieces/" + storedPath + "/" + String.format(Locale.ROOT, "%05d", number);
     }
 
     /** A host's speed-check folder (ADR 0034): one object, overwritten by each self-test. */

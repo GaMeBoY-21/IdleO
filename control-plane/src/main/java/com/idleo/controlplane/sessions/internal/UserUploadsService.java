@@ -33,10 +33,16 @@ class UserUploadsService implements UserUploads {
                         return Optional.empty();
                     }
                     var file = stored.getFirst();
+                    if (found.inPieces() && file.partCount(found.pieceBytes()) != 1) {
+                        return Optional.empty();
+                    }
+                    var key = found.inPieces()
+                            ? StorageLayout.uploadPiece(upload, file.storedPath(), 1)
+                            : file.objectKey();
                     var name = file.path()
                             .substring(file.path().lastIndexOf('/') + 1)
                             .replace("\"", "");
-                    return Optional.of(storage.downloadLink(file.objectKey(), name, ttl));
+                    return Optional.of(storage.downloadLink(key, name, ttl));
                 });
     }
 

@@ -37,6 +37,8 @@ export interface InputFact {
   filename: string | null;
   bytes: number | null;
   files: number | null;
+  /** Its upload hasn't all arrived: it was rented while still going up (ADR 0104). */
+  arriving?: boolean;
 }
 
 const filesOf = (count: number) => (count === 1 ? "1 file" : `${count} files`);

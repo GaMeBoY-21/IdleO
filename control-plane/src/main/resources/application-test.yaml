@@ -142,6 +142,8 @@ sessions:
   # pending upload's declared size counts against the quota with nothing sent, so tests reach them for free.
   uploads:
     part-size: 5MB
+    # A file of a few MiB is sent in several pieces (ADR 0104).
+    piece-size: 1MB
   provisioning-timeout: 5s
   staging-stall-timeout: 3s
   # The notices that go out on a timer are only sent by their own tests: otherwise other tests' people would be told, and

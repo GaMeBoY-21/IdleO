@@ -88,10 +88,11 @@ class StorageFreeTierListing {
         var at = clock.instant();
         var ours = new HashSet<String>();
         var gone = new HashSet<String>();
-        jdbc.sql("select id::text, status from sessions.uploads where status in ('pending', 'ready')")
+        jdbc.sql("select id::text, status, size_bytes from sessions.uploads where status in ('pending', 'ready')")
                 .query(rs -> {
                     ours.add(rs.getString(1));
-                    if (rs.getString(2).equals("ready")) {
+                    // Empty files in pieces have no objects at all.
+                    if (rs.getString(2).equals("ready") && rs.getLong(3) > 0) {
                         gone.add(rs.getString(1));
                     }
                 });

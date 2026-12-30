@@ -12499,6 +12499,70 @@ paths:
       tags:
       - upload
       x-key-scope: files:write
+  /v1/uploads/{id}/piece-urls:
+    post:
+      operationId: uploadPieceUrls
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PieceLinksRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadPieceLinks"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - upload
+      x-key-scope: files:write
+  /v1/uploads/{id}/pieces:
+    post:
+      operationId: uploadRecordPieces
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordPiecesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordedPieces"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - upload
+      x-key-scope: files:write
   /v1/usage:
     get:
       operationId: usageUsage
@@ -19805,6 +19869,14 @@ components:
       - muted
       - threadId
       - upTo
+    Arriving:
+      type: object
+      properties:
+        opensInSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
     AssignRequest:
       type: object
       properties:
@@ -20972,6 +21044,13 @@ components:
             $ref: "#/components/schemas/UploadFileRequest"
           maxItems: 10000
           minItems: 0
+        layout:
+          type:
+          - string
+          - "null"
+          enum:
+          - parts
+          - pieces
         name:
           type: string
           minLength: 1
@@ -24771,6 +24850,35 @@ components:
       required:
       - model
       - vramMb
+    PieceLinkRequest:
+      type: object
+      properties:
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+        path:
+          type: string
+          minLength: 1
+        storedBytes:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - number
+      - path
+      - storedBytes
+    PieceLinksRequest:
+      type: object
+      properties:
+        pieces:
+          type: array
+          items:
+            $ref: "#/components/schemas/PieceLinkRequest"
+          maxItems: 100
+          minItems: 0
+      required:
+      - pieces
     Point:
       type: object
       properties:
@@ -25197,6 +25305,10 @@ components:
     QuoteResponse:
       type: object
       properties:
+        arriving:
+          oneOf:
+          - $ref: "#/components/schemas/Arriving"
+          - type: "null"
         availablePaise:
           type: integer
           format: int64
@@ -25357,6 +25469,38 @@ components:
       - tempC
       - utilPct
       - vramUsedMb
+    RecordPiecesRequest:
+      type: object
+      properties:
+        pieces:
+          type: array
+          items:
+            $ref: "#/components/schemas/SentPiece"
+          maxItems: 100
+          minItems: 0
+      required:
+      - pieces
+    RecordedPieces:
+      type: object
+      properties:
+        arrivedBytes:
+          type: integer
+          format: int64
+        sizeBytes:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - pending
+          - ready
+          - failed
+          - expired
+          - deleted
+      required:
+      - arrivedBytes
+      - sizeBytes
+      - status
     RefundList:
       type: object
       properties:
@@ -25837,6 +25981,39 @@ components:
           format: uuid
       required:
       - body
+    SentPiece:
+      type: object
+      properties:
+        encoding:
+          type: string
+          enum:
+          - plain
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+        originalBytes:
+          type: integer
+          format: int64
+          minimum: 1
+        path:
+          type: string
+          minLength: 1
+        sha256:
+          type: string
+          maxLength: 64
+          minLength: 0
+        storedBytes:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - encoding
+      - number
+      - originalBytes
+      - path
+      - sha256
+      - storedBytes
     ServiceResponse:
       type: object
       properties:
@@ -27247,6 +27424,11 @@ components:
     UploadFileResponse:
       type: object
       properties:
+        arrivedPieces:
+          type: array
+          items:
+            type: integer
+            format: int32
         done:
           type: boolean
         partCount:
@@ -27254,13 +27436,18 @@ components:
           format: int32
         path:
           type: string
+        pieceCount:
+          type: integer
+          format: int32
         sizeBytes:
           type: integer
           format: int64
       required:
+      - arrivedPieces
       - done
       - partCount
       - path
+      - pieceCount
       - sizeBytes
     UploadList:
       type: object
@@ -27299,6 +27486,33 @@ components:
       required:
       - parts
       - urlsExpireAt
+    UploadPieceLink:
+      type: object
+      properties:
+        number:
+          type: integer
+          format: int32
+        path:
+          type: string
+        url:
+          type: string
+      required:
+      - number
+      - path
+      - url
+    UploadPieceLinks:
+      type: object
+      properties:
+        pieces:
+          type: array
+          items:
+            $ref: "#/components/schemas/UploadPieceLink"
+        urlsExpireAt:
+          type: string
+          format: date-time
+      required:
+      - pieces
+      - urlsExpireAt
     UploadResponse:
       type: object
       properties:
@@ -27328,6 +27542,11 @@ components:
           type: string
         partSizeBytes:
           type: integer
+          format: int64
+        pieceSizeBytes:
+          type:
+          - integer
+          - "null"
           format: int64
         sizeBytes:
           type: integer

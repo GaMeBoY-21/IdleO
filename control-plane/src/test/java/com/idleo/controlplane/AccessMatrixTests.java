@@ -111,6 +111,13 @@ class AccessMatrixTests {
             Map.entry("POST /v1/support/tickets/{id}/messages", "{\"message\":\"not yours\"}"),
             Map.entry("POST /v1/uploads/{id}/part-urls", "{\"path\":\"a.txt\",\"partNumbers\":[1]}"),
             Map.entry(
+                    "POST /v1/uploads/{id}/piece-urls",
+                    "{\"pieces\":[{\"path\":\"a.txt\",\"number\":1,\"storedBytes\":1}]}"),
+            Map.entry(
+                    "POST /v1/uploads/{id}/pieces",
+                    "{\"pieces\":[{\"path\":\"a.txt\",\"number\":1,\"originalBytes\":1,\"storedBytes\":1,\"sha256\":\""
+                            + "0".repeat(64) + "\",\"encoding\":\"plain\"}]}"),
+            Map.entry(
                     "POST /v1/uploads/{id}/complete",
                     "{\"files\":[{\"path\":\"a.txt\",\"parts\":[{\"number\":1,\"etag\":\"x\"}]}]}"),
             Map.entry("POST /v1/me/enforcements/{id}/appeal", "{\"body\":\"not yours\"}"),

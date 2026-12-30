@@ -10,7 +10,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -113,6 +116,98 @@ final class TestUploads {
                 .header("Authorization", user.bearer())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(JSON.writeValueAsString(Map.of("files", listed))));
+    }
+
+    /** A new pending upload of one file in pieces (ADR 0104); its body. */
+    static JsonNode inPieces(MockMvc mvc, TestUser user, String filename, long sizeBytes) throws Exception {
+        return JSON.readTree(mvc.perform(post("/v1/uploads")
+                        .header("Authorization", user.bearer())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of(
+                                "name",
+                                filename,
+                                "layout",
+                                "pieces",
+                                "files",
+                                List.of(Map.of("path", filename, "sizeBytes", sizeBytes))))))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    }
+
+    /** {@code POST /v1/uploads/{id}/piece-urls} for one piece. */
+    static ResultActions pieceLink(MockMvc mvc, TestUser user, String id, String path, int number, long bytes)
+            throws Exception {
+        return mvc.perform(post("/v1/uploads/" + id + "/piece-urls")
+                .header("Authorization", user.bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.writeValueAsString(
+                        Map.of("pieces", List.of(Map.of("path", path, "number", number, "storedBytes", bytes))))));
+    }
+
+    /** Where to PUT one piece. */
+    static String pieceUrl(MockMvc mvc, TestUser user, String id, String path, int number, long bytes)
+            throws Exception {
+        return JSON.readTree(pieceLink(mvc, user, id, path, number, bytes)
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .at("/pieces/0/url")
+                .asString();
+    }
+
+    /** PUTs {@code body} to a piece's link; storage's status. */
+    static int put(String url, byte[] body) throws Exception {
+        return HTTP.send(
+                        HttpRequest.newBuilder(URI.create(url))
+                                .PUT(HttpRequest.BodyPublishers.ofByteArray(body))
+                                .build(),
+                        HttpResponse.BodyHandlers.discarding())
+                .statusCode();
+    }
+
+    /** {@code POST /v1/uploads/{id}/pieces}: that this piece, {@code body}, is in storage. */
+    static ResultActions record(MockMvc mvc, TestUser user, String id, String path, int number, byte[] body)
+            throws Exception {
+        var sha256 =
+                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body));
+        return mvc.perform(post("/v1/uploads/" + id + "/pieces")
+                .header("Authorization", user.bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.writeValueAsString(Map.of(
+                        "pieces",
+                        List.of(Map.of(
+                                "path",
+                                path,
+                                "number",
+                                number,
+                                "originalBytes",
+                                body.length,
+                                "storedBytes",
+                                body.length,
+                                "sha256",
+                                sha256,
+                                "encoding",
+                                "plain"))))));
+    }
+
+    /** Sends piece {@code number} of {@code content}, as a browser would: signed, PUT, recorded. */
+    static void sendPiece(MockMvc mvc, TestUser user, JsonNode upload, int number, byte[] content) throws Exception {
+        var id = upload.at("/upload/id").asString();
+        var path = upload.at("/files/0/path").asString();
+        var piece = piece(upload, number, content);
+        assertThat(put(pieceUrl(mvc, user, id, path, number, piece.length), piece))
+                .isEqualTo(200);
+        record(mvc, user, id, path, number, piece).andExpect(status().isOk());
+    }
+
+    /** The bytes of {@code content} that piece {@code number} holds. */
+    static byte[] piece(JsonNode upload, int number, byte[] content) {
+        int size = upload.at("/upload/pieceSizeBytes").asInt();
+        return Arrays.copyOfRange(content, (number - 1) * size, Math.min(content.length, number * size));
     }
 
     /** A ready upload named {@code name} of {@code files}, each path with its contents; its id. */

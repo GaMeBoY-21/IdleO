@@ -39,6 +39,8 @@ class UploadStore {
      * @param name as the renter named it: the folder's or the file's name
      * @param sizeBytes all its files together
      * @param partSizeBytes every part's size but each file's last, which may be smaller
+     * @param pieceBytes each piece's size but each file's last, for an upload kept in pieces (ADR 0104); null for one
+     *     that keeps one object per file
      * @param lastUsedAt when a session last took it as an input; null if none has
      */
     record Upload(
@@ -48,6 +50,7 @@ class UploadStore {
             long sizeBytes,
             int fileCount,
             long partSizeBytes,
+            @Nullable Long pieceBytes,
             Status status,
             String idempotencyKey,
             String requestHash,
@@ -56,6 +59,10 @@ class UploadStore {
             @Nullable Instant lastUsedAt,
             Instant expiresAt,
             int version) {
+
+        boolean inPieces() {
+            return pieceBytes != null;
+        }
 
         /** Its folder in storage, which a session's read grant covers. */
         String prefix() {
@@ -74,10 +81,11 @@ class UploadStore {
     boolean insert(Upload upload) {
         return jdbc.sql("""
                                 insert into sessions.uploads
-                                    (id, user_id, name, size_bytes, file_count, part_size_bytes, status,
-                                     idempotency_key, request_hash, created_at, completed_at, expires_at, version)
-                                values (:id, :userId, :name, :size, :fileCount, :partSize, :status,
-                                        :idempotencyKey, :hash, :createdAt, null, :expiresAt, 0)
+                                    (id, user_id, name, size_bytes, file_count, part_size_bytes, piece_bytes,
+                                     status, idempotency_key, request_hash, created_at, completed_at, expires_at,
+                                     version)
+                                values (:id, :userId, :name, :size, :fileCount, :partSize, :pieceBytes,
+                                        :status, :idempotencyKey, :hash, :createdAt, null, :expiresAt, 0)
                                 on conflict (user_id, idempotency_key) do nothing
                                 """)
                         .param("id", upload.id())
@@ -86,6 +94,7 @@ class UploadStore {
                         .param("size", upload.sizeBytes())
                         .param("fileCount", upload.fileCount())
                         .param("partSize", upload.partSizeBytes())
+                        .param("pieceBytes", upload.pieceBytes(), java.sql.Types.BIGINT)
                         .param("status", upload.status().name().toLowerCase(java.util.Locale.ROOT))
                         .param("idempotencyKey", upload.idempotencyKey())
                         .param("hash", upload.requestHash())
@@ -113,7 +122,7 @@ class UploadStore {
 
     /**
      * A session took these uploads as inputs at {@code now}: each ready one expires {@code ttl} after that, if that's
-     * later than it would have.
+     * later than it would have. One still arriving in pieces is marked when it's complete ({@link UploadPieces}).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     void used(java.util.Collection<UUID> ids, Instant now, java.time.Duration ttl) {
@@ -181,6 +190,15 @@ class UploadStore {
                         """).param("userId", userId).query(Long.class).single();
     }
 
+    /** When a session last took it as an input, set on one that became ready while a session was already waiting for it. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void lastUsed(UUID id, Instant now) {
+        jdbc.sql("update sessions.uploads set last_used_at = :now where id = :id")
+                .param("now", Timestamp.from(now))
+                .param("id", id)
+                .update();
+    }
+
     /** Whether a session that hasn't ended takes this upload as one of its inputs. */
     boolean inUse(UUID id) {
         return jdbc.sql("select exists (select 1 from sessions.session_inputs i join sessions.sessions s"
@@ -215,6 +233,7 @@ class UploadStore {
                 rs.getLong("size_bytes"),
                 rs.getInt("file_count"),
                 rs.getLong("part_size_bytes"),
+                rs.getObject("piece_bytes", Long.class),
                 Status.valueOf(rs.getString("status").toUpperCase(java.util.Locale.ROOT)),
                 rs.getString("idempotency_key"),
                 rs.getString("request_hash"),

@@ -17,7 +17,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The parts of an upload's files (ADR 0019, ADR 0022), each file a multipart upload in storage of its own.
+ * The parts of an upload's files (ADR 0019, ADR 0022), each file a multipart upload in storage of its own. An upload
+ * kept in pieces (ADR 0104) has none: it's {@link UploadPieces}'.
  *
  * <ul>
  *   <li>Links are signed per file, on demand, for the parts asked for, so a file of thousands of parts never gets
@@ -40,6 +41,7 @@ class UploadParts {
     private final UploadFileStore files;
     private final UploadService uploads;
     private final SessionStorage storage;
+    private final UploadBytes bytes;
     private final StorageFreeTier freeTier;
     private final UploadProperties properties;
     private final TransactionTemplate transactions;
@@ -49,6 +51,7 @@ class UploadParts {
             UploadFileStore files,
             UploadService uploads,
             SessionStorage storage,
+            UploadBytes bytes,
             StorageFreeTier freeTier,
             UploadProperties properties,
             PlatformTransactionManager transactionManager) {
@@ -56,6 +59,7 @@ class UploadParts {
         this.files = files;
         this.uploads = uploads;
         this.storage = storage;
+        this.bytes = bytes;
         this.freeTier = freeTier;
         this.properties = properties;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -74,6 +78,7 @@ class UploadParts {
     PartLinks links(UUID userId, UUID uploadId, String path, List<Integer> partNumbers) {
         return Objects.requireNonNull(transactions.execute(status -> {
             var upload = pending(userId, uploadId, "Part links are");
+            whole(upload);
             var file = file(upload, path);
             int count = file.partCount(upload.partSizeBytes());
             if (count == 0) {
@@ -116,6 +121,7 @@ class UploadParts {
             var upload = store.lock(uploadId)
                     .filter(found -> found.userId().equals(userId))
                     .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "No such upload."));
+            whole(upload);
             if (upload.status() == UploadStore.Status.READY) {
                 return new Outcome(upload, null);
             }
@@ -179,7 +185,7 @@ class UploadParts {
         long stored = storage.size(file.objectKey()).orElse(-1L);
         if (stored != file.sizeBytes()) {
             files.completed(file, now);
-            uploads.removeStored(upload);
+            bytes.remove(upload);
             store.finish(upload.id(), UploadStore.Status.FAILED, null, now);
             // Never the file's name: it's the renter's (ADR 0036).
             log.info(
@@ -194,6 +200,13 @@ class UploadParts {
         }
         files.completed(file, now);
         return null;
+    }
+
+    private static void whole(UploadStore.Upload upload) {
+        if (upload.inPieces()) {
+            throw ApiProblem.of(
+                    Problem.UPLOAD_PARTS_INVALID, "This upload is kept in pieces: send and record its pieces.");
+        }
     }
 
     private UploadStore.Upload pending(UUID userId, UUID uploadId, String what) {

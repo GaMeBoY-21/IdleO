@@ -620,6 +620,18 @@ sessions:
     max-upload-size: 40GB
     max-files: 1000
     quota: 60GB
+    # An upload whose caller asks for it is kept as pieces of this size (ADR
+    # 0104), each readable the moment it lands, so a session can be booked and
+    # its laptop can copy while the rest arrives. Renting opens when the rest
+    # should take rent-when-left or less at the speed measured. Nothing new in
+    # storage for stalled-after, pieces still missing, is an upload that stopped
+    # (longer on a line too slow to land a piece in that); a session booked
+    # before its upload finished ends if it isn't running after
+    # preparing-at-most.
+    piece-size: 16MB
+    rent-when-left: 15m
+    stalled-after: 2m
+    preparing-at-most: 45m
   # A session accepted by its host but not RUNNING within this fails with
   # start_timeout, its hold released (ADR 0015).
   provisioning-timeout: 3m

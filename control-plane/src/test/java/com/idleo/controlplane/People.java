@@ -334,6 +334,33 @@ public final class People {
                 marker + "-data.jsonl",
                 uploadKey,
                 ts(now));
+        // One still going up in pieces (ADR 0104), one of its two there.
+        var unfinished = IDS.generate();
+        var pieceKey = "uploads/" + unfinished + "/pieces/" + marker + "-model.bin/00001";
+        jdbc.update(
+                "insert into sessions.uploads (id, user_id, name, size_bytes, part_size_bytes, status, idempotency_key,"
+                        + " request_hash, created_at, expires_at, version, file_count, piece_bytes)"
+                        + " values (?, ?, ?, 10, 67108864, 'pending', ?, 'hash', ?, ?, 0, 1, 5)",
+                unfinished,
+                me,
+                marker + "-model.bin",
+                "upload-" + unfinished,
+                ts(now),
+                ts(now.plus(Duration.ofDays(1))));
+        jdbc.update(
+                "insert into sessions.upload_files (upload_id, path, stored_path, size_bytes, object_key)"
+                        + " values (?, ?, ?, 10, ?)",
+                unfinished,
+                marker + "-model.bin",
+                marker + "-model.bin",
+                "uploads/" + unfinished + "/files/" + marker + "-model.bin");
+        jdbc.update(
+                "insert into sessions.upload_pieces (upload_id, stored_path, number, original_bytes, stored_bytes,"
+                        + " sha256, encoding, arrived_at) values (?, ?, 1, 5, 5, ?, 'plain', ?)",
+                unfinished,
+                marker + "-model.bin",
+                random32(),
+                ts(now));
         var session = IDS.generate();
         jdbc.update(
                 "insert into sessions.sessions (id, renter_id, host_id, type, state, attempt, template_id,"
@@ -388,6 +415,7 @@ public final class People {
         try (var s3 = storage(environment)) {
             for (var key : List.of(
                     uploadKey,
+                    pieceKey,
                     checkpointKey,
                     "sessions/" + session + "/attempt-1/outputs/" + marker + "-result.json",
                     "sessions/" + session + "/attempt-1/logs/00000000.log",
@@ -853,7 +881,12 @@ public final class People {
                 marker,
                 email,
                 new PersonalDataMap.Person(
-                        me, List.of(session), List.of(host), List.of(upload), List.of(install), addressHash));
+                        me,
+                        List.of(session),
+                        List.of(host),
+                        List.of(upload, unfinished),
+                        List.of(install),
+                        addressHash));
     }
 
     private static String notices(Environment environment) {

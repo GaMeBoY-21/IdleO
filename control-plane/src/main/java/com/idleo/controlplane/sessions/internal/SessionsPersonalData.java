@@ -12,6 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,9 +35,22 @@ class SessionsPersonalData implements PersonalData {
     private final SessionStorage storage;
     private final AgentCommands commands;
     private final HostOwners owners;
+    private final UploadStore uploadStore;
+    private final UploadFileStore uploadFiles;
+    private final UploadBytes bytes;
 
     SessionsPersonalData(
-            JdbcClient jdbc, ExportRows rows, SessionStorage storage, AgentCommands commands, HostOwners owners) {
+            JdbcClient jdbc,
+            ExportRows rows,
+            SessionStorage storage,
+            AgentCommands commands,
+            HostOwners owners,
+            UploadStore uploadStore,
+            UploadFileStore uploadFiles,
+            UploadBytes bytes) {
+        this.uploadStore = uploadStore;
+        this.uploadFiles = uploadFiles;
+        this.bytes = bytes;
         this.owners = owners;
         this.jdbc = jdbc;
         this.rows = rows;
@@ -110,14 +125,26 @@ class SessionsPersonalData implements PersonalData {
                 from sessions.uploads where user_id = :user order by created_at
                 """, Map.of("user", userId));
         for (var upload : uploads) {
+            var id = UUID.fromString((String) upload.get("id"));
             var files = rows.list(jdbc, """
-                    select path, size_bytes, completed_at, object_key from sessions.upload_files
+                    select path, size_bytes, completed_at from sessions.upload_files
                     where upload_id = :upload order by path
-                    """, Map.of("upload", UUID.fromString((String) upload.get("id"))));
-            var ready = "ready".equals(upload.get("status"));
+                    """, Map.of("upload", id));
+            var kept = uploadStore.find(id).orElseThrow();
+            var byPath = uploadFiles.files(id).stream()
+                    .collect(Collectors.toMap(UploadFileStore.UploadFile::path, Function.identity()));
             for (var file : files) {
-                var key = (String) file.remove("objectKey");
-                file.put("link", ready && file.get("completedAt") != null ? link(key) : null);
+                var links = kept.status() == UploadStore.Status.READY
+                        ? bytes.downloads(kept, byPath.get((String) file.get("path")), LINKS).stream()
+                                .map(Object::toString)
+                                .toList()
+                        : List.<String>of();
+                if (kept.inPieces()) {
+                    // Its bytes are its pieces', one after another.
+                    file.put("pieces", links);
+                } else {
+                    file.put("link", links.isEmpty() ? null : links.getFirst());
+                }
             }
             upload.put("files", files);
         }
@@ -190,6 +217,10 @@ class SessionsPersonalData implements PersonalData {
                         storage.abortMultipart(multipart.getKey(), multipart.getValue());
                     }
                     storage.deletePrefix(StorageLayout.uploadPrefix(upload));
+                    // A piece's link signed before this could still put one there.
+                    if (uploadStore.find(upload).orElseThrow().inPieces()) {
+                        bytes.purgeAgain(upload);
+                    }
                 }
                 for (var session : sessions(userId)) {
                     storage.deletePrefix(StorageLayout.sessionPrefix(session));
