@@ -450,8 +450,20 @@ If Tailscale is down, or the server is off it, both providers have a console tha
 
 **At DigitalOcean: the Recovery Console.** DigitalOcean's control panel → the droplet → **Settings → Recovery Console → Launch Console**. It works whatever the network does. It asks for root's password, which the droplet doesn't have until you press **Reset Root** under the same Settings; DigitalOcean emails one. Change it at once, and once you're back in over Tailscale, lock it again (`passwd -l root`).
 
-**If the server is lost,** make a new one at the same provider and start it on the database's backups in R2:
+**If the server is lost,** make a new one at the same provider and start it on the database's backups in R2. What's lost is what wasn't archived yet, at most about 30 seconds (docs/reference/service-levels.md). A payout or a refund is never sent before it's archived (ADR 0101), so the restored database can't pay one again.
 
 1. At AWS, if the instance is still listed, terminate it (termination protection off first); its address stays and goes to the new one. At DigitalOcean, take the old droplet out of OpenTofu's state: `scripts/go-online/tofu.sh state rm 'digitalocean_droplet.production[0]'`.
-2. Put the database's two values in git, as in step 4 of "Moving to the other provider", and push.
-3. In Tailscale, remove the old `idleo-production` and make a new auth key (its step 6), then `scripts/go-online/launch.sh --from 2`, and the money check.
+2. Have the database start from its backups, in `deploy/clusters/production/idleo/values.yaml`, and push: `database.recovery.from` is the name it backs up under now (`database.backups.name` there, or `idleo-database` if that has never been set), and `database.backups.name` becomes a name no backup has had (`idleo-database-2`, then `-3`).
+3. In Tailscale, remove the old `idleo-production` and make a new auth key (step 6 of "Moving to the other provider"), then `scripts/go-online/launch.sh --from 2`.
+4. As soon as it's up, erase again whoever was erased since the backup, then run the money check:
+
+   ```sh
+   OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh reapply-erasures
+   ```
+
+   ```sh
+   scripts/go-online/cluster.sh ops/backup/verify-ledger.sh --cluster idleo-database
+   ```
+
+   If either fails, pause payouts and top-ups in the console and find out why before anything else.
+5. Read "What a restore undoes" (backups.md) for what has to be done again by hand, then `scripts/go-online/smoke.sh`.
