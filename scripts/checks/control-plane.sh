@@ -46,6 +46,10 @@ print(",".join(sorted(names)))
   if grep -qE '^templates/.*\.ya?ml$' <<<"${IDLEO_CHANGED_FILES:-}"; then
     tests="$( { [[ -z "$tests" ]] || tr , '\n' <<<"$tests"; template_tests "$root"; } | sort -u | paste -sd, -)"
   fi
+  # And the privacy notice's periods, when the notice or any place a period is set changes.
+  if grep -qE "$PERIOD_SOURCES" <<<"${IDLEO_CHANGED_FILES:-}"; then
+    tests="$( { [[ -z "$tests" ]] || tr , '\n' <<<"$tests"; echo PrivacyNoticePeriodsTests; } | sort -u | paste -sd, -)"
+  fi
   if [[ -n "$tests" ]]; then
     ./mvnw -B -q clean spotless:check test -Dtest="$tests" -Dsurefire.failIfNoSpecifiedTests=false
   else

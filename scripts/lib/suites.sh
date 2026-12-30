@@ -60,6 +60,10 @@ cross_cutting_change() {
   esac
 }
 
+# Where the periods the privacy notice promises are written and set (PrivacyNoticePeriodsTests reads each).
+# shellcheck disable=SC2034 # read by scripts/checks/control-plane.sh
+PERIOD_SOURCES='^(docs/site/legal/.*/privacy\.md|control-plane/src/main/resources/application(-cluster|-prod)?\.yaml|deploy/helm/idleo/values\.yaml|deploy/k3s/server/config\.yaml|infra/server/keep-logs\.py|ops/backup/r2-audit-lock\.json)$'
+
 # template_tests ROOT: the control plane's tests that read the job catalogs (templates/) or the code that parses them, one
 # class a line. Found by looking, so a new test can't be left off a list.
 template_tests() {
@@ -81,6 +85,9 @@ suites_for_path() {
     ops/postgres/*) echo ops control-plane ;;
     # The domain every build is made for (ADR 0069).
     deploy/domain.env) echo deploy agent web ;;
+    # Periods the privacy notice promises (PERIOD_SOURCES).
+    deploy/helm/idleo/values.yaml | deploy/k3s/server/config.yaml) echo deploy k8s gitops security control-plane ;;
+    infra/server/keep-logs.py | ops/backup/r2-audit-lock.json) echo control-plane drill ops ;;
     deploy/* | .sops.yaml) echo deploy k8s gitops security ;;
     scripts/deploy/* | scripts/images/trivyignore.yaml | scripts/images/scan-gate*) echo deploy ;;
     scripts/k8s/*) echo k8s gitops security ;;
@@ -115,6 +122,7 @@ suites_for_path() {
     # What the control plane exports and erases of a person is checked against the map (ExportTests, ErasureTests).
     docs/reference/personal-data-map.md) echo control-plane ;;
     docs/site/generated/*) echo cli sdk web ;;
+    docs/site/legal/*) echo web control-plane ;;
     docs/site/*) echo web ;;
     docs/runbooks/alerts.md | ops/alerts/* | ops/alertmanager/* | ops/grafana/*) echo ops ;;
     ops/backup/*) echo drill ops ;;
