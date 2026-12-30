@@ -113,7 +113,8 @@ for image in $(sort -u <<<"$images"); do
   # Ours are scanned as built (.github/workflows/images.yml), with nothing accepted.
   ignore=(--ignorefile /ignore.yaml)
   [[ "$image" == ghcr.io/gameboy-21/* ]] && ignore=()
-  report="$(trivy "$trivy_image" image --quiet --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed \
+  # The job image's CUDA libraries take far longer than Trivy's five minutes.
+  report="$(trivy "$trivy_image" image --quiet --timeout 30m --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed \
     ${ignore[@]+"${ignore[@]}"} --format json "$image")" || { echo "scan-deployed: FAIL $image: Trivy couldn't scan it" >&2; failed=1; continue; }
   if grep -qxF "$image" <<<"$main_images"; then
     main_report="$root/private/scan-main/$(basename "${image%@*}").json"
