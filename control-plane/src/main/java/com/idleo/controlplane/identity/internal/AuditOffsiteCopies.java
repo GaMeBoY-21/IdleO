@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -39,6 +40,7 @@ import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -255,6 +257,56 @@ class AuditOffsiteCopies {
                 throw new IllegalStateException("the off-site copy " + key + " differs from the log");
             }
         }
+    }
+
+    /** A row the database no longer holds as the off-site copy has it, and what's wrong with it. */
+    record Disagreement(long seq, String detail) {}
+
+    /**
+     * Whether the log still holds what was copied off site: the row the store's newest head file ends at must be there,
+     * with that hash. With the chain itself intact that one row vouches for every row before it, so someone who rewrites
+     * a row and works the whole chain out again is still found. Read from the store alone, never from the table that
+     * records the copies, which whoever changed the log could change too. Empty when they agree, or there's no store or
+     * no copy yet.
+     *
+     * @throws RuntimeException when the store can't be read: a comparison that didn't happen is never a pass
+     */
+    Optional<Disagreement> disagreement() {
+        var storage = s3;
+        if (storage == null) {
+            return Optional.empty();
+        }
+        var newest = storage
+                .listObjectsV2Paginator(request -> request.bucket(bucket).prefix(prefix.isBlank() ? "" : prefix + "/"))
+                .contents()
+                .stream()
+                .map(S3Object::key)
+                .filter(key -> key.endsWith(".head.json"))
+                .max(Comparator.naturalOrder());
+        if (newest.isEmpty()) {
+            return Optional.empty();
+        }
+        var head = json.readTree(
+                storage.getObjectAsBytes(request -> request.bucket(bucket).key(newest.get()))
+                        .asUtf8String());
+        long seq = head.get("lastSeq").asLong();
+        if (seq == 0) {
+            return Optional.empty();
+        }
+        var held = jdbc.sql("select encode(hash, 'hex') from identity.audit_log where seq = :seq")
+                .param("seq", seq)
+                .query(String.class)
+                .optional();
+        if (held.isEmpty()) {
+            return Optional.of(new Disagreement(
+                    seq, "it is in the off-site copy of " + head.get("day").asString() + " and gone from the log"));
+        }
+        return held.get().equals(head.get("headHash").asString())
+                ? Optional.empty()
+                : Optional.of(new Disagreement(
+                        seq,
+                        "it, or a row before it, differs from the off-site copy of "
+                                + head.get("day").asString()));
     }
 
     /** The newest copy, if there is one. */

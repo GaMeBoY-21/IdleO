@@ -1,6 +1,6 @@
 # The audit log's chain and its off-site copy
 
-The admin audit log (`identity.audit_log`, ADR 0051) is append-only and tamper-evident. A database trigger chains every row: its `hash` is the SHA-256 of the previous row's hash and its own canonical content (`identity.audit_row_content`). A job checks the whole chain every day at 01:30 India time, and any admin with `audit.read` can press **Check the chain now** on the Audit log screen. Each finished India day's rows, and the chain head after them, are written off site.
+The admin audit log (`identity.audit_log`, ADR 0051) is append-only and tamper-evident. A database trigger chains every row: its `hash` is the SHA-256 of the previous row's hash and its own canonical content (`identity.audit_row_content`). A job checks the whole chain every day at 01:30 India time, holds it against the newest off-site copy, and any admin with `audit.read` can press **Check the chain now** on the Audit log screen for the same. Each finished India day's rows, and the chain head after them, are written off site.
 
 This is the admin console's log. For the Kubernetes API server's, see audit-log.md.
 
@@ -17,10 +17,13 @@ Treat it as an incident: someone may have changed the record of what admins did.
    `broken_seq` is the first row that doesn't add up, and `detail` says how:
    - "its hash is not what its content makes": that row was changed;
    - "a row before it is missing": rows were deleted;
-   - "the newest rows are missing": the end of the log was removed.
+   - "the newest rows are missing": the end of the log was removed;
+   - "differs from the off-site copy of <day>", or "gone from the log": the chain adds up by itself but isn't the one that was copied, so someone who could write the database changed a row and worked the chain out again. Compare that day's file and the days before with the table to find the first row that differs.
+
+   What this can't show: a row changed after it was written and before its day was copied (shortly after midnight, India time).
 3. Compare with the off-site copy of that day (below). The copy has the row as it was written. Its head says what the chain was at the end of that day.
 4. Find who could do it: the app's database user has no `UPDATE` or `DELETE` on this table, so this took the migration user, a superuser or a restore. Check the Kubernetes audit log (audit-log.md) for shells into the database, and the database's own logs.
-5. A restore to a time before the newest rows also shows here as "the newest rows are missing" only if the head survived it. After a planned restore, check once and record the result in the incident's notes.
+5. A restore to a time before the last copied day shows here too ("gone from the log" or "differs"): the copy holds rows the restored database doesn't. After a planned restore, check once, record the result and the restore's time in the incident's notes, and expect the copy job to refuse to rewrite a day the store already holds.
 6. **Never repair the chain in place.** The log stays as found. Record what happened in the incident, and keep the off-site copies for the affected days.
 
 ## When the check hasn't run (AuditChainUnchecked)

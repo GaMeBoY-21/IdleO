@@ -47,6 +47,9 @@ class AuditChainTests {
     AuditChain chain;
 
     @Autowired
+    AuditOffsiteCopies offsite;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -103,6 +106,37 @@ class AuditChainTests {
         });
     }
 
+    private S3Client storeClient() {
+        return S3Client.builder()
+                .endpointOverride(URI.create(storage.endpoint()))
+                .region(Region.of("auto"))
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(
+                        TestStorageConfiguration.ROOT_USER, TestStorageConfiguration.ROOT_PASSWORD)))
+                .serviceConfiguration(
+                        S3Configuration.builder().pathStyleAccessEnabled(true).build())
+                .build();
+    }
+
+    private AuditOffsiteCopies copiesInto(String bucket) {
+        return copiesInto(bucket, new SimpleMeterRegistry());
+    }
+
+    /** The off-site copies, into a bucket of this test's own. */
+    private AuditOffsiteCopies copiesInto(String bucket, SimpleMeterRegistry registry) {
+        storeClient().createBucket(request -> request.bucket(bucket));
+        var properties = new AuditProperties(
+                new AuditProperties.Offsite(
+                        storage.endpoint(),
+                        bucket,
+                        "audit",
+                        "auto",
+                        TestStorageConfiguration.ROOT_USER,
+                        TestStorageConfiguration.ROOT_PASSWORD),
+                "Asia/Kolkata",
+                Duration.ofMinutes(1));
+        return new AuditOffsiteCopies(client, clock, oneAtATime, json, properties, registry);
+    }
+
     @Test
     void eachRowFollowsTheOneBeforeIt() {
         var first = record("the first of two");
@@ -152,7 +186,7 @@ class AuditChainTests {
                             "select intact from identity.audit_chain_checks where id = ?", Boolean.class, check.id()))
                     .isFalse();
             var registry = new SimpleMeterRegistry();
-            var watching = new AuditChain(client, ids, clock, oneAtATime, registry);
+            var watching = new AuditChain(client, ids, clock, oneAtATime, offsite, registry);
             watching.refresh();
             assertThat(registry.get("audit.chain.broken").gauge().value()).isEqualTo(1);
         } finally {
@@ -161,6 +195,60 @@ class AuditChainTests {
                     target.toString());
         }
         assertThat(chain.verify("test").intact()).isTrue();
+    }
+
+    /** Works the chain out again from {@code seq} on, as whoever holds the migration user's keys could. */
+    private void reworkTheChain(long seq) {
+        transactions.executeWithoutResult(status -> {
+            jdbc.execute("set local session_replication_role = replica");
+            for (var next : jdbc.queryForList(
+                    "select seq from identity.audit_log where seq >= ? order by seq", Long.class, seq)) {
+                jdbc.update(
+                        "update identity.audit_log set prev_hash = coalesce((select b.hash from identity.audit_log b"
+                                + " where b.seq = ?), decode(repeat('00', 32), 'hex')) where seq = ?",
+                        next - 1,
+                        next);
+                jdbc.update(
+                        "update identity.audit_log a set hash = sha256(a.prev_hash || identity.audit_row_content(a))"
+                                + " where a.seq = ?",
+                        next);
+            }
+            jdbc.update("update identity.audit_chain_head set hash ="
+                    + " (select hash from identity.audit_log order by seq desc limit 1)");
+        });
+    }
+
+    @Test
+    void aRowChangedWithTheWholeChainWorkedOutAgainIsShownByTheOffSiteCopy() {
+        var bucket = "audit-" + UUID.randomUUID();
+        var copies = copiesInto(bucket);
+        var target = record("what was really done");
+        var seq = seqOf(target);
+        var newestRow = jdbc.queryForObject("select max(created_at) from identity.audit_log", java.sql.Timestamp.class);
+        clock.advance(Duration.between(clock.instant(), newestRow.toInstant()).plusDays(3));
+        copies.copyFinishedDays();
+        var watched = new AuditChain(client, ids, clock, oneAtATime, copies, new SimpleMeterRegistry());
+        assertThat(watched.verify("test").intact()).isTrue();
+
+        bypassingTheTriggers(
+                "update identity.audit_log set reason = 'a better story' where target_id = ?", target.toString());
+        reworkTheChain(seq);
+        try {
+            // Against itself the log adds up; against the copy it doesn't. The record of the copies is no help to
+            // whoever did it: the store is read instead.
+            jdbc.update("delete from identity.audit_offsite_copies");
+            var check = watched.verify("test");
+            assertThat(check.intact()).isFalse();
+            assertThat(check.detail()).contains("off-site copy");
+            assertThat(check.brokenSeq()).isGreaterThanOrEqualTo(seq);
+        } finally {
+            bypassingTheTriggers(
+                    "update identity.audit_log set reason = 'what was really done' where target_id = ?",
+                    target.toString());
+            reworkTheChain(seq);
+            jdbc.update("delete from identity.audit_offsite_copies");
+        }
+        assertThat(watched.verify("test").intact()).isTrue();
     }
 
     @Test
@@ -272,27 +360,9 @@ class AuditChainTests {
     @Test
     void eachFinishedDayIsWrittenOffSiteOnceAndAdmitsNoOtherBytes() throws IOException {
         var bucket = "audit-" + UUID.randomUUID();
-        var s3 = S3Client.builder()
-                .endpointOverride(URI.create(storage.endpoint()))
-                .region(Region.of("auto"))
-                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(
-                        TestStorageConfiguration.ROOT_USER, TestStorageConfiguration.ROOT_PASSWORD)))
-                .serviceConfiguration(
-                        S3Configuration.builder().pathStyleAccessEnabled(true).build())
-                .build();
-        s3.createBucket(request -> request.bucket(bucket));
-        var properties = new AuditProperties(
-                new AuditProperties.Offsite(
-                        storage.endpoint(),
-                        bucket,
-                        "audit",
-                        "auto",
-                        TestStorageConfiguration.ROOT_USER,
-                        TestStorageConfiguration.ROOT_PASSWORD),
-                "Asia/Kolkata",
-                Duration.ofMinutes(1));
+        var s3 = storeClient();
         var registry = new SimpleMeterRegistry();
-        var copies = new AuditOffsiteCopies(client, clock, oneAtATime, json, properties, registry);
+        var copies = copiesInto(bucket, registry);
 
         var target = record("copied off site");
         // Past the newest row any test has dated ahead, so every row is in a finished day.

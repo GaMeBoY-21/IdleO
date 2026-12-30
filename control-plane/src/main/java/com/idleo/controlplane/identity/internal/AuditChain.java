@@ -32,11 +32,19 @@ class AuditChain {
     private final IdGenerator ids;
     private final Clock clock;
     private final OneAtATime oneAtATime;
+    private final AuditOffsiteCopies copies;
     private final Instant watchingSince;
 
     private volatile @Nullable Check latest;
 
-    AuditChain(JdbcClient jdbc, IdGenerator ids, Clock clock, OneAtATime oneAtATime, MeterRegistry registry) {
+    AuditChain(
+            JdbcClient jdbc,
+            IdGenerator ids,
+            Clock clock,
+            OneAtATime oneAtATime,
+            AuditOffsiteCopies copies,
+            MeterRegistry registry) {
+        this.copies = copies;
         this.jdbc = jdbc;
         this.ids = ids;
         this.clock = clock;
@@ -88,7 +96,7 @@ class AuditChain {
         });
     }
 
-    /** Walks the whole chain now and records the result. */
+    /** Walks the whole chain now, holds it against the off-site copy, and records the result. */
     Check verify(String trigger) {
         long started = System.nanoTime();
         var walked = jdbc.sql("""
@@ -133,6 +141,14 @@ class AuditChain {
         if (fault == null && !walked.endsAtHead()) {
             fault = "the newest rows are missing: the head is at " + walked.headSeq();
             brokenSeq = walked.lastSeq() == null ? Long.valueOf(0) : walked.lastSeq();
+        }
+        // A chain that agrees with itself can have been worked out again by whoever changed it: the copy can't have.
+        if (fault == null) {
+            var other = copies.disagreement();
+            if (other.isPresent()) {
+                fault = other.get().detail();
+                brokenSeq = other.get().seq();
+            }
         }
         var check = new Check(
                 ids.newId(),
