@@ -19,7 +19,8 @@
 #   7. every finding the nightly scan accepts (scripts/images/trivyignore.yaml) has a reason, a scope and an expiry
 #      within 60 days (and the check is shown to refuse one that hasn't);
 #   8. the gate on our images' scans (scripts/images/scan-gate.py): main fails on every fixable finding, and the
-#      nightly scan keeps each finding's first night.
+#      nightly scan keeps each finding's first night;
+#   9. the server keeps its system and access logs 180 days and no longer (infra/server/keep-logs.py).
 #
 # Each tool runs from its own image, pinned by digest, so a laptop and CI run the same ones and neither needs them
 # installed.
@@ -362,3 +363,25 @@ fi
 
 # 8. The gate on our images' scans, on made-up Trivy reports.
 python3 scripts/images/scan-gate-test.py
+
+# 9. The server's kept logs (CERT-In, 180 days), on a moved date: a day 180 days old stays, one a day older goes, and
+# yesterday's is compressed.
+python3 - <<'PY'
+import datetime, importlib.util, os, pathlib, tempfile
+root = pathlib.Path(tempfile.mkdtemp())
+os.environ["LOGS_DIRECTORY"] = str(root)
+spec = importlib.util.spec_from_file_location("keep_logs", "infra/server/keep-logs.py")
+keep = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(keep)
+today = datetime.date(2027, 6, 1)
+keep.today = lambda: today
+folder = root / "journal"
+folder.mkdir()
+day = lambda ago: (today - datetime.timedelta(days=ago)).isoformat()
+for name in (f"{day(180)}.log.gz", f"{day(181)}.log.gz", f"{day(1)}.log"):
+    (folder / name).write_bytes(b"x")
+keep.tidy()
+left = sorted(path.name for path in folder.iterdir())
+if left != [f"{day(180)}.log.gz", f"{day(1)}.log.gz"]:
+    raise SystemExit(f"deploy: the server's kept logs after 180 days are wrong: {left}")
+PY

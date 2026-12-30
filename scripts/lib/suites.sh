@@ -87,7 +87,8 @@ suites_for_path() {
     deploy/domain.env) echo deploy agent web ;;
     # Periods the privacy notice promises (PERIOD_SOURCES).
     deploy/helm/idleo/values.yaml | deploy/k3s/server/config.yaml) echo deploy k8s gitops security control-plane ;;
-    infra/server/keep-logs.py | ops/backup/r2-audit-lock.json) echo control-plane drill ops ;;
+    infra/server/keep-logs.py) echo control-plane deploy ;;
+    ops/backup/r2-audit-lock.json) echo control-plane drill ops ;;
     deploy/* | .sops.yaml) echo deploy k8s gitops security ;;
     scripts/deploy/* | scripts/images/trivyignore.yaml | scripts/images/scan-gate*) echo deploy ;;
     scripts/k8s/*) echo k8s gitops security ;;
