@@ -936,8 +936,9 @@ legal:
     # A private registry's read-only token a renter gave for their own image (ADR 0042), sealed: deleted this long after
     # it was last used to pull. LEGAL(confirm)
     registry-tokens: 30d
-    # Database backups, which can hold an erased person until they age out (ops/backup/, docs/runbooks/backups.md);
-    # the privacy notice must say so. Changing it means changing the backup scripts too. LEGAL(confirm)
+    # The longest a database backup can hold an erased person, as the privacy notice and the app say it. Backups are kept
+    # 28 days (the chart's database.backups.retention, ops/postgres/backup-full) and the last full backup older than
+    # that is kept too, so none reaches 30 (docs/runbooks/backups.md). PrivacyNoticePeriodsTests holds them. LEGAL(confirm)
     backups: 30d
   # How soon we resolve a privacy request or a grievance: its due date, shown to admins, who are alerted 7 days
   # before. Never more than 15 days (the server refuses to start with more): India's IT Rules give a grievance 15, the

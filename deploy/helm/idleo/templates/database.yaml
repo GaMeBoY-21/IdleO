@@ -200,7 +200,7 @@ data:
 {{- if $backups.enabled }}
 ---
 # Where the backups go (ADR 0047): every WAL segment as it's done (at least every archive_timeout), and the daily base
-# backups, compressed, 30 days kept; a point-in-time restore is a new Cluster bootstrapped from here
+# backups, compressed, 28 days kept; a point-in-time restore is a new Cluster bootstrapped from here
 # (ops/backup/restore.sh).
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore

@@ -13,7 +13,7 @@ How to read it:
 
 ## The database (PostgreSQL)
 
-One schema per module. Backups hold the same data for 30 days (see "Backups").
+One schema per module. Backups hold the same data for up to 30 days (see "Backups").
 
 ### identity
 
@@ -317,8 +317,8 @@ One bucket for sessions (`sessions.storage.bucket`), one for releases, one for b
 | `erasures/` + `{user}` | The erased list outside the database (ADR 0037): one object a person, holding only when; a restore re-applies every one | No: an opaque id | As long as `privacy.erased_users` | It is the erasure's record |
 | `speedtest/` + `{host}/probe` | A host's upload speed test (no person) | No | Overwritten each test | Deleted with the host |
 | `web/` | Not a storage prefix: source paths in the web app's source maps, read to name a browser error's line | No | Per release | Nothing |
-| `<env>/idleo-database/base/` (backups bucket) | The database's base backups (CloudNativePG's Barman Cloud plugin, ADR 0047); `wals/` beside it, its WAL. In R2, encrypted at rest | Everything in the database | 30 days (the ObjectStore's retention policy), LEGAL(confirm) | Stays up to 30 days; a restore re-applies every erasure (`privacy.erased_users`) |
-| `basebackups_005/` (./start.sh's backups bucket) | The development stack's WAL-G full backups; `wal_005/` its WAL, in its local MinIO, OpenPGP-encrypted with the development key | Everything in that database | 30 days (`ops/postgres/backup-full`) | Stays up to 30 days; development data only |
+| `<env>/idleo-database/base/` (backups bucket) | The database's base backups (CloudNativePG's Barman Cloud plugin, ADR 0047); `wals/` beside it, its WAL. In R2, encrypted at rest | Everything in the database | 28 days (the ObjectStore's retention policy), and the base backup before that; LEGAL(confirm) | Stays up to 30 days; a restore re-applies every erasure (`privacy.erased_users`) |
+| `basebackups_005/` (./start.sh's backups bucket) | The development stack's WAL-G full backups; `wal_005/` its WAL, in its local MinIO, OpenPGP-encrypted with the development key | Everything in that database | 28 days (`ops/postgres/backup-full`) | Stays up to 30 days; development data only |
 | `stable/` (releases bucket) | The signed release manifest and setup programs | No | Per release | Nothing |
 
 ## Valkey
@@ -390,7 +390,7 @@ One way of working meets all four laws (ADR 0066): the shortest time any of them
 | IT Rules 2021 (India) | Acknowledged in 24 hours, resolved in 15 days, for a grievance | Acknowledged at once by email; the same 15 |
 
 - **A copy of your data:** "Download my data" makes it at once, in JSON, without asking us. That is also the GDPR's portability.
-- **Deletion:** done by the person, after a wait of 7 days to change their mind (`legal.erasure.waiting-period`, at most 14). A host's last earnings are paid first. Backups are gone 30 days later.
+- **Deletion:** done by the person, after a wait of 7 days to change their mind (`legal.erasure.waiting-period`, at most 14). A host's last earnings are paid first. Backups are gone within 30 days.
 - **Correction:** the name, country and time zone in Account; an email address by writing to us.
 - **Selling or sharing:** never, and no advertising. The Privacy page says so, for California's "Do not sell or share".
 - **Cookies and browser storage:** only what the sites need to work (signed in, light or dark, the currency, a form's draft). Nothing tracks, so no law asks for a banner. Page speed and errors are sent without an account or an id (ADR 0036), and the Privacy page says so. Adding anything that isn't needed means a banner first.
@@ -467,6 +467,6 @@ The pilot's privacy notice (docs/site/legal/in/privacy.md) against the settings 
 | Server logs 180 days | `infra/server/keep-logs.py`; the API's audit log, k3s's `audit-log-maxage` | `scripts/checks/deploy.sh` step 9 on a moved date, `check-server.sh` on the server; k3s's own rotation isn't ours to test |
 | Grafana Cloud keeps logs and measurements 14 days | its free plan (docs/runbooks/monitoring.md) | the provider's; nothing of ours deletes them |
 | Money and admin records 8 years | `legal.retention.money-records`, `audit-log`; the audit copies' R2 lock | nothing deletes them yet (first due 2034); `AuditChainTests` and the database's triggers hold them append-only |
-| Database backups 30 days | `legal.retention.backups`, the chart's `database.backups.retention` | the setting; Barman deletes. **It keeps the last base backup older than the window too**, so the oldest can be 31 days old |
+| Database backups 30 days | `legal.retention.backups` (30, what people are told); the chart's `database.backups.retention` (28) | `PrivacyNoticePeriodsTests`, the chart's `database_test.yaml`; Barman deletes, keeping the last base backup older than its window, so the oldest reaches about 29 days |
 
 **Valkey** holds nothing to promise about: every key that names a person or a laptop expires (seconds for presence and typing, an hour for telemetry, 25 hours for "active today", a rate limit's window), and it writes nothing to disk. **R2** holds what the rows above delete, the backups, the audit log's copies (locked 8 years) and, under `erasures/`, the ids and times of erased accounts, kept for good so a restore can't bring anyone back. **A restored backup** brings back whatever was deleted after the moment it's restored to: the retention rules delete it again two minutes after the control plane starts, `reapply-erasures` erases erased accounts again before anyone uses the database, and what people and admins did by hand since is listed in backups.md, "What a restore undoes".

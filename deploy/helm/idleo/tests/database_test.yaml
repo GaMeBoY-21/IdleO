@@ -39,14 +39,14 @@ tests:
             connectionLimit: 80
             inRoles: [idleo_application, pg_monitor]
             passwordSecret: { name: idleo-database-application }
-  - it: archives every WAL segment and backs up daily, 30 days kept, through the Barman Cloud plugin
+  - it: archives every WAL segment and backs up daily, 28 days kept, through the Barman Cloud plugin
     template: templates/database.yaml
     asserts:
       - equal:
           path: spec.plugins
           value: [{ name: barman-cloud.cloudnative-pg.io, isWALArchiver: true, parameters: { barmanObjectName: idleo-backups } }]
         documentSelector: { path: kind, value: Cluster }
-      - equal: { path: spec.retentionPolicy, value: 30d }
+      - equal: { path: spec.retentionPolicy, value: 28d }
         documentSelector: { path: kind, value: ObjectStore }
       - equal: { path: spec.configuration.destinationPath, value: s3://idleo-backups/local }
         documentSelector: { path: kind, value: ObjectStore }

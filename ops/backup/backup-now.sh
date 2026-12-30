@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A full backup of ./start.sh's database now (ADR 0036; WAL-G, the development stack's; the cluster's database is
-# CloudNativePG's, ADR 0047), then backups older than 30 days deleted; runs ops/postgres/backup-full inside the
+# CloudNativePG's, ADR 0047), then backups older than 28 days deleted; runs ops/postgres/backup-full inside the
 # database's container, which has the backup settings. Prints the backup's name, size and how long it took.
 #
 #   ops/backup/backup-now.sh                         the local stack's database (./start.sh)

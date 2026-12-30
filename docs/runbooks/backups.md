@@ -6,16 +6,16 @@ The database holds every balance and every earning. It runs on CloudNativePG as 
 
 | What | How | How often | Kept |
 | --- | --- | --- | --- |
-| PostgreSQL, whole | A base backup, by the Barman Cloud plugin (the chart's ScheduledBackup `idleo-database-daily`) | Daily at 03:00 India time, and once as soon as a new cluster is ready | 30 days |
-| PostgreSQL, every change | Each WAL segment as it fills, and at least every 30 seconds (`archive_timeout = 30s`) while anything is written | Continuously | 30 days, as far back as the oldest base backup kept |
+| PostgreSQL, whole | A base backup, by the Barman Cloud plugin (the chart's ScheduledBackup `idleo-database-daily`) | Daily at 03:00 India time, and once as soon as a new cluster is ready | 28 days |
+| PostgreSQL, every change | Each WAL segment as it fills, and at least every 30 seconds (`archive_timeout = 30s`) while anything is written | Continuously | 28 days, as far back as the oldest base backup kept |
 | Object storage (uploads, checkpoints, outputs, logs, releases) | Nothing: it is R2's, which keeps its own copies | | As the lifecycle rules say |
 | Valkey | **Not backed up.** It holds only what may expire: presence, request counters and hints (ADR 0011). Lost, it fills again within a minute; presence reads "unknown", never "offline", meanwhile | | |
 
-Together the base backups and the WAL allow **point-in-time recovery**: the database as it was at any second of the last 30 days. Losing one instance costs nothing (the standby has every commit: replication is synchronous while it's there). Losing both and their disks (the server) costs the WAL not yet archived: at most about 30 seconds.
+Together the base backups and the WAL allow **point-in-time recovery**: the database as it was at any second of the last 28 days. The privacy notice says backups are kept for 30: the oldest base backup is kept until the next one is 28 days old, so it reaches about 29. A daily backup that fails uses up the spare day (DatabaseNoBaseBackup pages; take one by hand). Losing one instance costs nothing (the standby has every commit: replication is synchronous while it's there). Losing both and their disks (the server) costs the WAL not yet archived: at most about 30 seconds.
 
 ## Where it lives
 
-- **The software:** CloudNativePG 1.30.3 and its Barman Cloud plugin v0.16.0, pinned in `deploy/infrastructure/base/cloudnative-pg.yaml`. The chart's `templates/database.yaml` holds the Cluster (its `plugins` entry makes the plugin the WAL archiver), the `ObjectStore` named `idleo-backups` (where, how compressed, 30 days kept) and the ScheduledBackup.
+- **The software:** CloudNativePG 1.30.3 and its Barman Cloud plugin v0.16.0, pinned in `deploy/infrastructure/base/cloudnative-pg.yaml`. The chart's `templates/database.yaml` holds the Cluster (its `plugins` entry makes the plugin the WAL archiver), the `ObjectStore` named `idleo-backups` (where, how compressed, 28 days kept) and the ScheduledBackup.
 - **The backups:** S3-compatible storage. In staging and production, R2: the bucket and its address come from the Flux Secret `r2-backups` (`R2_BACKUPS_ENDPOINT`, `R2_BACKUPS_BUCKET`), under a folder per environment (`staging`, `production`), and the keys from the Secret `idleo-backup-storage` (`ACCESS_KEY_ID`, `ACCESS_SECRET_KEY`: an R2 API token with **Object Read & Write** on that bucket only). Locally, the development MinIO's `idleo-backups` bucket, folder `local`. Under the folder, `idleo-database/base/` holds the base backups and `idleo-database/wals/` the WAL, gzip-compressed.
 - **Encryption:** R2 encrypts everything at rest, and only the bucket's own token can read it. The plugin can't encrypt before upload as WAL-G did with our OpenPGP key (ADR 0047 says why that was given up); the token is the key to guard.
 - **./start.sh's stack** keeps WAL-G (`ops/postgres/`, ADR 0036) and its own MinIO bucket, encrypted with the development key (`ops/backup/dev-key.sh`); `ops/backup/backup-now.sh` takes a full backup there, and the control plane's backup watch (the NoBackup alert, alerts.md) reads it. Nothing in the cluster uses it.
@@ -84,7 +84,7 @@ Never do this while either instance still has good data: recover the rows from a
 5. **Put the two values in git,** so the next release keeps them: `database.recovery.from` (the old name, which it printed) and `database.backups.name` (the new one), in `deploy/clusters/<env>/idleo/values.yaml`. Push.
 6. **Reopen:** `flux resume kustomization idleo`, which brings the control planes back. Check `kubectl -n idleo get cluster idleo-database` (2 ready), that archiving works under the new name (database.md, "When WAL archiving stops"), and book a session.
 
-The old name's backups stay where they are, 30 days, like any. `ops/backup/reopen-drill.sh` rehearses all of it on the Mac's cluster, deleting that cluster's database.
+The old name's backups stay where they are, 28 days, like any. `ops/backup/reopen-drill.sh` rehearses all of it on the Mac's cluster, deleting that cluster's database.
 
 ## The drill
 

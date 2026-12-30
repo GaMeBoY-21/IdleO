@@ -220,8 +220,8 @@ database:
   recovery:
     from: ""
     to: ""
-  # Backups (ADR 0047): the Barman Cloud plugin archives every WAL segment and keeps a daily base backup, 30 days of
-  # both, in S3-compatible storage (R2 in staging and production, the development MinIO here). Its keys are the Secret
+  # Backups (ADR 0047): the Barman Cloud plugin archives every WAL segment and keeps a daily base backup, 28 days of
+  # both (the last base backup older than that is kept too, so the oldest is gone before the privacy notice's 30), in S3-compatible storage (R2 in staging and production, the development MinIO here). Its keys are the Secret
   # named here, ACCESS_KEY_ID and ACCESS_SECRET_KEY.
   backups:
     enabled: true
@@ -232,7 +232,7 @@ database:
     # s3://<bucket>/<folder>: one folder a cluster.
     destination: ""
     secret: idleo-backup-storage
-    retention: 30d
+    retention: 28d
     # Seconds first: 03:00 India time, 21:30 UTC.
     schedule: "0 30 21 * * *"
     # The sidecar each instance runs to archive and back up.

@@ -76,7 +76,7 @@ class PrivacyNoticePeriodsTests {
             promise(
                     "Backups of the database are kept for 30 days",
                     setting("legal.retention.backups"),
-                    databaseBackups()),
+                    withTheOlderBaseBackup(databaseBackups())),
             promise("You can ask once a day", setting("privacy.export-every")),
             promise("the copy can be downloaded for 7 days", setting("privacy.export-keep")),
             promise("You have 7 days to change your mind", setting("legal.erasure.waiting-period")),
@@ -188,6 +188,15 @@ class PrivacyNoticePeriodsTests {
         return new Source(
                 "deploy/helm/idleo/values.yaml (database backups)",
                 days("deploy/helm/idleo/values.yaml", "(?m)^ {4}retention: (\\d+)d$"));
+    }
+
+    /**
+     * How old a backup can get under {@code kept}: the last daily base backup older than the window is kept too, a day
+     * more, and a second day is spare for the deleting itself.
+     */
+    private static Source withTheOlderBaseBackup(Source kept) {
+        return new Source(
+                kept.name() + " and the base backup before it", kept.period().plusDays(2));
     }
 
     /** What the plan we use keeps, not a setting of ours. */

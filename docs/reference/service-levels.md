@@ -50,7 +50,7 @@ The RPO is the most data a loss can cost. The RTO is how long until people can u
 | What's lost | RPO target | RTO target | Measured | How |
 |---|---|---|---|---|
 | A control plane, or one database instance | 0 | 1 minute | Writes refused for 16 to 25 s while the standby is promoted | The standby has every commit (synchronous while it's there) and the operator promotes it (docs/runbooks/database.md) |
-| The database: both instances and their disks | 1 minute | 1 hour | 5.6 to 29.5 s lost; restored in 52 to 55 s at the drill's size | Point-in-time restore from R2: WAL archived at least every 30 s, a base backup daily, 30 days kept (docs/runbooks/backups.md) |
+| The database: both instances and their disks | 1 minute | 1 hour | 5.6 to 29.5 s lost; restored in 52 to 55 s at the drill's size | Point-in-time restore from R2: WAL archived at least every 30 s, a base backup daily, 28 days kept (docs/runbooks/backups.md) |
 | A mistake in the data, such as a bad script or a wrong deletion | Restored to the moment before it | 1 hour | As above | The same restore, to a chosen moment |
 | The whole server | 1 minute | 4 hours | Drill of 2026-12-30: 4 s lost; every ledger check passing 5 min 22 s after the loss. The cloud's own steps weren't in it (below) | A new server from `infra/` (OpenTofu, cloud-init), Flux from git, the database restored from R2 (docs/runbooks/going-online.md) |
 | A bad release | 0 | 15 minutes | A canary rolls back by itself; a revert takes as long as a release | Flagger, and reverting the "deploy" commit (docs/runbooks/deploying.md) |
