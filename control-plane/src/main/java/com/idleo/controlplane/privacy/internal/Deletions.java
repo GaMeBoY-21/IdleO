@@ -106,6 +106,9 @@ class Deletions {
      */
     record EmailDue(UUID requestId, boolean reminder) {}
 
+    /** A confirmation link owed to a request that isn't confirmed yet. */
+    record ConfirmLinkDue(UUID requestId) {}
+
     /** A request as its owner, or an admin, sees it. */
     record DeletionRequest(
             UUID id,
@@ -211,10 +214,8 @@ class Deletions {
         if (verified.isEmpty()) {
             return scheduleWithoutEmail(userId);
         }
-        var address = verified.get();
-        var token = token();
         var now = now();
-        var request = transactions.execute(status -> {
+        return transactions.execute(status -> {
             lock(userId);
             var open = latest(userId).filter(Deletions::open);
             if (open.isPresent() && !open.get().state().equals("awaiting_confirmation")) {
@@ -224,35 +225,50 @@ class Deletions {
             UUID id;
             if (open.isPresent()) {
                 id = open.get().id();
-                jdbc.sql("""
-                                update privacy.deletion_requests
-                                set confirm_token_hash = :hash, confirm_expires_at = :expires
-                                where id = :id
-                                """)
-                        .param("hash", sha256(token))
-                        .param("expires", Timestamp.from(now.plus(properties.confirmLinkTtl())))
-                        .param("id", id)
-                        .update();
             } else {
                 id = ids.newId();
                 jdbc.sql("""
                                 insert into privacy.deletion_requests
-                                    (id, user_id, state, requested_at, confirm_token_hash, confirm_expires_at)
-                                values (:id, :user, 'awaiting_confirmation', :now, :hash, :expires)
+                                    (id, user_id, state, requested_at, confirm_expires_at)
+                                values (:id, :user, 'awaiting_confirmation', :now, :expires)
                                 """)
                         .param("id", id)
                         .param("user", userId)
                         .param("now", Timestamp.from(now))
-                        .param("hash", sha256(token))
                         .param("expires", Timestamp.from(now.plus(properties.confirmLinkTtl())))
                         .update();
             }
             security.record(SecurityLog.Kind.DELETION_REQUESTED, userId);
+            events.publishEvent(new ConfirmLinkDue(id));
             return find(id);
         });
+    }
+
+    /**
+     * Saved with the request, so the link still goes if the process dies or the mail server is away. Each try makes a
+     * link of its own, since only its hash is kept, and the one before stops working.
+     */
+    @Async(AsyncConfiguration.NOTICES)
+    @TransactionalEventListener
+    void on(ConfirmLinkDue event) {
+        var request = find(event.requestId());
+        var address = users.verifiedEmail(request.userId());
+        if (!request.state().equals("awaiting_confirmation") || address.isEmpty()) {
+            return;
+        }
+        var token = token();
+        transactions.executeWithoutResult(status -> jdbc.sql("""
+                        update privacy.deletion_requests
+                        set confirm_token_hash = :hash, confirm_expires_at = :expires
+                        where id = :id and state = 'awaiting_confirmation'
+                        """)
+                .param("hash", sha256(token))
+                .param("expires", Timestamp.from(now().plus(properties.confirmLinkTtl())))
+                .param("id", request.id())
+                .update());
         emails.sendOnce(
-                address,
-                profiles.of(userId),
+                address.get(),
+                profiles.of(request.userId()),
                 UUID.nameUUIDFromBytes(
                         ("deletion-confirm:" + request.id() + ":" + token).getBytes(StandardCharsets.UTF_8)),
                 "Confirm deleting your account",
@@ -262,7 +278,6 @@ class Deletions {
                         + " before deleting anything, and you can cancel until then. If this wasn't you, ignore this "
                         + "email: nothing happens without the link.\n\n" + legal.whoToAsk(),
                 "/account/delete/confirm/?request=" + request.id() + "&token=" + token);
-        return request;
     }
 
     /**

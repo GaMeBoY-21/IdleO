@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.awaitility.Awaitility;
@@ -83,9 +84,13 @@ class ErasureTests {
     private UUID scheduled(People.Made person) throws Exception {
         mvc.perform(post("/v1/me/deletion").header("Authorization", person.signedInAt(clock.instant())))
                 .andExpect(status().isAccepted());
-        var email = mail.sent().reversed().stream()
-                .filter(sent -> sent.to().equals(person.email()))
-                .findFirst()
+        var email = Awaitility.await()
+                .until(
+                        () -> mail.sent().reversed().stream()
+                                .filter(sent -> sent.to().equals(person.email())
+                                        && sent.subject().startsWith("Confirm deleting"))
+                                .findFirst(),
+                        Optional::isPresent)
                 .orElseThrow();
         var link = LINK.matcher(email.text());
         assertThat(link.find()).isTrue();

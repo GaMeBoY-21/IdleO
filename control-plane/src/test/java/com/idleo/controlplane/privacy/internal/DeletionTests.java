@@ -148,8 +148,8 @@ class DeletionTests {
         var first = link(asha, "Confirm deleting");
         // Asked again: a new link, and the old one stops working.
         mvc.perform(fresh(post("/v1/me/deletion"), asha)).andExpect(status().isAccepted());
+        Awaitility.await().until(() -> !link(asha, "Confirm deleting")[1].equals(first[1]));
         var link = link(asha, "Confirm deleting");
-        assertThat(link[1]).isNotEqualTo(first[1]);
         var rows = String.join(" ", jdbc.queryForList("select t::text from privacy.deletion_requests t", String.class));
         assertThat(rows).doesNotContain(link[1]).doesNotContain(first[1]);
 
