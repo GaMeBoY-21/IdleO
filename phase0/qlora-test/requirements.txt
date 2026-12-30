@@ -1,6 +1,6 @@
 # Pinned for the Phase 0 QLoRA test. torch comes from the base image
 # (pytorch 2.8.0, CUDA 12.8); the Mac smoke venv installs torch==2.8.0 itself.
-transformers==5.19.0
+transformers==5.25.0
 peft==0.21.2
 trl==1.14.2
 datasets==5.1.0
