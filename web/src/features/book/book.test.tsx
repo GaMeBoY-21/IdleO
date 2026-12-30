@@ -98,6 +98,8 @@ describe("Rent this GPU", () => {
         busy={false}
         error={null}
         onRent={() => undefined}
+        queued={false}
+        onUnqueue={() => undefined}
         laptop
         {...props}
       />,

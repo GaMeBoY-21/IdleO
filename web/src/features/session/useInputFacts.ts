@@ -22,7 +22,10 @@ export function useInputFacts(
   const uploads = useQuery({
     queryKey: ["session-uploads", ids],
     enabled: enabled && ids.length > 0,
-    queryFn: () => Promise.all(ids.map((id) => client.query({ ...uploadInfo(id), staleTime: 60_000 }))),
+    queryFn: () => Promise.all(ids.map((id) => client.query({ ...uploadInfo(id), staleTime: 10_000 }))),
+    // Asked again while one is still arriving, to say when it's all there.
+    refetchInterval: (query) =>
+      query.state.data?.some((each) => each.upload.status === "pending") ? 15_000 : false,
   });
   // The answers come back in the order of `ids`.
   return given.map((input) => {
@@ -35,6 +38,7 @@ export function useInputFacts(
       filename: upload?.name ?? null,
       bytes: upload?.sizeBytes ?? null,
       files: upload?.fileCount ?? null,
+      arriving: upload?.status === "pending",
     };
   });
 }

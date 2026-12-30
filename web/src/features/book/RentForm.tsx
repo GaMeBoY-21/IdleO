@@ -16,7 +16,7 @@ import { Advanced } from "./Advanced";
 import { Budget } from "./Budget";
 import { forgetDraft, keptUploads, saveDraft } from "./draft";
 import { FlowGroup } from "./FlowGroup";
-import { bookSchema, inputGiven, toRequest, vramToAsk, type BookValues } from "./form";
+import { bookableUpload, bookSchema, inputGiven, toRequest, vramToAsk, type BookValues } from "./form";
 import { IfLost } from "./IfLost";
 import { ModelLine } from "./ModelLine";
 import { fieldOf } from "./params";
@@ -31,7 +31,7 @@ import { StepPreset } from "./StepPreset";
 import { StepParam } from "./StepQuestion";
 import { advancedParams, chosenOption, stepsOf } from "./steps";
 import { takeDrop } from "./dropped";
-import { useQuote } from "./useQuote";
+import { QUOTE_EVERY_MS, useQuote } from "./useQuote";
 import { classGigabytes } from "./vram";
 import { gigabytes } from "@/lib/gpu";
 import { useRequest } from "./useRequest";
@@ -63,6 +63,9 @@ const asSentence = (detail: string) => {
 const inAdvanced = (template: Template, field: string) =>
   ["runtimeHours", "runtimeMinutes", "sites", "secrets"].includes(field) ||
   advancedParams(template).some((param) => field === `params.${param.name}`);
+
+/** Refused because the files aren't far enough up yet. */
+const notReady = (error: unknown) => error instanceof ApiError && error.type === "/problems/upload-not-ready";
 
 /** The GPU went, or its price changed, between two readings of it. */
 const changedUnderUs = (error: ApiError) =>
@@ -100,7 +103,7 @@ export function RentForm({
     defaultValues: initial,
     mode: "onTouched",
   });
-  const { uploads, choose, retry, pick, remove } = useUploads(initialUploads);
+  const { uploads, choose, retry, pick, remove, keep } = useUploads(initialUploads);
   // What was dropped on Home becomes the first upload step, once (web/DESIGN.md "Overview").
   const [dropped] = useState(takeDrop);
   useEffect(() => {
@@ -144,10 +147,27 @@ export function RentForm({
   const conversion = quote.kind === "quoted" ? quote.quote.conversion : null;
   const asked = conversion ? { ...request, fxQuoteId: conversion.fxQuoteId } : request;
   const book = useRequest(asked, (session) => {
+    keep(new Set(Object.values(asked.inputs ?? {}).flatMap((input) => input.uploadId ?? [])));
     forgetDraft(template.id);
     navigate(`/session/?id=${session.id}`);
   });
-  const going = Object.values(uploads).filter((upload) => upload !== null && isBusy(upload));
+  // Uploads that must finish before this can be booked; one going up in pieces is booked as it is (ADR 0104).
+  const going = Object.values(uploads).filter(
+    (upload) => upload !== null && isBusy(upload) && bookableUpload(upload) === null,
+  );
+  const arriving = quote.kind === "quoted" ? (quote.quote.arriving ?? null) : null;
+  // Pressed before renting opened: it's booked once it does, at the price seen then, while the GPU is still free. A
+  // lower price is theirs; a higher one, or the GPU gone, is another decision.
+  const [pressedAt, setPressedAt] = useState<{ gpu: string; price: number } | null>(null);
+  // After a booking was refused as too early, the next quote is waited for before trying again.
+  const [tooEarly, setTooEarly] = useState(false);
+  const queued = pressedAt !== null && pressedAt.gpu === gpu.id && agreed.price <= pressedAt.price;
+  if (
+    pressedAt !== null &&
+    (!queued || blocked !== null || (quote.kind === "quoted" && !quote.quote.enoughCredit))
+  ) {
+    setPressedAt(null);
+  }
   const total = going.reduce((sum, upload) => sum + upload!.size, 0);
   const uploading =
     going.length === 0
@@ -202,12 +222,24 @@ export function RentForm({
     void form.handleSubmit(
       () => {
         if (needed.length > 0) {
+          setPressedAt(null);
           pointAt(needed);
           return;
         }
+        if (arriving !== null && arriving.opensInSeconds !== 0) {
+          setPressedAt({ gpu: gpu.id, price: agreed.price });
+          return;
+        }
+        setPressedAt(null);
         book.mutate(undefined, {
           onError: (error) => {
-            if (error instanceof ApiError && error.errors.length > 0) {
+            if (notReady(error)) {
+              // The server's figure moved since the quote: it's waited for, as if just pressed.
+              setPressedAt({ gpu: gpu.id, price: agreed.price });
+              setTooEarly(true);
+              setTimeout(() => setTooEarly(false), QUOTE_EVERY_MS);
+              void client.invalidateQueries({ queryKey: ["quote"] });
+            } else if (error instanceof ApiError && error.errors.length > 0) {
               markRefused(error.errors);
             } else {
               // It went or its price changed in the last seconds: the GPU is read again, and the card says which.
@@ -218,11 +250,24 @@ export function RentForm({
         });
       },
       () => {
+        setPressedAt(null);
         if (needed.length > 0) {
           pointAt(needed);
         }
       },
     )();
+  const opened =
+    queued &&
+    !tooEarly &&
+    !book.isPending &&
+    quote.kind === "quoted" &&
+    (arriving === null || arriving.opensInSeconds === 0);
+  useEffect(() => {
+    if (opened) {
+      onRequest();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
+  }, [opened]);
 
   const estimate =
     typicalMinutes === null
@@ -274,8 +319,10 @@ export function RentForm({
       uploadingPercent={uploading}
       blocked={blocked}
       busy={book.isPending}
-      error={book.error}
+      error={notReady(book.error) ? null : book.error}
       onRent={onRequest}
+      queued={queued}
+      onUnqueue={() => setPressedAt(null)}
       laptop={laptop}
     />
   );

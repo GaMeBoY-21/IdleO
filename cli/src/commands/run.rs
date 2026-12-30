@@ -498,6 +498,7 @@ mod tests {
             conversion: None,
             vram_needed_mb: 8_192,
             job_memory_mb: None,
+            arriving: None,
             gpu_models: vec!["NVIDIA GeForce RTX 4060 Laptop GPU".to_owned()],
         };
         assert_eq!(

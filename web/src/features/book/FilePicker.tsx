@@ -18,7 +18,7 @@ import {
   type DroppedEntry,
 } from "@/features/upload/chosen-files";
 import { uploadLine } from "./upload-line";
-import { inspect } from "./content-rules";
+import { checkedWhenWhole, inspect } from "./content-rules";
 import type { InputUpload } from "@/features/upload/useUploads";
 
 type TemplateInput = components["schemas"]["TemplateInput"];
@@ -139,7 +139,7 @@ export function FilePicker({
               data-percent={upload?.progress.percent}
             >
               {upload
-                ? uploadLine(upload)
+                ? `${uploadLine(upload)}${going && checkedWhenWhole(input, upload) ? " · a zip is checked once all of it is up" : ""}`
                 : `${input.maxSizeBytes == null ? "Any size" : `Up to ${formatBytes(input.maxSizeBytes)}`}, or drop it here. It uploads straight away.`}
             </p>
           </div>

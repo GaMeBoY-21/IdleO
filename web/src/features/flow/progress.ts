@@ -52,14 +52,15 @@ export function progressStops(session: Session, extras: ProgressExtras): Stop[] 
   const saved = session.checkpoints.length;
   const found = foundIn(session);
   const given = sessionInputs(session);
+  const arriving = extras.inputs?.some((input) => input.arriving) === true && (finding || running);
   const data: Stop[] =
     given.length > 0
       ? [
           {
             id: "data",
-            title: "Uploaded",
+            title: arriving ? "Uploading" : "Uploaded",
             detail: (extras.inputs && inputsTotal(extras.inputs)) ?? "Ready",
-            state: "done",
+            state: arriving ? "current" : "done",
           },
         ]
       : [];

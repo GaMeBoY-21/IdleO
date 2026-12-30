@@ -13,6 +13,7 @@ import { inputLine, type InputFact } from "@/lib/inputs";
 import { formatMoney } from "@/lib/money";
 import { CancelAction } from "./Actions";
 import { Banners } from "./Banners";
+import { StillUploading } from "./StillUploading";
 
 /**
  * From renting a GPU until the job runs (`REQUESTED`, `MATCHED`, `PROVISIONING`; web/DESIGN.md "Workspace"): "Starting on RTX
@@ -102,6 +103,7 @@ export function Starting({
           </ol>
         </Tile>
         <Banners session={session} />
+        <StillUploading session={session} inputs={inputs} />
         {cancel}
       </>
     );
@@ -109,6 +111,7 @@ export function Starting({
   return (
     <div className={cn(FIT_FRAME, "flex flex-col gap-4")}>
       <Banners session={session} />
+      <StillUploading session={session} inputs={inputs} />
       <Tile className="flex flex-wrap items-center gap-4">
         {words}
         {cancel}

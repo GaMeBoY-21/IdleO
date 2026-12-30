@@ -44,7 +44,8 @@ class SessionRequestChecks implements SessionRequests {
     private final TemplateCatalog catalog;
     private final UploadStore uploads;
     private final UploadFileStore files;
-    private final SessionStorage storage;
+    private final UploadBytes bytes;
+    private final UploadPace pace;
     private final CheckedImages images;
     private final StorageFreeTier freeTier;
     private final JobSecrets secrets;
@@ -53,7 +54,8 @@ class SessionRequestChecks implements SessionRequests {
             TemplateCatalog catalog,
             UploadStore uploads,
             UploadFileStore files,
-            SessionStorage storage,
+            UploadBytes bytes,
+            UploadPace pace,
             CheckedImages images,
             StorageFreeTier freeTier,
             JobSecrets secrets) {
@@ -61,7 +63,8 @@ class SessionRequestChecks implements SessionRequests {
         this.catalog = catalog;
         this.uploads = uploads;
         this.files = files;
-        this.storage = storage;
+        this.bytes = bytes;
+        this.pace = pace;
         this.images = images;
         this.freeTier = freeTier;
     }
@@ -75,7 +78,16 @@ class SessionRequestChecks implements SessionRequests {
         var template = catalog.find(request.templateId())
                 .orElseThrow(
                         () -> ApiProblem.invalid("templateId", "There is no template " + request.templateId() + "."));
-        var inputs = inputs(renterId, template, request.inputs(), inputMayWait);
+        var waitsForAll = new ArrayList<String>();
+        var inputs = inputs(renterId, template, request.inputs(), inputMayWait, waitsForAll);
+        var held = inputs.stream()
+                .filter(input -> input.uploadId() != null)
+                .map(input -> uploads.find(input.uploadId()).orElseThrow())
+                .toList();
+        var arriving = arriving(held, waitsForAll);
+        if (!inputMayWait && arriving != null && !arriving.open()) {
+            throw notYet(arriving, waitsForAll);
+        }
         int needed = SessionVram.needed(template, inputs);
         int vram = request.vramNeededMb() == null ? SessionVram.unasked(template, needed) : request.vramNeededMb();
         if (vram < needed) {
@@ -125,7 +137,41 @@ class SessionRequestChecks implements SessionRequests {
                         renterId,
                         request.secrets(),
                         // Only an image left to run its own entrypoint has no command of ours to set a variable from.
-                        !template.ownImage() || OwnImageJobs.command(params) != null));
+                        !template.ownImage() || OwnImageJobs.command(params) != null),
+                held.stream().anyMatch(UploadStore.Upload::inPieces),
+                arriving);
+    }
+
+    /**
+     * When a booking whose uploads are still arriving can be made: once the rest should take no longer than renting
+     * opens at, or, when a file's contents must be checked first, once it's all there. Null when nothing is arriving.
+     */
+    private @Nullable Arriving arriving(List<UploadStore.Upload> held, List<String> waitsForAll) {
+        var pending = held.stream()
+                .filter(upload -> upload.status() == UploadStore.Status.PENDING)
+                .toList();
+        if (pending.isEmpty()) {
+            return null;
+        }
+        var wait = waitsForAll.isEmpty() ? pace.untilRenting(pending) : pace.left(pending);
+        // Rounded up, so it never says it's open before it is.
+        return new Arriving(
+                wait.map(left -> Math.ceilDiv(left.toMillis(), 1000L)).orElse(null));
+    }
+
+    private static ApiProblem notYet(Arriving arriving, List<String> waitsForAll) {
+        var when = arriving.opensInSeconds() == null
+                ? "You can rent once we've seen how fast your upload is"
+                : "You can rent in about " + Math.max(1, Math.ceilDiv(arriving.opensInSeconds(), 60L)) + " min";
+        var why = waitsForAll.isEmpty()
+                ? ": your files are still going up."
+                : ": a zip's contents are checked once all of it is here.";
+        return ApiProblem.of(
+                Problem.UPLOAD_NOT_READY,
+                when + why,
+                waitsForAll.stream()
+                        .map(field -> new FieldError(field, "is checked once all of it has arrived."))
+                        .toList());
     }
 
     /** What the job reaches, checked: the default list unless the renter chose none, and their sites as kept. */
@@ -182,7 +228,8 @@ class SessionRequestChecks implements SessionRequests {
             UUID renterId,
             Template template,
             @Nullable Map<String, CreateSessionRequest.SessionInput> given,
-            boolean inputMayWait) {
+            boolean inputMayWait,
+            List<String> waitsForAll) {
         var values = given == null ? Map.<String, CreateSessionRequest.SessionInput>of() : given;
         var malformed = new ArrayList<FieldError>();
         values.keySet().stream()
@@ -217,7 +264,7 @@ class SessionRequestChecks implements SessionRequests {
                 if (!input.upload()) {
                     throw notAccepted(field, "takes a link, not an upload.");
                 }
-                var upload = upload(renterId, value.uploadId(), input, field);
+                var upload = upload(renterId, value.uploadId(), input, field, waitsForAll);
                 checked.add(new Input(input.name(), upload.id(), null, upload.sizeBytes()));
             } else {
                 var url = java.util.Objects.requireNonNull(value.url());
@@ -233,11 +280,14 @@ class SessionRequestChecks implements SessionRequests {
         return checked;
     }
 
-    private UploadStore.Upload upload(UUID renterId, UUID uploadId, Template.Input input, String field) {
+    private UploadStore.Upload upload(
+            UUID renterId, UUID uploadId, Template.Input input, String field, List<String> waitsForAll) {
         var upload = uploads.find(uploadId)
                 .filter(found -> found.userId().equals(renterId))
                 .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "No such upload."));
-        if (upload.status() != UploadStore.Status.READY) {
+        // One still arriving in pieces can be an input: whether it can be booked yet is for how long is left.
+        if (upload.status() != UploadStore.Status.READY
+                && !(upload.status() == UploadStore.Status.PENDING && upload.inPieces())) {
             throw ApiProblem.of(
                     Problem.UPLOAD_NOT_READY,
                     "Upload " + uploadId + " is " + UploadService.status(upload)
@@ -250,7 +300,7 @@ class SessionRequestChecks implements SessionRequests {
                     input.label() + " takes one file; upload " + uploadId + " has " + upload.fileCount() + ".",
                     List.of(new FieldError(field, "takes one file, not a folder.")));
         }
-        content(upload, input, field);
+        content(upload, input, field, waitsForAll);
         long limit = input.maxSizeBytes() == null ? Long.MAX_VALUE : input.maxSizeBytes();
         if (upload.sizeBytes() > limit) {
             throw ApiProblem.of(
@@ -264,9 +314,10 @@ class SessionRequestChecks implements SessionRequests {
 
     /**
      * What the upload holds against the input's rules ({@code input-not-usable}): its files' paths, or, for a folder
-     * input given one zip, the names in the zip's directory, read by range from storage.
+     * input given one zip, the names in the zip's directory, read by range from storage. A zip still arriving is checked
+     * once it's all there, and its field noted.
      */
-    private void content(UploadStore.Upload upload, Template.Input input, String field) {
+    private void content(UploadStore.Upload upload, Template.Input input, String field, List<String> waitsForAll) {
         if (input.mustContain().isEmpty()) {
             return;
         }
@@ -274,9 +325,12 @@ class SessionRequestChecks implements SessionRequests {
         var paths = held.stream().map(UploadFileStore.UploadFile::storedPath).toList();
         if (InputContent.isZip(input, paths)) {
             var zip = held.get(0);
+            if (upload.status() == UploadStore.Status.PENDING) {
+                waitsForAll.add(field);
+                return;
+            }
             try {
-                paths = ZipDirectory.names(
-                        (from, length) -> storage.readRange(zip.objectKey(), from, length), zip.sizeBytes());
+                paths = ZipDirectory.names((from, length) -> bytes.read(upload, zip, from, length), zip.sizeBytes());
             } catch (ZipDirectory.Unreadable | software.amazon.awssdk.core.exception.SdkException unreadable) {
                 throw notUsable(field, InputContent.UNREADABLE_ZIP);
             }

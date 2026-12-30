@@ -114,6 +114,8 @@ class QuoteController {
      *     lends, up to the template's most); null when none fits
      * @param vramNeededMb the GPU memory the booking would ask for: the renter's, or what the template and the size of
      *     the renter's uploaded model need (ADR 0022)
+     * @param arriving while an uploaded input is still arriving, when the booking can be made (ADR 0104); null once all
+     *     are complete
      */
     record QuoteResponse(
             long holdPaise,
@@ -128,7 +130,8 @@ class QuoteController {
             long ceilingPerHour,
             @Nullable QuoteConversion conversion,
             List<String> gpuModels,
-            @Nullable MemoryRange jobMemoryMb) {}
+            @Nullable MemoryRange jobMemoryMb,
+            SessionRequests.@Nullable Arriving arriving) {}
 
     /** The least and the most memory a job would get, in MB. */
     record MemoryRange(int min, int max) {}
@@ -182,7 +185,8 @@ class QuoteController {
                         .distinct()
                         .sorted()
                         .toList(),
-                memory(fit, checked.template().memoryMb()));
+                memory(fit, checked.template().memoryMb()),
+                checked.arriving());
     }
 
     /** What the job would get on each of these, when there are any. */

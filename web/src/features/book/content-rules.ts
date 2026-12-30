@@ -107,6 +107,13 @@ const isZip = (input: Input, chosen: Chosen) =>
   chosen.files.length === 1 &&
   chosen.files[0]!.path.toLowerCase().endsWith(".zip");
 
+/** Whether its contents are checked only once all of it is up: a zip, whose names are listed at its end. */
+export const checkedWhenWhole = (input: Input, upload: { name: string; fileCount: number }) =>
+  input.kind === "folder" &&
+  input.mustContain.length > 0 &&
+  upload.fileCount === 1 &&
+  upload.name.toLowerCase().endsWith(".zip");
+
 /** The words an input's rules have for what was chosen, or null. Only an input that takes an upload has rules. */
 export async function inspect(input: Input, chosen: Chosen): Promise<string | null> {
   if (input.mustContain.length === 0) {

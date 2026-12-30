@@ -25,6 +25,8 @@ public interface SessionRequests {
      * @param image the renter's own image it runs (ADR 0042), checked; null for a template with its own
      * @param internet what the job reaches (ADR 0081): its mode, and the renter's sites as kept, lower-case ASCII
      * @param secrets the renter's secrets the job gets, by name (ADR 0088)
+     * @param inPieces an uploaded input is kept in pieces (ADR 0104), which only a laptop whose app copies them can run
+     * @param arriving while an uploaded input is still arriving, when it can be rented; null once all are complete
      */
     record Checked(
             Template template,
@@ -37,7 +39,9 @@ public interface SessionRequests {
             Map<String, String> env,
             CheckedImages.@Nullable Image image,
             CreateSessionRequest.Internet internet,
-            List<CreateSessionRequest.SecretUse> secrets) {
+            List<CreateSessionRequest.SecretUse> secrets,
+            boolean inPieces,
+            @Nullable Arriving arriving) {
 
         public Checked {
             params = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(params));
@@ -48,13 +52,25 @@ public interface SessionRequests {
     }
 
     /**
-     * One input as given: a ready upload of the renter's, or an https link.
+     * One input as given: an upload of the renter's, complete or still arriving in pieces, or an https link.
      *
      * @param name the template's name for it
      * @param uploadBytes the upload's size; 0 for a link
      */
     record Input(
             String name, @Nullable UUID uploadId, @Nullable String url, long uploadBytes) {}
+
+    /**
+     * An input is still being uploaded.
+     *
+     * @param opensInSeconds how long until it can be rented, at the speed its pieces have been arriving: zero when it
+     *     can be now, null while there's no speed to go by yet
+     */
+    record Arriving(@Nullable Long opensInSeconds) {
+        public boolean open() {
+            return opensInSeconds != null && opensInSeconds == 0;
+        }
+    }
 
     /** The check for booking: everything, including the input the template needs. */
     default Checked check(UUID renterId, CreateSessionRequest request) {

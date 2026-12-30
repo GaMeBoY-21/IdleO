@@ -83,7 +83,9 @@ class SessionBookingService implements SessionBookings {
                                                 ? null
                                                 : checkpoints.held(session.id()).cudaVersion()),
                                 !session.secrets().isEmpty(),
-                                memoryNeededMb(session))));
+                                memoryNeededMb(session),
+                                jobs.uploads(session).stream()
+                                        .anyMatch(named -> named.upload().inPieces()))));
     }
 
     /**

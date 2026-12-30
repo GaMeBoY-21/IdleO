@@ -99,7 +99,7 @@ class LaptopJobsController {
             case GPU_MEMORY -> job.needs().vramMb();
             case MEMORY -> job.needs().memoryMb();
             case DISK -> job.needs().diskMb();
-            case DRIVER, APP -> 0;
+            case DRIVER, APP, APP_PIECES -> 0;
         };
         var limit = facts.diskLimitGb();
         Integer raiseTo = null;

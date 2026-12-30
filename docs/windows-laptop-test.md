@@ -237,6 +237,16 @@ The Mac proves the downloader against its own storage behind a slow proxy. Only 
 | Again, and halfway turn the laptop's Wi-Fi off for one minute, then on | N stops, then carries on from where it was, not from 0, and the job runs. **Pass:** one attempt, and the hash matches. | It started again from 0, or the session ended: write down what N was, send diagnostics. |
 | Again, and leave the laptop past its usual sleep time while it copies | It stays awake until the job ends. **Pass:** it didn't sleep during the copy. | It slept: write down Settings → System → Power, send diagnostics. |
 
+## Renting while the files go up (ADR 0104)
+
+The Mac proves this against its own storage with its line slowed. Only a laptop on a home line shows thousands of small downloads over Wi-Fi, through WSL's network, onto the real encrypted disk. Use the large file above (or 14 GB if the disk limit allows), with the app release that can copy files while they upload.
+
+| Do | Pass |
+| --- | --- |
+| **Product owner:** in the browser, choose the file as **Run your code**'s data, watch **Rent this GPU** and press it as soon as it says "You can rent in about … min". Keep the tab open. | It's rented by itself when it opens. The session's page shows "Your files are still going up" with a percentage, and "Copying your files to the laptop" grows before the upload ends. The job starts within a few minutes of the last byte going up, and its SHA-256 matches. **Write down** the minutes from choosing the file to the job starting, and both lines' speeds. |
+| Book again, and close the tab while the upload is about half way (the browser asks first). | Within 3 minutes the session ends, saying the upload stopped. Nothing is charged, the laptop is free, and its standing on the host site is unchanged. Choosing the same file again carries on where it stopped. |
+| Book again, and switch the laptop's Wi-Fi off for 30 seconds while it copies. | It carries on, and the SHA-256 still matches. With Wi-Fi off for more than 5 minutes instead, the session ends or moves, and the renter pays nothing for the wait. |
+
 ## With a second laptop: a job carries on (ADR 0095)
 
 Only two real laptops show this. Link both to your second account, on the same GPU class. **Run your code**: upload `sdk/python/examples/`, Command `STEP_SECONDS=1 python checkpoint_pytorch.py`. `tests/resume.py` proves the losses match on a CPU; a GPU's arithmetic isn't exact, so here **write down** how far the losses differ from a run left alone.

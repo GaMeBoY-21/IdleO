@@ -23,7 +23,7 @@ If none is free, we can tell you once, by email and in the app, when one with th
 
 Press **Rent**, then choose what to run. Today that is {{services}}; the [Services](/docs/services/) page says what each one takes, and you're offered only what the GPU you picked can run.
 
-Upload a folder or a file from your laptop, up to 40 GiB. An upload starts as soon as you choose it and carries on where it stopped if you choose the same files again after a dropped connection. Uploads are kept in **My files** until 30 days after a session last used them, so a big model goes up once.
+Upload a folder or a file from your laptop, up to 40 GiB. An upload starts as soon as you choose it and carries on where it stopped if you choose the same files again after a dropped connection. In the browser you needn't wait for a big one: the button says when you can rent, and your files keep going up while the laptop copies them. Keep the tab open until they're all sent. Uploads are kept in **My files** until 30 days after a session last used them, so a big model goes up once.
 
 The laptop is its owner's, and somebody with administrator rights on it could look at your job while it runs. Don't send anything confidential: [who can see my files](/docs/faq/#who-can-see-my-files-and-results).
 

@@ -47,7 +47,8 @@ public interface SessionBookings {
             RenterTerms terms,
             @org.jspecify.annotations.Nullable String cudaNeeded,
             boolean secrets,
-            int memoryNeededMb) {
+            int memoryNeededMb,
+            boolean pieces) {
 
         /** A first booking of a job that runs in no less than its spec's memory. */
         public BookingRequest(
@@ -78,7 +79,8 @@ public interface SessionBookings {
                     terms,
                     cudaNeeded,
                     secrets,
-                    spec.getMemoryMb());
+                    spec.getMemoryMb(),
+                    false);
         }
     }
 

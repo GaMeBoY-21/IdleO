@@ -218,9 +218,20 @@ export function inputGiven(values: BookValues, uploads: Uploads, name: string): 
 }
 
 /**
+ * The upload a booking or quote names for an input: one that's ready, or one still going up in pieces, which can be
+ * rented before it ends (ADR 0104). Null while there's none to name.
+ */
+export function bookableUpload(upload: InputUpload | null | undefined): string | null {
+  const progress = upload?.progress;
+  return progress && (progress.phase === "ready" || (progress.inPieces && progress.phase === "uploading"))
+    ? progress.uploadId
+    : null;
+}
+
+/**
  * The API's request for these values and uploads: the one GPU picked, at the price the renter saw, exactly, in minor units
- * (ADR 0087); the server refuses it if either has changed. A quote takes the same request with only the inputs ready so far,
- * and the GPU memory the uploads still going will need.
+ * (ADR 0087); the server refuses it if either has changed. A quote takes the same request with only the inputs that can
+ * be named so far, and the GPU memory the uploads still going will need.
  */
 export function toRequest(
   template: Template,
@@ -231,13 +242,13 @@ export function toRequest(
   const inputs: NonNullable<CreateSession["inputs"]> = {};
   for (const input of template.inputs) {
     const choice = values.inputs[input.name];
-    const ready = uploads[input.name]?.progress;
+    const uploadId = bookableUpload(uploads[input.name]);
     if (choice?.how === "link") {
       if (choice.url.trim() !== "") {
         inputs[input.name] = { url: choice.url.trim() };
       }
-    } else if (ready?.phase === "ready" && ready.uploadId !== null) {
-      inputs[input.name] = { uploadId: ready.uploadId };
+    } else if (uploadId !== null) {
+      inputs[input.name] = { uploadId };
     }
   }
   return {

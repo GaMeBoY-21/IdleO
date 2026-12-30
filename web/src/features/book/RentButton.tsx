@@ -28,6 +28,8 @@ export type Blocked = "gone" | "price" | "too-big" | null;
  * "Rent this GPU", the screen's one primary button, and the line under it: what's held while it runs and the credit
  * there is, both from the quote. It waits, saying why, while an upload is going ("Waiting for your upload… 64%"), while the
  * GPU can't be rented (it went, its price went up, the model doesn't fit it) and when the credit is short (both figures).
+ * While the files are still going up in pieces it says when renting opens ("You can rent in about 6 min", the server's
+ * figure); pressed then, it's rented once it opens, and can be taken back (ADR 0104).
  * With answers still to give it can be pressed, and pressing points at them. Above the button, how it's charged
  * and that the Terms say what isn't allowed (their words are the lawyer's, only linked here); who could look at the job is
  * said beside What to run (RentForm). It sits above so the line under the button, which can wrap
@@ -40,6 +42,8 @@ export function RentButton({
   busy,
   error,
   onRent,
+  queued,
+  onUnqueue,
   laptop,
 }: {
   quote: QuoteState | null;
@@ -48,6 +52,9 @@ export function RentButton({
   busy: boolean;
   error: unknown;
   onRent: () => void;
+  /** Pressed before renting opened, and waiting for it. */
+  queued: boolean;
+  onUnqueue: () => void;
   laptop: boolean;
 }) {
   const [pathname] = useLocation();
@@ -60,7 +67,11 @@ export function RentButton({
   const canAdd = blocked === null && short && topUps === "open";
   const more = quoted && short ? Math.max(0, quoted.holdPaise - quoted.availablePaise) : 0;
   const here = `${pathname}${search ? `?${search}` : ""}`;
+  const arriving = quoted?.arriving ?? null;
+  const notOpen = arriving !== null && arriving.opensInSeconds !== 0;
+  const opensIn = notOpen ? inAbout(arriving.opensInSeconds) : null;
   const waiting =
+    queued ||
     blocked !== null ||
     short ||
     uploadingPercent !== null ||
@@ -89,6 +100,8 @@ export function RentButton({
       <>
         <Money paise={quote.quote.holdPaise} /> is held while it runs. You have{" "}
         <Money paise={quote.quote.availablePaise} />.
+        {queued && " We'll rent this GPU as soon as it opens, if it's still free. Keep this tab open."}
+        {!queued && notOpen && " Your files are still going up: press now and we'll rent it when it opens."}
       </>
     );
   }
@@ -122,15 +135,26 @@ export function RentButton({
           large
           data-testid="request"
           disabled={waiting}
-          why={waitingWhy(blocked, uploadingPercent, quote, short)}
+          why={
+            queued ? "It's rented as soon as it opens" : waitingWhy(blocked, uploadingPercent, quote, short)
+          }
           busy={busy}
           onClick={onRent}
         >
           {uploadingPercent !== null && blocked === null ? (
             <span className="tabular">Waiting for your upload… {uploadingPercent}%</span>
+          ) : queued ? (
+            <span className="tabular">{opensIn ? `Renting ${opensIn}` : "Renting when it opens"}</span>
+          ) : notOpen && blocked === null ? (
+            <span className="tabular">{opensIn ? `You can rent ${opensIn}` : "Rent when it opens"}</span>
           ) : (
             "Rent this GPU"
           )}
+        </Button>
+      )}
+      {queued && (
+        <Button variant="quiet" data-testid="unqueue" onClick={onUnqueue}>
+          Don&apos;t rent it
         </Button>
       )}
       <div
@@ -158,6 +182,11 @@ function Why({ error }: { error: unknown }) {
       )}
     </>
   );
+}
+
+/** "in about 6 min", from the server's seconds; null until it has seen how fast the upload is. */
+function inAbout(seconds: number | null | undefined): string | null {
+  return seconds == null ? null : `in about ${Math.max(1, Math.ceil(seconds / 60))} min`;
 }
 
 const WHY: Record<NonNullable<Blocked>, string> = {
