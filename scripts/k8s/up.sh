@@ -212,6 +212,8 @@ if [[ "$gitops" == false ]]; then
       off) values+=(--set database.pooler.enabled=false) ;;
     esac
   fi
+  # Settings of your own on top, for a drill: a values file.
+  [[ -z "${IDLEO_VALUES:-}" ]] || values+=(-f "$IDLEO_VALUES")
   helm upgrade --install idleo "$server/deploy/helm/idleo" --namespace "$namespace" "${values[@]}" \
     --set-string images.tag="$tag" --timeout 15m >>"$logs/up.log" 2>&1 ||
     fail "the chart didn't install; see private/k8s/logs/up.log and kubectl -n $namespace get pods"
