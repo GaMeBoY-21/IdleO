@@ -245,6 +245,13 @@ class SessionStorage {
                 software.amazon.awssdk.core.sync.RequestBody.fromBytes(content));
     }
 
+    /** Writes a small object from memory, with what it is. */
+    void write(String key, byte[] content, String contentType) {
+        s3.putObject(
+                request -> request.bucket(properties.bucket()).key(key).contentType(contentType),
+                software.amazon.awssdk.core.sync.RequestBody.fromBytes(content));
+    }
+
     /** Writes a file from disk to {@code key}. */
     void put(String key, java.nio.file.Path file, String contentType) {
         s3.putObject(

@@ -36,7 +36,10 @@ class AppealUploads {
                 Problem.ACCOUNT_SUSPENDED, "While your account is suspended, you can upload only files for an appeal.");
     }
 
-    /** Before an upload is made: a held account may make only an appeal's, within its caps. */
+    /**
+     * Before an upload is made: a held account may make only an appeal's (or one for support, which SupportUploads
+     * caps), within its caps.
+     */
     void checkCreate(UUID user, boolean forAppeal, List<UploadService.FileSpec> files) {
         if (!standings.held(user) && !forAppeal) {
             return;
@@ -74,8 +77,8 @@ class AppealUploads {
     }
 
     /** Sending its parts: a held account, only for an appeal's upload. */
-    void checkSend(UUID user, UUID upload) {
-        if (standings.held(user) && !isAppeal(upload)) {
+    void checkSend(UUID user, UUID upload, boolean forSupport) {
+        if (standings.held(user) && !forSupport && !isAppeal(upload)) {
             throw held();
         }
     }

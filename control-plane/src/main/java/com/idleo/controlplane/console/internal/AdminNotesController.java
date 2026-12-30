@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Notes and tags on a user, host, session or payment (ADR 0052). */
+/** Notes and tags on a user, host, session or payment (ADR 0052), and notes on a ticket (ADR 0106). */
 @RestController
 @ConditionalOnWebApplication
 class AdminNotesController {
@@ -71,7 +71,7 @@ class AdminNotesController {
      * @param mentions the admins to email a link to, who never get the note's words by email
      */
     record NewNote(
-            @Schema(allowableValues = {"user", "host", "session", "payment"}) @NotBlank
+            @Schema(allowableValues = {"user", "host", "session", "payment", "ticket"}) @NotBlank
             String subject,
 
             UUID id,
@@ -118,6 +118,7 @@ class AdminNotesController {
     @RequiresPermission(AdminPermission.NOTES_READ)
     @GetMapping("/admin/v1/notes")
     AdminNotes list(@AuthenticationPrincipal CurrentUser admin, @RequestParam String subject, @RequestParam UUID id) {
+        notes.checkVisible(subject, id, admin.id());
         return new AdminNotes(
                 notes.on(subject, id).stream().map(note -> view(admin, note)).toList());
     }

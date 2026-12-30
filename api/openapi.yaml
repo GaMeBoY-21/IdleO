@@ -1263,6 +1263,185 @@ paths:
         idToken: []
       tags:
       - adminBroadcasts
+  /admin/v1/bugs:
+    get:
+      operationId: adminBugsList
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: severity
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: area
+        required: false
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      - in: query
+        name: assignee
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reported
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+      - in: query
+        name: olderThanDays
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 3650
+          minimum: 0
+      - in: query
+        name: sort
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminBugPage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminBugs
+  /admin/v1/bugs/{id}:
+    get:
+      operationId: adminBugsGet
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminBug"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminBugs
+    post:
+      operationId: adminBugsChange
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminBugChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminBug"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminBugs
+  /admin/v1/bugs/{id}/attachments/{attachment}:
+    get:
+      operationId: adminBugsAttachment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachment
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminFileLink"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminBugs
   /admin/v1/chargebacks:
     get:
       operationId: adminPaymentsChargebacks
@@ -7577,6 +7756,40 @@ paths:
         idToken: []
       tags:
       - adminTickets
+  /admin/v1/tickets/{id}/attachments/{attachment}:
+    get:
+      operationId: adminTicketsAttachment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachment
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminFileLink"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminTickets
   /admin/v1/tickets/{id}/emails/{email}/send-again:
     post:
       operationId: adminTicketsSendAgain
@@ -12301,6 +12514,38 @@ paths:
       tags:
       - support
       x-key-scope: messages
+  /v1/support/tickets/{id}/attachments/{attachment}:
+    get:
+      operationId: supportAttachment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachment
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportFileLink"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - support
+      x-key-scope: messages
   /v1/support/tickets/{id}/messages:
     post:
       operationId: supportReply
@@ -14067,6 +14312,343 @@ components:
       - email
       - reason
       - subject
+    AdminBug:
+      type: object
+      properties:
+        area:
+          type:
+          - string
+          - "null"
+        assignee:
+          type:
+          - string
+          - "null"
+          format: uuid
+        assignees:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminBugAssignee"
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminBugFile"
+        context:
+          $ref: "#/components/schemas/AdminBugContext"
+        createdAt:
+          type: string
+          format: date-time
+        description:
+          type: string
+        duplicates:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminBugDuplicate"
+        expected:
+          type:
+          - string
+          - "null"
+        fixedIn:
+          type:
+          - string
+          - "null"
+        id:
+          type: string
+          format: uuid
+        likely:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminBugLikely"
+        link:
+          type:
+          - string
+          - "null"
+        main:
+          oneOf:
+          - $ref: "#/components/schemas/AdminBugDuplicate"
+          - type: "null"
+        number:
+          type: integer
+          format: int64
+        reason:
+          type:
+          - string
+          - "null"
+        severity:
+          type: string
+          enum:
+          - critical
+          - major
+          - minor
+          - trivial
+        state:
+          type: string
+          enum:
+          - new
+          - confirmed
+          - in_progress
+          - fixed
+          - duplicate
+          - cannot_reproduce
+          - not_a_bug
+          - wont_fix
+        steps:
+          type:
+          - string
+          - "null"
+        stops:
+          type:
+          - string
+          - "null"
+          enum:
+          - blocked
+          - workaround
+          - small
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        userId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        version:
+          type: integer
+          format: int64
+      required:
+      - assignees
+      - attachments
+      - context
+      - createdAt
+      - description
+      - duplicates
+      - id
+      - likely
+      - number
+      - severity
+      - state
+      - title
+      - updatedAt
+      - version
+    AdminBugAssignee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
+    AdminBugChange:
+      type: object
+      properties:
+        area:
+          type:
+          - string
+          - "null"
+          maxLength: 60
+          minLength: 0
+        assignee:
+          type:
+          - string
+          - "null"
+          format: uuid
+        duplicateOf:
+          type:
+          - string
+          - "null"
+          format: uuid
+        fixedIn:
+          type:
+          - string
+          - "null"
+          maxLength: 64
+          minLength: 0
+        link:
+          type:
+          - string
+          - "null"
+          maxLength: 200
+          minLength: 0
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+          minLength: 0
+        severity:
+          type: string
+          enum:
+          - critical
+          - major
+          - minor
+          - trivial
+          minLength: 1
+        state:
+          type: string
+          minLength: 1
+      required:
+      - severity
+      - state
+    AdminBugContext:
+      type: object
+      properties:
+        appVersion:
+          type:
+          - string
+          - "null"
+        browser:
+          type:
+          - string
+          - "null"
+        errorType:
+          type:
+          - string
+          - "null"
+        language:
+          type:
+          - string
+          - "null"
+        page:
+          type:
+          - string
+          - "null"
+        site:
+          type:
+          - string
+          - "null"
+        system:
+          type:
+          - string
+          - "null"
+        traceId:
+          type:
+          - string
+          - "null"
+        windowSize:
+          type:
+          - string
+          - "null"
+    AdminBugDuplicate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        title:
+          type: string
+      required:
+      - id
+      - number
+      - title
+    AdminBugFile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+      required:
+      - id
+      - kind
+      - name
+      - sizeBytes
+    AdminBugLikely:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        sameError:
+          type: boolean
+        samePage:
+          type: boolean
+        state:
+          type: string
+        title:
+          type: string
+      required:
+      - id
+      - number
+      - sameError
+      - samePage
+      - state
+      - title
+    AdminBugPage:
+      type: object
+      properties:
+        bugs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminBugRow"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - bugs
+    AdminBugRow:
+      type: object
+      properties:
+        area:
+          type:
+          - string
+          - "null"
+        assignee:
+          type:
+          - string
+          - "null"
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        duplicateOf:
+          type:
+          - string
+          - "null"
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        reported:
+          type: integer
+          format: int64
+        severity:
+          type: string
+        state:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - createdAt
+      - id
+      - number
+      - reported
+      - severity
+      - state
+      - title
+      - updatedAt
     AdminBulkAction:
       type: object
       properties:
@@ -14993,6 +15575,18 @@ components:
       - account
       - side
       - sign
+    AdminFileLink:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+        url:
+          type: string
+          format: uri
+      required:
+      - expiresAt
+      - url
     AdminFlag:
       type: object
       properties:
@@ -16770,6 +17364,28 @@ components:
           - "null"
       required:
       - checks
+    AdminOtherTicket:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        status:
+          type: string
+        topic:
+          type: string
+      required:
+      - createdAt
+      - id
+      - number
+      - status
+      - topic
     AdminPanReview:
       type: object
       properties:
@@ -19240,9 +19856,17 @@ components:
         id:
           type: string
           format: uuid
+        name:
+          type:
+          - string
+          - "null"
         number:
           type: integer
           format: int64
+        organisation:
+          type:
+          - string
+          - "null"
         overdue:
           type: boolean
         replyTo:
@@ -19261,6 +19885,10 @@ components:
           format: uuid
         status:
           type: string
+        subject:
+          type:
+          - string
+          - "null"
         topic:
           type: string
         updatedAt:
@@ -19283,6 +19911,24 @@ components:
       - topic
       - updatedAt
       - version
+    AdminTicketAttachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+      required:
+      - id
+      - kind
+      - name
+      - sizeBytes
     AdminTicketEmail:
       type: object
       properties:
@@ -19343,6 +19989,10 @@ components:
     AdminTicketMessage:
       type: object
       properties:
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminTicketAttachment"
         author:
           type: string
         body:
@@ -19354,6 +20004,7 @@ components:
           type: string
           format: uuid
       required:
+      - attachments
       - author
       - body
       - createdAt
@@ -19382,11 +20033,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AdminTicketMessage"
+        others:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminOtherTicket"
         ticket:
           $ref: "#/components/schemas/AdminTicket"
       required:
       - emails
       - messages
+      - others
       - ticket
     AdminTrialBalance:
       type: object
@@ -20349,6 +21005,90 @@ components:
           - "null"
       required:
       - additions
+    BugContext:
+      type: object
+      properties:
+        appVersion:
+          type:
+          - string
+          - "null"
+          maxLength: 100
+          minLength: 0
+        browser:
+          type:
+          - string
+          - "null"
+          maxLength: 300
+          minLength: 0
+        errorType:
+          type:
+          - string
+          - "null"
+          maxLength: 200
+          minLength: 0
+        language:
+          type:
+          - string
+          - "null"
+          maxLength: 100
+          minLength: 0
+        page:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+          minLength: 0
+        site:
+          type:
+          - string
+          - "null"
+          maxLength: 50
+          minLength: 0
+        system:
+          type:
+          - string
+          - "null"
+          maxLength: 300
+          minLength: 0
+        traceId:
+          type:
+          - string
+          - "null"
+          maxLength: 100
+          minLength: 0
+        windowSize:
+          type:
+          - string
+          - "null"
+          maxLength: 50
+          minLength: 0
+    BugDetails:
+      type: object
+      properties:
+        context:
+          oneOf:
+          - $ref: "#/components/schemas/BugContext"
+          - type: "null"
+        expected:
+          type:
+          - string
+          - "null"
+          maxLength: 2000
+          minLength: 0
+        steps:
+          type:
+          - string
+          - "null"
+          maxLength: 2000
+          minLength: 0
+        stops:
+          type:
+          - string
+          - "null"
+          enum:
+          - blocked
+          - workaround
+          - small
     BulkAsked:
       type: object
       properties:
@@ -21170,6 +21910,7 @@ components:
           enum:
           - files
           - appeal
+          - support
       required:
       - files
       - name
@@ -24212,6 +24953,7 @@ components:
           - host
           - session
           - payment
+          - ticket
           minLength: 1
       required:
       - body
@@ -24244,6 +24986,19 @@ components:
     NewTicket:
       type: object
       properties:
+        attachments:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            format: uuid
+          maxItems: 4
+          minItems: 0
+        bug:
+          oneOf:
+          - $ref: "#/components/schemas/BugDetails"
+          - type: "null"
         elapsedMs:
           type: integer
           format: int64
@@ -24257,6 +25012,18 @@ components:
           type: string
           maxLength: 5000
           minLength: 0
+        name:
+          type:
+          - string
+          - "null"
+          maxLength: 80
+          minLength: 0
+        organisation:
+          type:
+          - string
+          - "null"
+          maxLength: 120
+          minLength: 0
         replyTo:
           type: string
           maxLength: 254
@@ -24266,6 +25033,12 @@ components:
           - string
           - "null"
           format: uuid
+        subject:
+          type:
+          - string
+          - "null"
+          maxLength: 120
+          minLength: 0
         topic:
           type: string
           minLength: 1
@@ -25786,6 +26559,15 @@ components:
     Reply:
       type: object
       properties:
+        attachments:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            format: uuid
+          maxItems: 4
+          minItems: 0
         message:
           type: string
           maxLength: 5000
@@ -26781,9 +27563,43 @@ components:
       required:
       - name
       - pan
+    SupportAttachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+      required:
+      - id
+      - kind
+      - name
+      - sizeBytes
+    SupportFileLink:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+        url:
+          type: string
+          format: uri
+      required:
+      - expiresAt
+      - url
     SupportMessage:
       type: object
       properties:
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportAttachment"
         author:
           type: string
         body:
@@ -26792,6 +27608,7 @@ components:
           type: string
           format: date-time
       required:
+      - attachments
       - author
       - body
       - createdAt
@@ -26829,6 +27646,15 @@ components:
         number:
           type: integer
           format: int64
+        progress:
+          type:
+          - string
+          - "null"
+          enum:
+          - received
+          - working
+          - fixed
+          - closed
         sessionId:
           type:
           - string
@@ -26836,6 +27662,10 @@ components:
           format: uuid
         status:
           type: string
+        subject:
+          type:
+          - string
+          - "null"
         topic:
           type: string
         updatedAt:

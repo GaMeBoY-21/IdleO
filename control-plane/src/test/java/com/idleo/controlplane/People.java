@@ -747,6 +747,27 @@ public final class People {
                                         .formatted(marker, email)
                                 + "\"sessionId\":\"" + session + "\",\"elapsedMs\":5000}"))
                 .andExpect(status().isAccepted());
+        // With a screenshot and a bug report's details (ADR 0106), as a bug's ticket has.
+        jdbc.update(
+                "insert into support.attachments (id, ticket_id, message_id, kind, name, content_type, size_bytes,"
+                        + " object_key, created_at)"
+                        + " select ?, t.id, m.id, 'image', ?, 'image/png', 10, 'support/' || t.id || '/' || m.id, ?"
+                        + " from support.tickets t join support.messages m on m.ticket_id = t.id where t.user_id = ?"
+                        + " order by t.id, m.id limit 1",
+                IDS.generate(),
+                marker + ".png",
+                ts(now),
+                me);
+        jdbc.update(
+                "insert into support.bugs (ticket_id, title, expected, steps, page, severity, state, created_at,"
+                        + " updated_at) select t.id, ?, ?, ?, '/sessions/', 'minor', 'new', ?, ?"
+                        + " from support.tickets t where t.user_id = ? order by t.id limit 1",
+                "Slow " + marker,
+                "Faster " + marker,
+                "Open it " + marker,
+                ts(now),
+                ts(now),
+                me);
 
         // Notifications: a message, a choice, and a bounce for their address.
         jdbc.update(

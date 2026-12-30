@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
@@ -41,18 +42,24 @@ class SupportController {
     private final Tickets tickets;
     private final LegalSettings legal;
     private final IdempotentRequests idempotent;
+    private final Attachments attachments;
+    private final Bugs bugs;
 
-    SupportController(Tickets tickets, LegalSettings legal, IdempotentRequests idempotent) {
+    SupportController(
+            Tickets tickets, LegalSettings legal, IdempotentRequests idempotent, Attachments attachments, Bugs bugs) {
+        this.attachments = attachments;
+        this.bugs = bugs;
         this.tickets = tickets;
         this.legal = legal;
         this.idempotent = idempotent;
     }
 
     /**
-     * A message: its topic ({@code session}, {@code money}, {@code hosting}, {@code account}, {@code privacy}, {@code
-     * report} or {@code grievance}), the words (plain text), where to answer, optionally one of the person's own
-     * sessions or machines; {@code website} is a field people never see, and {@code elapsedMs} how long the page was
-     * open.
+     * A message: its topic (one of {@code GET /v1/public/contact}'s), the words (plain text), where to answer, optionally
+     * one of the person's own sessions or machines, a subject, their name and, for business, their organisation;
+     * {@code attachments} are the person's own finished uploads made for support (signed in only), and {@code bug} what a
+     * bug report says besides what happened; {@code website} is a field people never see, and {@code elapsedMs} how long
+     * the page was open.
      */
     record NewTicket(
             @NotBlank String topic,
@@ -61,7 +68,56 @@ class SupportController {
             @Nullable UUID sessionId,
             @Nullable UUID hostId,
             @Nullable @Size(max = 200) String website,
-            @PositiveOrZero long elapsedMs) {}
+            @PositiveOrZero long elapsedMs,
+            @Nullable @Size(max = 120) String subject,
+            @Nullable @Size(max = 80) String name,
+            @Nullable @Size(max = 120) String organisation,
+            @Nullable @Size(max = 4) List<@NotNull UUID> attachments,
+            @Nullable @Valid BugDetails bug) {}
+
+    /**
+     * What a bug report says besides what happened. {@code stops}: whether it stops them. {@code context}: what their
+     * browser added, shown to them before sending; left out if they chose.
+     */
+    record BugDetails(
+            @Schema(allowableValues = {"blocked", "workaround", "small"}) @Nullable
+            String stops,
+
+            @Nullable @Size(max = 2000) String expected,
+            @Nullable @Size(max = 2000) String steps,
+            @Nullable @Valid BugContext context) {
+
+        Bugs.Report report() {
+            return new Bugs.Report(
+                    stops,
+                    expected,
+                    steps,
+                    context == null
+                            ? null
+                            : new Bugs.Context(
+                                    context.page,
+                                    context.site,
+                                    context.appVersion,
+                                    context.browser,
+                                    context.system,
+                                    context.windowSize,
+                                    context.language,
+                                    context.errorType,
+                                    context.traceId));
+        }
+    }
+
+    /** Where a bug happened: the page's path alone, the app, the browser and the last error, never anything typed. */
+    record BugContext(
+            @Nullable @Size(max = 500) String page,
+            @Nullable @Size(max = 50) String site,
+            @Nullable @Size(max = 100) String appVersion,
+            @Nullable @Size(max = 300) String browser,
+            @Nullable @Size(max = 300) String system,
+            @Nullable @Size(max = 50) String windowSize,
+            @Nullable @Size(max = 100) String language,
+            @Nullable @Size(max = 200) String errorType,
+            @Nullable @Size(max = 100) String traceId) {}
 
     /**
      * A new message as saved: its ticket, and {@code emailComing}, whether an email saying we have it is on its way (an
@@ -85,9 +141,17 @@ class SupportController {
             String message,
             String replyTo,
             @Nullable UUID sessionId,
-            @Nullable UUID hostId) {}
+            @Nullable UUID hostId,
+            @Nullable String subject,
+            @Nullable String name,
+            @Nullable String organisation,
+            @Nullable List<UUID> attachments,
+            @Nullable BugDetails bug) {}
 
-    /** A ticket as its person sees it: number, topic, status, dates, what it's about, and when we answer by. */
+    /**
+     * A ticket as its person sees it: number, topic, status, dates, what it's about, and when we answer by. {@code
+     * progress} is a bug report's: received, working, fixed or closed.
+     */
     record SupportTicket(
             UUID id,
             long number,
@@ -97,9 +161,13 @@ class SupportController {
             @Nullable UUID hostId,
             Instant createdAt,
             Instant updatedAt,
-            @Nullable Instant dueAt) {
+            @Nullable Instant dueAt,
+            @Nullable String subject,
 
-        static SupportTicket of(Tickets.StoredTicket ticket) {
+            @Schema(allowableValues = {"received", "working", "fixed", "closed"}) @Nullable
+            String progress) {
+
+        static SupportTicket of(Tickets.StoredTicket ticket, @Nullable String progress) {
             return new SupportTicket(
                     ticket.id(),
                     ticket.number(),
@@ -109,17 +177,26 @@ class SupportController {
                     ticket.hostId(),
                     ticket.createdAt(),
                     ticket.updatedAt(),
-                    ticket.dueAt());
+                    ticket.dueAt(),
+                    ticket.subject(),
+                    progress);
         }
     }
 
-    record SupportMessage(String author, String body, Instant createdAt) {}
+    record SupportAttachment(UUID id, String kind, String name, long sizeBytes) {}
+
+    record SupportMessage(String author, String body, Instant createdAt, List<SupportAttachment> attachments) {}
+
+    /** A link that downloads one file for a few minutes. */
+    record SupportFileLink(java.net.URI url, Instant expiresAt) {}
 
     record SupportThread(SupportTicket ticket, List<SupportMessage> messages) {}
 
     record SupportTickets(List<SupportTicket> tickets) {}
 
-    record Reply(@NotBlank @Size(max = 5000) String message) {}
+    record Reply(
+            @NotBlank @Size(max = 5000) String message,
+            @Nullable @Size(max = 4) List<@NotNull UUID> attachments) {}
 
     /**
      * Sends a message to support, signed in or not: 202 with its number once it's saved, whatever email does; an email
@@ -145,7 +222,12 @@ class SupportController {
                             request.sessionId(),
                             request.hostId(),
                             request.website(),
-                            request.elapsedMs()));
+                            request.elapsedMs(),
+                            request.subject(),
+                            request.name(),
+                            request.organisation(),
+                            request.attachments() == null ? List.of() : request.attachments(),
+                            request.bug() == null ? null : request.bug().report()));
             var ticket = opened.ticket();
             return ResponseEntity.status(HttpStatus.ACCEPTED)
                     .location(URI.create("/v1/support/tickets/" + ticket.id()))
@@ -174,7 +256,16 @@ class SupportController {
                 scope,
                 idempotencyKey,
                 new Attempt(
-                        request.topic(), request.message(), request.replyTo(), request.sessionId(), request.hostId()),
+                        request.topic(),
+                        request.message(),
+                        request.replyTo(),
+                        request.sessionId(),
+                        request.hostId(),
+                        request.subject(),
+                        request.name(),
+                        request.organisation(),
+                        request.attachments(),
+                        request.bug()),
                 send);
     }
 
@@ -184,7 +275,7 @@ class SupportController {
     @GetMapping("/v1/support/tickets")
     SupportTickets mine(@AuthenticationPrincipal CurrentUser user) {
         return new SupportTickets(
-                tickets.mine(user.id()).stream().map(SupportTicket::of).toList());
+                tickets.mine(user.id()).stream().map(this::shown).toList());
     }
 
     @OpenToWaitingUsers
@@ -203,14 +294,41 @@ class SupportController {
     @PostMapping("/v1/support/tickets/{id}/messages")
     SupportThread reply(
             @AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @Valid @RequestBody Reply request) {
-        return thread(tickets.reply(user.id(), id, request.message()));
+        return thread(tickets.reply(
+                user.id(), id, request.message(), request.attachments() == null ? List.of() : request.attachments()));
+    }
+
+    /** A link that downloads one file of the person's own ticket; never shown in the browser. */
+    @OpenToWaitingUsers
+    @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.MESSAGES)
+    @GetMapping("/v1/support/tickets/{id}/attachments/{attachment}")
+    SupportFileLink attachment(
+            @AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @PathVariable UUID attachment) {
+        var link = attachments.link(tickets.own(user.id(), id).id(), attachment);
+        return new SupportFileLink(link.url(), link.expiresAt());
+    }
+
+    private SupportTicket shown(Tickets.StoredTicket ticket) {
+        return SupportTicket.of(
+                ticket,
+                ticket.topic().equals("bug") ? bugs.progress(ticket.id()).orElse(null) : null);
     }
 
     private SupportThread thread(Tickets.StoredTicket ticket) {
+        var files = attachments.of(ticket.id());
         return new SupportThread(
-                SupportTicket.of(ticket),
+                shown(ticket),
                 tickets.messages(ticket.id()).stream()
-                        .map(message -> new SupportMessage(message.author(), message.body(), message.createdAt()))
+                        .map(message -> new SupportMessage(
+                                message.author(),
+                                message.body(),
+                                message.createdAt(),
+                                files.stream()
+                                        .filter(file -> file.messageId().equals(message.id()))
+                                        .map(file -> new SupportAttachment(
+                                                file.id(), file.kind(), file.name(), file.sizeBytes()))
+                                        .toList()))
                         .toList());
     }
 

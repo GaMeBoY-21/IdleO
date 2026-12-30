@@ -29,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Uploads as a client makes them (ADR 0019, ADR 0022): created with their files, each file's parts PUT straight to
  * storage over links asked for per file, then completed.
  */
-final class TestUploads {
+public final class TestUploads {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -47,6 +47,29 @@ final class TestUploads {
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(JSON.writeValueAsString(Map.of("name", name, "files", listed))));
+    }
+
+    /** A ready upload of one file made for support ({@code purpose} support), as the Contact form makes it; its id. */
+    public static UUID forSupport(MockMvc mvc, TestUser user, String filename, byte[] content) throws Exception {
+        var upload = JSON.readTree(mvc.perform(post("/v1/uploads")
+                        .header("Authorization", user.bearer())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of(
+                                "name",
+                                filename,
+                                "purpose",
+                                "support",
+                                "files",
+                                List.of(Map.of("path", filename, "sizeBytes", content.length))))))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+        var id = upload.at("/upload/id").asString();
+        complete(mvc, user, id, Map.of(filename, putFile(mvc, user, upload, filename, content)))
+                .andExpect(status().isOk());
+        return UUID.fromString(id);
     }
 
     /** A new pending upload of {@code files}; its body. */

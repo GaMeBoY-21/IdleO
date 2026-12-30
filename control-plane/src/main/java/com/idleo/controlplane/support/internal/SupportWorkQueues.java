@@ -24,7 +24,13 @@ class SupportWorkQueues {
 
     @Bean
     WorkQueue ticketQueue(JdbcClient jdbc, Tickets tickets) {
-        return new TicketQueue("ticket", AdminPermission.TICKETS_READ, "t.topic <> 'privacy'", jdbc, tickets);
+        return new TicketQueue(
+                "ticket", AdminPermission.TICKETS_READ, "t.topic not in ('privacy', 'security')", jdbc, tickets);
+    }
+
+    @Bean
+    WorkQueue securityReportQueue(JdbcClient jdbc, Tickets tickets) {
+        return new TicketQueue("security", AdminPermission.TICKETS_SECURITY, "t.topic = 'security'", jdbc, tickets);
     }
 
     @Bean
@@ -49,9 +55,12 @@ class SupportWorkQueues {
                                 rs.getObject("user_id", UUID.class),
                                 "#" + rs.getLong("number") + " " + topic.replace('_', ' '),
                                 "/admin/tickets/?id=" + id,
-                                topic.equals("privacy")
-                                        ? "data-request"
-                                        : topic.equals("grievance") ? "grievance" : "ticket",
+                                switch (topic) {
+                                    case "privacy" -> "data-request";
+                                    case "grievance" -> "grievance";
+                                    case "security" -> "security";
+                                    default -> "ticket";
+                                },
                                 rs.getTimestamp("created_at").toInstant(),
                                 null,
                                 rs.getString("status").equals("waiting"),

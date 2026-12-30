@@ -9,6 +9,7 @@ import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.Usernames;
 import com.idleo.controlplane.notifications.AccountEmails;
+import com.idleo.controlplane.support.TicketsErased;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -21,6 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,13 +78,37 @@ class ConsoleNotes {
         this.subjects = subjects.stream().collect(Collectors.toUnmodifiableMap(AdminSubject::kind, each -> each));
     }
 
-    /** The person a record is about; the 404 of a record that isn't there. */
-    private UUID personOf(String kind, UUID id) {
+    /**
+     * The person a record is about, or null for a ticket from someone without an account; the 404 of a record that
+     * isn't there for this admin.
+     */
+    private @Nullable UUID personOf(String kind, UUID id, UUID admin) {
         var subject = subjects.get(kind);
         if (subject == null) {
-            throw ApiProblem.invalid("subject", "must be user, host, session or payment.");
+            throw ApiProblem.invalid("subject", "must be user, host, session, payment or ticket.");
         }
-        return subject.person(id).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such record."));
+        if (!subject.exists(id) || !subject.visibleTo(id, admin)) {
+            throw ApiProblem.of(Problem.NOT_FOUND, "There's no such record.");
+        }
+        return subject.person(id).orElse(null);
+    }
+
+    /** A 404 for a record this admin may not see; one of no known kind has no notes to show. */
+    void checkVisible(String kind, UUID id, UUID admin) {
+        var subject = subjects.get(kind);
+        if (subject != null && !subject.visibleTo(id, admin)) {
+            throw ApiProblem.of(Problem.NOT_FOUND, "There's no such record.");
+        }
+    }
+
+    /** The notes of deleted tickets go with them. */
+    @EventListener
+    void on(TicketsErased erased) {
+        if (!erased.tickets().isEmpty()) {
+            jdbc.sql("delete from console.notes where subject_kind = 'ticket' and subject_id in (:ids)")
+                    .param("ids", erased.tickets())
+                    .update();
+        }
     }
 
     @Transactional
@@ -94,7 +120,7 @@ class ConsoleNotes {
             boolean pinned,
             boolean openInvestigation,
             List<UUID> mentions) {
-        var person = personOf(kind, subject);
+        var person = personOf(kind, subject, admin.id());
         var id = ids.newId();
         var now = Instant.now(clock);
         jdbc.sql("""
@@ -133,7 +159,7 @@ class ConsoleNotes {
         var reachable =
                 access.mentionable().stream().map(AdminAccess.Mentionable::id).collect(Collectors.toSet());
         for (var mentioned : Set.copyOf(mentions)) {
-            if (!reachable.contains(mentioned)) {
+            if (!reachable.contains(mentioned) || !subjects.get(kind).visibleTo(subject, mentioned)) {
                 throw ApiProblem.invalid("mentions", "names someone who can't be reached.");
             }
             if (!mentioned.equals(author.id())) {
@@ -181,6 +207,7 @@ class ConsoleNotes {
     @Transactional
     Note change(CurrentUser admin, UUID id, @Nullable Boolean pinned, @Nullable Boolean openInvestigation) {
         var note = find(id);
+        checkVisible(note.subjectKind(), note.subjectId(), admin.id());
         jdbc.sql("""
                         update console.notes
                         set pinned = coalesce(:pinned, pinned), open_investigation = coalesce(:open, open_investigation),
@@ -276,7 +303,10 @@ class ConsoleNotes {
 
     @Transactional
     void assign(UUID admin, String kind, UUID subject, String tag) {
-        var person = personOf(kind, subject);
+        if (kind.equals("ticket")) {
+            throw ApiProblem.invalid("subject", "A ticket takes notes, not tags.");
+        }
+        var person = personOf(kind, subject, admin);
         if (vocabulary().stream().noneMatch(known -> known.id().equals(tag))) {
             throw ApiProblem.invalid("tag", "isn't one of the Owner's tags.");
         }

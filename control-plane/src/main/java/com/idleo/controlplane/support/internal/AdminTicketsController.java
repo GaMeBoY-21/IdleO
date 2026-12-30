@@ -4,8 +4,6 @@ import com.idleo.controlplane.AdminList;
 import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.AdminTagged;
-import com.idleo.controlplane.ApiProblem;
-import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
@@ -58,6 +56,8 @@ class AdminTicketsController {
             .filter("before", "created_at < cast(:before as timestamptz)")
             .filter("user", "user_id = cast(:user as uuid)")
             .filter("tagged", "user_id in (:tagged)")
+            // Set for an admin without tickets.security, on the screen and in the file (ADR 0106).
+            .filter("noSecurity", "topic <> 'security'")
             .csv("id", "id")
             .csv("number", "number")
             .csv("topic", "topic")
@@ -74,9 +74,17 @@ class AdminTicketsController {
     private final AuditTrail audit;
     private final Clock clock;
     private final SupportOutbox outbox;
+    private final Attachments attachments;
 
     AdminTicketsController(
-            Tickets tickets, AuditTrail audit, Clock clock, JdbcClient jdbc, AdminTagged tagged, SupportOutbox outbox) {
+            Tickets tickets,
+            AuditTrail audit,
+            Clock clock,
+            JdbcClient jdbc,
+            AdminTagged tagged,
+            SupportOutbox outbox,
+            Attachments attachments) {
+        this.attachments = attachments;
         this.outbox = outbox;
         this.jdbc = jdbc;
         this.tagged = tagged;
@@ -100,7 +108,10 @@ class AdminTicketsController {
             @Nullable Instant dueAt,
             @Nullable Instant resolvedAt,
             boolean overdue,
-            long version) {
+            long version,
+            @Nullable String subject,
+            @Nullable String name,
+            @Nullable String organisation) {
 
         static AdminTicket of(Tickets.StoredTicket ticket, Instant now) {
             return new AdminTicket(
@@ -117,14 +128,26 @@ class AdminTicketsController {
                     ticket.dueAt(),
                     ticket.resolvedAt(),
                     ticket.overdue(now),
-                    ticket.version());
+                    ticket.version(),
+                    ticket.subject(),
+                    ticket.name(),
+                    ticket.organisation());
         }
     }
 
     record AdminTicketPage(
             List<AdminTicket> tickets, @Nullable String nextCursor) {}
 
-    record AdminTicketMessage(UUID id, String author, String body, Instant createdAt) {}
+    record AdminTicketAttachment(UUID id, String kind, String name, long sizeBytes) {}
+
+    record AdminTicketMessage(
+            UUID id, String author, String body, Instant createdAt, List<AdminTicketAttachment> attachments) {}
+
+    /** Another ticket of the same person, or from the same address. */
+    record AdminOtherTicket(UUID id, long number, String topic, String status, Instant createdAt) {}
+
+    /** A link that downloads one file for a few minutes. */
+    record AdminFileLink(java.net.URI url, Instant expiresAt) {}
 
     /**
      * One email a ticket owed and what became of it: {@code queued}, {@code sent} (the mail provider took it) or {@code
@@ -149,7 +172,11 @@ class AdminTicketsController {
             @Nullable Instant failedAt,
             @Nullable Instant nextAttemptAt) {}
 
-    record AdminTicketThread(AdminTicket ticket, List<AdminTicketMessage> messages, List<AdminTicketEmail> emails) {}
+    record AdminTicketThread(
+            AdminTicket ticket,
+            List<AdminTicketMessage> messages,
+            List<AdminTicketEmail> emails,
+            List<AdminOtherTicket> others) {}
 
     /** The answer, and the status it leaves the ticket in: {@code waiting} for the person, or {@code resolved}. */
     record AdminAnswer(
@@ -174,7 +201,8 @@ class AdminTicketsController {
             @RequestParam(required = false) @Nullable String tag,
             @RequestParam(required = false) @Nullable String sort,
             @RequestParam(required = false) @Nullable String cursor,
-            @RequestParam(required = false) @Nullable Integer limit) {
+            @RequestParam(required = false) @Nullable Integer limit,
+            @AuthenticationPrincipal CurrentUser admin) {
         var now = Instant.now(clock);
         var page = LIST.page(
                 jdbc,
@@ -189,7 +217,9 @@ class AdminTicketsController {
                         "user",
                         user,
                         "tagged",
-                        tagged.subjects("user", tag)),
+                        tagged.subjects("user", tag),
+                        "noSecurity",
+                        tickets.seesSecurity(admin.id()) ? null : "yes"),
                 cursor,
                 limit,
                 Tickets::ticket);
@@ -199,9 +229,17 @@ class AdminTicketsController {
 
     @RequiresPermission(AdminPermission.TICKETS_READ)
     @GetMapping("/{id}")
-    AdminTicketThread get(@PathVariable UUID id) {
-        var ticket = tickets.find(id).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such ticket."));
-        return thread(ticket);
+    AdminTicketThread get(@AuthenticationPrincipal CurrentUser admin, @PathVariable UUID id) {
+        return thread(tickets.forAdmin(id, admin.id()), admin.id());
+    }
+
+    /** A link that downloads one of the ticket's files; never shown in the browser. */
+    @RequiresPermission(AdminPermission.TICKETS_READ)
+    @GetMapping("/{id}/attachments/{attachment}")
+    AdminFileLink attachment(
+            @AuthenticationPrincipal CurrentUser admin, @PathVariable UUID id, @PathVariable UUID attachment) {
+        var link = attachments.link(tickets.forAdmin(id, admin.id()).id(), attachment);
+        return new AdminFileLink(link.url(), link.expiresAt());
     }
 
     /** Answers the ticket: emailed to its address with its number in the subject. Audited. */
@@ -211,7 +249,7 @@ class AdminTicketsController {
             @AuthenticationPrincipal CurrentUser admin,
             @PathVariable UUID id,
             @Valid @RequestBody AdminAnswer request) {
-        return thread(tickets.answer(id, request.message(), request.status(), audit.admin(admin)));
+        return thread(tickets.answer(id, request.message(), request.status(), audit.admin(admin)), admin.id());
     }
 
     /** Sends an email that didn't arrive again, as a new one. Audited. */
@@ -220,7 +258,7 @@ class AdminTicketsController {
     AdminTicketThread sendAgain(
             @AuthenticationPrincipal CurrentUser admin, @PathVariable UUID id, @PathVariable UUID email) {
         tickets.sendAgain(id, email, audit.admin(admin));
-        return get(id);
+        return get(admin, id);
     }
 
     /** Changes the ticket's status, with a reason. Audited. */
@@ -230,7 +268,7 @@ class AdminTicketsController {
             @AuthenticationPrincipal CurrentUser admin,
             @PathVariable UUID id,
             @Valid @RequestBody AdminReasonedStatus request) {
-        return thread(tickets.setStatus(id, request.status(), request.reason(), audit.admin(admin)));
+        return thread(tickets.setStatus(id, request.status(), request.reason(), audit.admin(admin)), admin.id());
     }
 
     /** A status and the reason for it (5 to 500 characters, no contact details, as every admin reason). */
@@ -241,12 +279,21 @@ class AdminTicketsController {
             @NotBlank @Size(min = 5, max = 500) @com.idleo.controlplane.NoContactDetails
             String reason) {}
 
-    private AdminTicketThread thread(Tickets.StoredTicket ticket) {
+    private AdminTicketThread thread(Tickets.StoredTicket ticket, UUID admin) {
+        var files = attachments.of(ticket.id());
         return new AdminTicketThread(
                 AdminTicket.of(ticket, Instant.now(clock)),
                 tickets.messages(ticket.id()).stream()
                         .map(message -> new AdminTicketMessage(
-                                message.id(), message.author(), message.body(), message.createdAt()))
+                                message.id(),
+                                message.author(),
+                                message.body(),
+                                message.createdAt(),
+                                files.stream()
+                                        .filter(file -> file.messageId().equals(message.id()))
+                                        .map(file -> new AdminTicketAttachment(
+                                                file.id(), file.kind(), file.name(), file.sizeBytes()))
+                                        .toList()))
                         .toList(),
                 outbox.of(ticket.id()).stream()
                         .map(email -> new AdminTicketEmail(
@@ -259,6 +306,10 @@ class AdminTicketsController {
                                 email.sentAt(),
                                 email.failedAt(),
                                 email.state().equals("queued") ? email.nextAttemptAt() : null))
+                        .toList(),
+                tickets.others(ticket, tickets.seesSecurity(admin)).stream()
+                        .map(other -> new AdminOtherTicket(
+                                other.id(), other.number(), other.topic(), other.status(), other.createdAt()))
                         .toList());
     }
 

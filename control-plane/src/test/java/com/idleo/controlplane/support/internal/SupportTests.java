@@ -232,7 +232,7 @@ class SupportTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.grievanceOfficer.email").value("grievance@example.invalid"))
                 .andExpect(jsonPath("$.responseDays").value(15))
-                .andExpect(jsonPath("$.topics.length()").value(7));
+                .andExpect(jsonPath("$.topics.length()").value(11));
     }
 
     @Test

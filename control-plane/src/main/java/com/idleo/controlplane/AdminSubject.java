@@ -9,11 +9,21 @@ import java.util.UUID;
  */
 public interface AdminSubject {
 
-    /** user, host, session or payment. */
+    /** user, host, session, payment or ticket. */
     String kind();
 
     /** The person this record is about; empty when there's no such record. */
     Optional<UUID> person(UUID id);
+
+    /** Whether there's such a record; not every record is about someone who has an account. */
+    default boolean exists(UUID id) {
+        return person(id).isPresent();
+    }
+
+    /** Whether this admin may see it at all: what they may not isn't there. */
+    default boolean visibleTo(UUID id, UUID admin) {
+        return true;
+    }
 
     static AdminSubject of(String kind, java.util.function.Function<UUID, Optional<UUID>> person) {
         return new AdminSubject() {

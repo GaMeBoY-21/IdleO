@@ -63,6 +63,7 @@ class UploadController {
     private final UploadFileStore files;
 
     private final AppealUploads appeals;
+    private final SupportUploads support;
 
     UploadController(
             UploadService uploads,
@@ -71,7 +72,9 @@ class UploadController {
             UploadPieceStore pieceStore,
             UploadStore store,
             UploadFileStore files,
-            AppealUploads appeals) {
+            AppealUploads appeals,
+            SupportUploads support) {
+        this.support = support;
         this.pieces = pieces;
         this.pieceStore = pieceStore;
         this.appeals = appeals;
@@ -95,7 +98,7 @@ class UploadController {
             @NotBlank String name,
             @NotEmpty @Size(max = MAX_PARTS) List<@Valid @NotNull UploadFileRequest> files,
 
-            @Schema(allowableValues = {"files", "appeal"}) @Nullable
+            @Schema(allowableValues = {"files", "appeal", "support"}) @Nullable
             String purpose,
 
             @Schema(allowableValues = {"parts", "pieces"}) @Nullable
@@ -232,7 +235,10 @@ class UploadController {
     record UploadList(
             List<UploadResponse> uploads, @Nullable String nextCursor) {}
 
-    /** {@code purpose} appeal makes it a file for an appeal: the one upload a suspended account may make (ADR 0053). */
+    /**
+     * {@code purpose} appeal makes it a file for an appeal and support one to send to support: the uploads a suspended
+     * account may make (ADR 0053, ADR 0106).
+     */
     @RequiresAcceptedTerms
     @OpenToHeldAccounts
     @NeedsKeyScope(KeyScope.FILES_WRITE)
@@ -255,12 +261,20 @@ class UploadController {
                 .map(file -> new UploadService.FileSpec(file.path(), file.sizeBytes()))
                 .toList();
         var forAppeal = "appeal".equals(request.purpose());
-        appeals.checkCreate(user.id(), forAppeal, specs);
-        // An appeal's file is read by a person, whole.
-        var inPieces = !forAppeal && "pieces".equals(request.layout());
+        var forSupport = "support".equals(request.purpose());
+        if (forSupport) {
+            support.checkCreate(user.id(), specs);
+        } else {
+            appeals.checkCreate(user.id(), forAppeal, specs);
+        }
+        // An appeal's file and one for support are read whole.
+        var inPieces = !forAppeal && !forSupport && "pieces".equals(request.layout());
         var created = uploads.create(user.id(), key, request.name(), specs, inPieces);
         if (forAppeal) {
             appeals.mark(user.id(), created.upload().id());
+        }
+        if (forSupport) {
+            support.mark(user.id(), created.upload().id());
         }
         var body = detail(created.upload());
         return created.created()
@@ -277,7 +291,7 @@ class UploadController {
             @AuthenticationPrincipal CurrentUser user,
             @PathVariable UUID id,
             @Valid @RequestBody PartLinksRequest request) {
-        appeals.checkSend(user.id(), id);
+        appeals.checkSend(user.id(), id, support.isForSupport(id));
         var links = parts.links(user.id(), id, request.path(), request.partNumbers());
         return new UploadPartLinks(
                 links.parts().stream()
@@ -293,7 +307,7 @@ class UploadController {
             @AuthenticationPrincipal CurrentUser user,
             @PathVariable UUID id,
             @Valid @RequestBody CompleteUploadRequest request) {
-        appeals.checkSend(user.id(), id);
+        appeals.checkSend(user.id(), id, support.isForSupport(id));
         return detail(parts.complete(
                 user.id(),
                 id,

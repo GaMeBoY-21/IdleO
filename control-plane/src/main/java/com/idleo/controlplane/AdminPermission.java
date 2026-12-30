@@ -101,6 +101,10 @@ public enum AdminPermission {
 
     TICKETS_READ("tickets.read", false),
     TICKETS_REPLY("tickets.reply", false),
+    /** Security reports: without it they're in no list, search, timeline or inbox (ADR 0106). */
+    TICKETS_SECURITY("tickets.security", false),
+    BUGS_READ("bugs.read", false),
+    BUGS_MANAGE("bugs.manage", false),
 
     INVITES_READ("invites.read", false),
     INVITES_CREATE("invites.create", false),

@@ -1,5 +1,6 @@
 package com.idleo.controlplane.support.internal;
 
+import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.AsyncConfiguration;
 import com.idleo.controlplane.ContactDetails;
@@ -7,6 +8,7 @@ import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.hosts.HostOwners;
+import com.idleo.controlplane.identity.AdminAccess;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.sessions.SessionOutcomes;
 import java.sql.ResultSet;
@@ -16,6 +18,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,10 +52,16 @@ class Tickets {
         TOPICS.put("privacy", "A privacy request");
         TOPICS.put("report", "Report a problem with a host or renter");
         TOPICS.put("grievance", "A grievance");
+        TOPICS.put("bug", "A bug in IdleO");
+        TOPICS.put("idea", "An idea or feedback");
+        TOPICS.put("business", "Business");
+        TOPICS.put("security", "A security problem");
     }
 
     /** The topics a due date is set for. */
     static final List<String> DUE = List.of("privacy", "grievance");
+    /** How soon a security report is due: it sorts above everything that can wait. */
+    static final Duration SECURITY_DUE = Duration.ofDays(1);
 
     /** A message sent within this of its page opening wasn't written by a person. */
     static final Duration TOO_FAST = Duration.ofSeconds(3);
@@ -66,6 +75,9 @@ class Tickets {
     private final HostOwners hosts;
     private final SupportOutbox outbox;
     private final AuditTrail audit;
+    private final Attachments attachments;
+    private final Bugs bugs;
+    private final AdminAccess access;
 
     Tickets(
             JdbcClient jdbc,
@@ -76,7 +88,13 @@ class Tickets {
             SessionOutcomes sessions,
             HostOwners hosts,
             SupportOutbox outbox,
-            AuditTrail audit) {
+            AuditTrail audit,
+            Attachments attachments,
+            Bugs bugs,
+            AdminAccess access) {
+        this.attachments = attachments;
+        this.bugs = bugs;
+        this.access = access;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.ids = ids;
@@ -101,7 +119,10 @@ class Tickets {
             Instant updatedAt,
             @Nullable Instant dueAt,
             @Nullable Instant resolvedAt,
-            long version) {
+            long version,
+            @Nullable String subject,
+            @Nullable String name,
+            @Nullable String organisation) {
 
         boolean overdue(Instant now) {
             return dueAt != null && !status.equals("resolved") && dueAt.isBefore(now);
@@ -113,7 +134,7 @@ class Tickets {
     /** An admin sends an email that didn't arrive again; audited. */
     void sendAgain(UUID ticketId, UUID emailId, AuditTrail.Actor admin) {
         transactions.executeWithoutResult(tx -> {
-            var ticket = find(ticketId).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such ticket."));
+            var ticket = forAdmin(ticketId, admin.userId());
             var email = outbox.find(emailId)
                     .filter(found -> found.ticketId().equals(ticketId))
                     .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such email on this ticket."));
@@ -161,7 +182,12 @@ class Tickets {
             @Nullable UUID sessionId,
             @Nullable UUID hostId,
             @Nullable String website,
-            long elapsedMs) {}
+            long elapsedMs,
+            @Nullable String subject,
+            @Nullable String name,
+            @Nullable String organisation,
+            List<UUID> attachments,
+            Bugs.@Nullable Report bug) {}
 
     private Instant now() {
         return Instant.now(clock);
@@ -188,16 +214,28 @@ class Tickets {
         if (request.hostId() != null && (userId == null || !hosts.owns(userId, request.hostId()))) {
             throw ApiProblem.invalid("hostId", "Choose one of your own laptops.");
         }
+        if (!request.attachments().isEmpty() && userId == null) {
+            throw ApiProblem.invalid("attachments", "Sign in to attach files, or send them by replying to our email.");
+        }
         var now = now();
-        var due = DUE.contains(request.topic()) ? now.plus(legal.support().responseDue()) : null;
+        var due = DUE.contains(request.topic())
+                ? now.plus(legal.support().responseDue())
+                : request.topic().equals("security") ? now.plus(SECURITY_DUE) : null;
+        var id = ids.newId();
+        // Checked and written before the ticket is, so a file we don't take is refused with nothing saved.
+        var files =
+                userId == null ? List.<Attachments.Written>of() : attachments.write(userId, id, request.attachments());
         var opened = transactions.execute(status -> {
-            var id = ids.newId();
             jdbc.sql("""
                             insert into support.tickets
                                 (id, user_id, topic, status, reply_to, session_id, host_id, created_at, updated_at,
-                                 due_at)
-                            values (:id, :user, :topic, 'open', :replyTo, :session, :host, :now, :now, :due)
+                                 due_at, subject, name, organisation)
+                            values (:id, :user, :topic, 'open', :replyTo, :session, :host, :now, :now, :due, :subject,
+                                    :name, :organisation)
                             """)
+                    .param("subject", oneLine(request.subject()))
+                    .param("name", oneLine(request.name()))
+                    .param("organisation", request.topic().equals("business") ? oneLine(request.organisation()) : null)
                     .param("id", id)
                     .param("user", userId)
                     .param("topic", request.topic())
@@ -207,10 +245,17 @@ class Tickets {
                     .param("now", Timestamp.from(now))
                     .param("due", due == null ? null : Timestamp.from(due))
                     .update();
-            message(id, "person", null, request.message(), now);
+            var first = message(id, "person", null, request.message(), now);
+            attachments.claim(id, first, files);
+            if (request.topic().equals("bug")) {
+                bugs.create(id, Bugs.title(request.subject(), request.message()), request.bug());
+            }
             var emailComing = outbox.acknowledge(id, userId, request.replyTo());
             return new Opened(find(id).orElseThrow(), emailComing);
         });
+        if (userId != null) {
+            attachments.discard(userId, request.attachments());
+        }
         log.info(
                 "Ticket {} opened ({})",
                 opened.ticket().number(),
@@ -230,6 +275,15 @@ class Tickets {
                 outbox.queue(event.ticketId(), event.answerId(), kind);
             }
         });
+    }
+
+    /** One line of words, or nothing: never a line break, which could reach an email's header. */
+    private static @Nullable String oneLine(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        var line = value.replaceAll("\\p{Cntrl}+", " ").strip();
+        return line.isEmpty() ? null : line;
     }
 
     static String due(LegalSettings legal) {
@@ -253,11 +307,13 @@ class Tickets {
     }
 
     /** The person adds to their own ticket: it's open again. */
-    StoredTicket reply(UUID userId, UUID ticketId, String body) {
-        return transactions.execute(status -> {
+    StoredTicket reply(UUID userId, UUID ticketId, String body, List<UUID> uploads) {
+        var mine = own(userId, ticketId);
+        var files = attachments.write(userId, mine.id(), uploads);
+        var replied = transactions.execute(status -> {
             var ticket = own(userId, ticketId);
             var now = now();
-            message(ticket.id(), "person", null, body, now);
+            attachments.claim(ticket.id(), message(ticket.id(), "person", null, body, now), files);
             jdbc.sql("""
                             update support.tickets set status = 'open', resolved_at = null, updated_at = :now
                             where id = :id
@@ -267,6 +323,22 @@ class Tickets {
                     .update();
             return find(ticket.id()).orElseThrow();
         });
+        attachments.discard(userId, uploads);
+        return replied;
+    }
+
+    /**
+     * The ticket, for this admin: a security report is the Owner's and Trust and Safety's alone (ADR 0106), and to
+     * anyone else it isn't there.
+     */
+    StoredTicket forAdmin(UUID ticketId, UUID admin) {
+        return find(ticketId)
+                .filter(ticket -> !ticket.topic().equals("security") || seesSecurity(admin))
+                .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such ticket."));
+    }
+
+    boolean seesSecurity(UUID admin) {
+        return access.permissions(admin).contains(AdminPermission.TICKETS_SECURITY);
     }
 
     /** The person's own ticket; 404 for anyone else's. */
@@ -279,6 +351,22 @@ class Tickets {
     List<StoredTicket> mine(UUID userId) {
         return jdbc.sql("select * from support.tickets where user_id = :user order by created_at desc limit 100")
                 .param("user", userId)
+                .query(Tickets::ticket)
+                .list();
+    }
+
+    /** The same person's other tickets, or the same address's for someone not signed in; the latest twenty. */
+    List<StoredTicket> others(StoredTicket ticket, boolean security) {
+        if (ticket.userId() == null && ticket.replyTo() == null) {
+            return List.of();
+        }
+        var whose = ticket.userId() != null ? "user_id = :who" : "user_id is null and lower(reply_to) = :who";
+        Object who =
+                ticket.userId() != null ? ticket.userId() : ticket.replyTo().toLowerCase(Locale.ROOT);
+        return jdbc.sql("select * from support.tickets where " + whose + " and id <> :id"
+                        + (security ? "" : " and topic <> 'security'") + " order by created_at desc limit 20")
+                .param("who", who)
+                .param("id", ticket.id())
                 .query(Tickets::ticket)
                 .list();
     }
@@ -313,7 +401,7 @@ class Tickets {
             throw ApiProblem.invalid("status", "open, waiting or resolved.");
         }
         return transactions.execute(tx -> {
-            var ticket = find(ticketId).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such ticket."));
+            var ticket = forAdmin(ticketId, admin.userId());
             var now = now();
             var answer = message(ticket.id(), "admin", admin.userId(), body, now);
             outbox.queue(ticket.id(), answer, SupportOutbox.ANSWER);
@@ -336,7 +424,7 @@ class Tickets {
             throw ApiProblem.invalid("status", "open, waiting or resolved.");
         }
         return transactions.execute(tx -> {
-            var ticket = find(ticketId).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such ticket."));
+            var ticket = forAdmin(ticketId, admin.userId());
             setStatus(ticket, status, now());
             audit.record(new AuditTrail.Entry(
                     admin,
@@ -377,7 +465,10 @@ class Tickets {
                 rs.getTimestamp("updated_at").toInstant(),
                 instant(rs.getTimestamp("due_at")),
                 instant(rs.getTimestamp("resolved_at")),
-                rs.getLong("version"));
+                rs.getLong("version"),
+                rs.getString("subject"),
+                rs.getString("name"),
+                rs.getString("organisation"));
     }
 
     private static @Nullable Instant instant(@Nullable Timestamp timestamp) {

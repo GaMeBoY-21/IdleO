@@ -338,7 +338,14 @@ class AccessMatrixTests {
         var found = things(jdbc, owner.user().id());
         var unclaimed = new ArrayList<String>();
         var wrong = new ArrayList<String>();
-        for (var operation : operations()) {
+        // The one path with a second id: the owner's file of the owner's ticket.
+        var attachment = jdbc.queryForObject(
+                "select a.id::text from support.attachments a join support.tickets t on t.id = a.ticket_id"
+                        + " where t.user_id = ? limit 1",
+                String.class,
+                owner.user().id());
+        for (var listed : operations()) {
+            var operation = new Operation(listed.method(), listed.path().replace("{attachment}", attachment));
             if (operation.admin() || !operation.path().contains("{") || signedOut(operation)) {
                 continue;
             }

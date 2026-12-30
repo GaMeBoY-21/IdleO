@@ -107,6 +107,25 @@ class AdminMaskingTests {
                 "Call me on " + phone + ", my PAN is " + pan + ", write to " + person.email() + " or from " + ip,
                 TestTime.sqlNow());
         jdbc.update("update trust.ratings set comment = ? where renter_id = ?", "reach me at " + person.email(), user);
+        // A bug report on that ticket, and a file, with the same values where an admin reads them.
+        var attachment = Generators.timeBasedEpochGenerator().generate();
+        jdbc.update(
+                "insert into support.attachments (id, ticket_id, message_id, kind, name, content_type, size_bytes,"
+                        + " object_key, created_at) select ?, m.ticket_id, m.id, 'log', 'log.txt', 'text/plain', 10, ?, ?"
+                        + " from support.messages m where m.ticket_id = ?",
+                attachment,
+                "support/" + ticket + "/" + attachment,
+                TestTime.sqlNow(),
+                ticket);
+        jdbc.update(
+                "insert into support.bugs (ticket_id, title, expected, steps, severity, state, created_at, updated_at)"
+                        + " values (?, ?, ?, ?, 'minor', 'new', ?, ?)",
+                ticket,
+                "Call " + phone,
+                "Mail " + person.email(),
+                "PAN " + pan,
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         mvc.perform(admin.as(post("/admin/v1/invites"))
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .with(request -> {
@@ -130,6 +149,9 @@ class AdminMaskingTests {
         ids.put("/admin/v1/hosts/{id}", host.toString());
         ids.put("/admin/v1/sessions/{id}", session.toString());
         ids.put("/admin/v1/tickets/{id}", ticket.toString());
+        ids.put("/admin/v1/tickets/{id}/attachments/{attachment}", ticket.toString());
+        ids.put("/admin/v1/bugs/{id}", ticket.toString());
+        ids.put("/admin/v1/bugs/{id}/attachments/{attachment}", ticket.toString());
         ids.put("/admin/v1/disputes/{id}", any("select id::text from trust.disputes where renter_id = ?", user));
         ids.put("/admin/v1/abuse/{id}", any("select id::text from trust.abuse_items where renter_id = ?", user));
         ids.put("/admin/v1/images/{id}", any("select id::text from images.images where user_id = ?", user));
@@ -272,7 +294,8 @@ class AdminMaskingTests {
                 address = address.replace("{subject}", "user")
                         .replace("{macro}", macro.toString())
                         .replace("{month}", "2019-03")
-                        .replace("{country}", "US");
+                        .replace("{country}", "US")
+                        .replace("{attachment}", attachment.toString());
                 var query = parameters.get(path);
                 var response = mvc.perform(admin.as(get(query == null ? address : address + "?" + query)))
                         .andReturn()

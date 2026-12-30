@@ -18,6 +18,9 @@ GET /admin/v1/approvals/{id},approvals.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/audit,audit.read,allow,403,403,403,403,allow
 GET /admin/v1/audit/standing,audit.read,allow,403,403,403,403,allow
 GET /admin/v1/broadcasts,broadcasts.send,allow,allow,403,403,403,403
+GET /admin/v1/bugs,bugs.read,allow,allow,allow,allow,403,allow
+GET /admin/v1/bugs/{id},bugs.read,allow,allow,allow,allow,403,allow
+GET /admin/v1/bugs/{id}/attachments/{attachment},bugs.read,allow,allow,allow,allow,403,allow
 GET /admin/v1/chargebacks,payments.read,allow,403,allow,403,allow,allow
 GET /admin/v1/chargebacks/{id},payments.read,allow,403,allow,403,allow,allow
 GET /admin/v1/clawbacks,clawbacks.read,allow,403,403,403,allow,allow
@@ -110,6 +113,7 @@ GET /admin/v1/tags,notes.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/tax/exports,tax.export,allow,403,403,403,allow,403
 GET /admin/v1/tickets,tickets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/tickets/{id},tickets.read,allow,allow,allow,allow,allow,allow
+GET /admin/v1/tickets/{id}/attachments/{attachment},tickets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/timeline,self,allow,allow,allow,allow,allow,allow
 GET /admin/v1/unit-economics,money.read,allow,403,403,403,allow,allow
 GET /admin/v1/unit-economics/csv,money.read,allow,403,403,403,allow,allow
@@ -142,6 +146,7 @@ POST /admin/v1/approvals/{id}/reject,approvals.decide,allow,allow,allow,allow,al
 POST /admin/v1/audit/verify,audit.read,allow,403,403,403,403,allow
 POST /admin/v1/broadcasts,broadcasts.send,allow,allow,403,403,403,403
 POST /admin/v1/broadcasts/{id}/cancel,broadcasts.send,allow,allow,403,403,403,403
+POST /admin/v1/bugs/{id},bugs.manage,allow,allow,allow,403,403,403
 POST /admin/v1/clawbacks/{id}/waive,clawbacks.waive,allow,403,403,403,allow,403
 POST /admin/v1/credit-grants,money.adjust,allow,403,403,403,allow,403
 POST /admin/v1/credit-grants/{id}/reverse,money.adjust,allow,403,403,403,allow,403
