@@ -467,3 +467,5 @@ If Tailscale is down, or the server is off it, both providers have a console tha
 
    If either fails, pause payouts and top-ups in the console and find out why before anything else.
 5. Read "What a restore undoes" (backups.md) for what has to be done again by hand, then `scripts/go-online/smoke.sh`.
+
+What comes back by itself, as drilled (service-levels.md): laptops reconnect with their certificates, jobs that were running are treated as their laptop's being lost (ADR 0095: on from a checkpoint, or again only where that does no harm) and are settled, payouts that were being sent go on under the same key, and uploads carry on. Do nothing to them. A job booked in the last seconds before the loss is simply gone: the renter books it again. Leave `database.recovery.from` as it is afterwards: it is read only when the database is made.

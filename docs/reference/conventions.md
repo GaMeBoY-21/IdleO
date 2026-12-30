@@ -11,6 +11,8 @@ The detail behind CLAUDE.md's rules, one section per area, moved here word for w
 
 Two currencies are never added together: a total is asked for in one (`LedgerExplorer.currencies`, `MoneyReports`), and every admin record with an amount has its `currency`. In the console, `Money`, `formatMoney` and `parseMoney` are always given the record's currency; left out, they'd use the admin's own. India's tax files read `currency = 'INR'` only.
 - **Rounding (ADR 0098):** a charge rounds up, a host's share down, and what that leaves of a share is carried for the laptop (`billing.host_remainders`) into its next job; anything that gives a charge back takes its share of the carry with it. A change here runs `metering.internal.RoundingTests`.
+- **Money going out (ADR 0101):** a sender of a payout or a refund asks the kernel's `BackedUp` whether the row that decided it is in the database's backups, and waits until it is, so a restore can't pay it again. A new kind of money out keeps its `made_at_lsn` and asks too.
+- **Something done outside the database** is saved first, as an event or a command made in the same transaction, not called straight after a commit, unless a person is waiting on the answer and simply asks again (a sign-in code): docs/reference/outside-effects.md lists each one.
 - **Real money (ADR 0099):** whatever moves money with live keys asks `billing.LiveMoney` first. **Profit (ADR 0100):** a new thing that costs us per use gets a `billing.CostMeter` in the module that owns it, and a price on the page.
 
 ## Countries (ADR 0066)
