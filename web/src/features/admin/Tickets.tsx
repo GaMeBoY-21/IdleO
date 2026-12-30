@@ -6,6 +6,7 @@ import { useSearch } from "wouter";
 import { TextArea } from "@/components/ui/Inputs";
 import { Moment, RelativeTime } from "@/components/ui/Time";
 import { problemMessage } from "@/lib/problems";
+import { addStates } from "@/lib/states";
 import { ticketNumber } from "@/lib/support";
 import { formatDay } from "@/lib/time";
 import { ActionSheet } from "./ActionSheet";
@@ -191,6 +192,16 @@ function emailsOf(emails: TicketEmail[], messages: (string | null)[]): TicketEma
   }
   return [...latest.values()];
 }
+
+// A support email, as the outbox has it: "sent" is that the mail provider took it (ADR 0105). Added by this screen's own
+// chunk: the console's first load has no room for it.
+addStates({
+  email: {
+    queued: { label: "Email waiting to go", tone: "neutral" },
+    sent: { label: "Email sent", tone: "success" },
+    failed: { label: "Email not delivered", tone: "danger" },
+  },
+});
 
 const EMAIL_KIND: Record<TicketEmail["kind"], string> = {
   received: "Acknowledgement",

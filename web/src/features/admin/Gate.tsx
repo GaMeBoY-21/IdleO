@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { PageTitle } from "@/components/ui/Headers";
 import { Wordmark } from "@/brand/Wordmark";
 import { data } from "@/api/client";
@@ -14,10 +14,12 @@ import { Problem } from "./ui";
 import { ADMIN, adminApi, adminSession, whenNotFound } from "./api";
 import { CodeField } from "./CodeField";
 import { PermissionsProvider } from "./permissions";
-import { QrCode } from "./QrCode";
 import { isRecoveryCode, isTotp, recoveryDigits, totpDigits } from "./rules";
 import { StepUp } from "./StepUp";
 import { passkeysAvailable, signWithPasskey } from "@/lib/webauthn";
+
+// Its library is only for setting up an authenticator, which an admin does once: not in the console's first load.
+const QrCode = lazy(() => import("./QrCode").then((module) => ({ default: module.QrCode })));
 
 /** Where the admin stands, asked with whatever admin session this page holds. */
 export const sessionKey = [ADMIN, "session"] as const;
@@ -192,7 +194,10 @@ function Enrol() {
       <p className="text-small text-ink-subtle">Scan this with an authenticator app, then type its code.</p>
       {secret.data ? (
         <div className="flex flex-col items-start gap-2">
-          <QrCode value={secret.data.otpauthUri} label="QR code of your authenticator secret" />
+          {/* Held at its size while its chunk loads. */}
+          <Suspense fallback={<div className="size-56" />}>
+            <QrCode value={secret.data.otpauthUri} label="QR code of your authenticator secret" />
+          </Suspense>
           <p className="text-caption text-ink-subtle">Or type this secret into the app:</p>
           <p data-testid="secret" className="tabular text-small font-medium break-all">
             {secret.data.secret}

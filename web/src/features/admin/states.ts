@@ -30,12 +30,6 @@ const CONSOLE_STATES = {
     expired: { label: "Ended", tone: "neutral" },
     reversed: { label: "Reversed", tone: "neutral" },
   },
-  /** A support email, as the outbox has it: "sent" is that the mail provider took it (ADR 0105). */
-  email: {
-    queued: { label: "Email waiting to go", tone: "neutral" },
-    sent: { label: "Email sent", tone: "success" },
-    failed: { label: "Email not delivered", tone: "danger" },
-  },
   appeal: {
     open: { label: "Waiting for a decision", tone: "warning" },
     upheld: { label: "Upheld", tone: "neutral" },
@@ -228,6 +222,7 @@ const CONSOLE_STATES = {
   },
 } satisfies Record<string, Record<string, StateWord>>;
 
-export type ConsoleStateDomain = keyof typeof CONSOLE_STATES;
+/** And "email", which the tickets screen adds itself. */
+export type ConsoleStateDomain = keyof typeof CONSOLE_STATES | "email";
 
 addStates(CONSOLE_STATES);
