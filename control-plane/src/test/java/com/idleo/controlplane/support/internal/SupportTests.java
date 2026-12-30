@@ -13,8 +13,12 @@ import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.notifications.internal.RecordingEmailSender;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.sql.Timestamp;
 import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +26,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.modulith.events.IncompleteEventPublications;
+import org.springframework.modulith.events.core.EventPublicationRegistry;
+import org.springframework.modulith.events.core.Staleness;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
@@ -65,6 +72,22 @@ class SupportTests {
         clock.reset();
     }
 
+    /** The newest email to this address, once it's sent: each goes on its own thread after the request. */
+    private RecordingEmailSender.Sent emailTo(String address) {
+        return emailTo(address, "");
+    }
+
+    private RecordingEmailSender.Sent emailTo(String address, String subject) {
+        return Awaitility.await()
+                .until(
+                        () -> mail.sent().reversed().stream()
+                                .filter(sent -> sent.to().equals(address)
+                                        && sent.subject().startsWith(subject))
+                                .findFirst(),
+                        Optional::isPresent)
+                .orElseThrow();
+    }
+
     private static String form(String topic, String replyTo, long elapsedMs, String extra) {
         return """
                 {"topic":"%s","message":"Hello, my credit looks wrong.","replyTo":"%s","elapsedMs":%d%s}
@@ -81,6 +104,51 @@ class SupportTests {
         return JSON.readTree(response.isEmpty() ? "{}" : response);
     }
 
+    @Autowired
+    EventPublicationRegistry publications;
+
+    @Autowired
+    Staleness staleness;
+
+    @Autowired
+    IncompleteEventPublications incomplete;
+
+    @Test
+    void anEmailOwedByAProcessThatWasKilledStillGoesOut() throws Exception {
+        var address = "killed-" + UUID.randomUUID() + "@example.com";
+        var ticket = send(post("/v1/support/tickets"), form("money", address, 9000, ""), 202);
+        emailTo(address);
+        var id = ticket.get("id").asString();
+
+        // Killed after the save and before the send (PUBLISHED), or while a retry was sending (RESUBMITTED): the two
+        // states a dead process leaves behind.
+        for (var left : List.of("PUBLISHED", "RESUBMITTED")) {
+            Awaitility.await()
+                    .until(() -> jdbc.queryForObject(
+                                    "select count(*) from modulith.event_publication"
+                                            + " where serialized_event like ? and completion_date is not null",
+                                    Integer.class,
+                                    "%" + id + "%")
+                            == 1);
+            jdbc.update(
+                    "update modulith.event_publication set completion_date = null, status = ?,"
+                            + " completion_attempts = 1, publication_date = ?, last_resubmission_date = ?"
+                            + " where serialized_event like ?",
+                    left,
+                    Timestamp.from(clock.instant().minus(Duration.ofHours(2))),
+                    Timestamp.from(clock.instant().minus(Duration.ofHours(1))),
+                    "%" + id + "%");
+            mail.clear();
+
+            // What runs by itself, every minute and every 30 seconds.
+            publications.markStalePublicationsFailed(staleness);
+            incomplete.resubmitIncompletePublications(
+                    publication -> publication.getEvent().toString().contains(id));
+
+            assertThat(emailTo(address).subject()).startsWith("We've got your message");
+        }
+    }
+
     @Test
     void theContactFormTakesAMessageSignedOutAndAcknowledgesItWithItsNumber() throws Exception {
         var address = "visitor-" + UUID.randomUUID() + "@example.com";
@@ -89,8 +157,7 @@ class SupportTests {
         assertThat(number).isGreaterThan(1000);
         assertThat(ticket.get("dueAt").isNull()).isTrue();
 
-        var ack = mail.sent().getLast();
-        assertThat(ack.to()).isEqualTo(address);
+        var ack = emailTo(address);
         assertThat(ack.subject()).isEqualTo("We've got your message (#" + number + ")");
         assertThat(ack.text()).contains("Reply here, not by email");
 
@@ -169,7 +236,7 @@ class SupportTests {
         // Both past their due date, as a month on would leave them.
         jdbc.update(
                 "update support.tickets set due_at = ? where id in (?::uuid, ?::uuid)",
-                java.sql.Timestamp.from(clock.instant().minus(Duration.ofDays(1))),
+                Timestamp.from(clock.instant().minus(Duration.ofDays(1))),
                 privacy.get("id").asString(),
                 grievance.get("id").asString());
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
@@ -185,10 +252,9 @@ class SupportTests {
                 "{\"message\":\"Your file is on its way.\",\"status\":\"resolved\"}",
                 200);
         assertThat(answered.get("ticket").get("status").asString()).isEqualTo("resolved");
-        var email = mail.sent().getLast();
-        assertThat(email.to()).isEqualTo("asha-requests@example.com");
-        assertThat(email.subject())
-                .isEqualTo("Re: your message (#" + privacy.get("number").asLong() + ")");
+        var email = emailTo(
+                "asha-requests@example.com",
+                "Re: your message (#" + privacy.get("number").asLong() + ")");
         assertThat(email.text()).contains("Your file is on its way.").contains("Reply here, not by email");
 
         send(
@@ -217,15 +283,18 @@ class SupportTests {
 
     @Test
     void aBreachNoticeIsEmailedToThoseChosenAndAuditedByIdOnly() throws Exception {
-        var one = TestUsers.signUpWithEmail(mvc, "notice-one-" + UUID.randomUUID() + "@example.com");
-        var two = TestUsers.signUpWithEmail(mvc, "notice-two-" + UUID.randomUUID() + "@example.com");
+        var first = "notice-one-" + UUID.randomUUID() + "@example.com";
+        var second = "notice-two-" + UUID.randomUUID() + "@example.com";
+        var one = TestUsers.signUpWithEmail(mvc, first);
+        var two = TestUsers.signUpWithEmail(mvc, second);
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
         var sent = send(admin.as(post("/admin/v1/notices")), """
                 {"userIds":["%s","%s"],"subject":"About your account","body":"Here is what happened.",
                  "reason":"incident 2026-10 notice"}
                 """.formatted(one.id(), two.id()), 200);
         assertThat(sent.get("sent").asInt()).isEqualTo(2);
-        assertThat(mail.sent()).extracting(RecordingEmailSender.Sent::subject).containsOnly("About your account");
+        emailTo(first, "About your account");
+        emailTo(second, "About your account");
         var row = jdbc.queryForMap(
                 "select reason, after::text as after from identity.audit_log where action = 'notice.send'"
                         + " and target_id = ?",

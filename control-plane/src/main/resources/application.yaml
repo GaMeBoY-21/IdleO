@@ -57,6 +57,11 @@ spring:
       pilot: ${IDLEO_PILOT:false}
   modulith:
     events:
+      # A process killed while a retried listener runs leaves its publication RESUBMITTED, and Modulith hands back only
+      # ones that aren't: after this long it counts as failed again, so the next retry takes it. Listeners finish in
+      # seconds, and every one is safe to run twice.
+      staleness:
+        resubmitted: 10m
       jdbc:
         # Flyway creates modulith.event_publication (V10); Modulith's own schema
         # creation stays off.

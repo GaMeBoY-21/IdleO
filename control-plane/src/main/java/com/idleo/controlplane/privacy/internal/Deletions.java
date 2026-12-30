@@ -2,6 +2,7 @@ package com.idleo.controlplane.privacy.internal;
 
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.AsyncConfiguration;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.PersonalData;
@@ -26,8 +27,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -65,6 +69,7 @@ class Deletions {
     private final SecureRandom random = new SecureRandom();
 
     private final AccountProfiles profiles;
+    private final ApplicationEventPublisher events;
 
     Deletions(
             JdbcClient jdbc,
@@ -78,7 +83,9 @@ class Deletions {
             AccountEmails emails,
             SecurityLog security,
             AuditTrail audit,
-            AccountProfiles profiles) {
+            AccountProfiles profiles,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.profiles = profiles;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -92,6 +99,12 @@ class Deletions {
         this.security = security;
         this.audit = audit;
     }
+
+    /**
+     * The email that says when the account goes, or the reminder before it: saved with the change that owes it, so it's
+     * sent even if the process dies first, and retried while the mail server refuses it.
+     */
+    record EmailDue(UUID requestId, boolean reminder) {}
 
     /** A request as its owner, or an admin, sees it. */
     record DeletionRequest(
@@ -290,8 +303,7 @@ class Deletions {
     /** Confirms with the emailed link's token: the wait starts. A wrong, used or expired one is one answer. */
     DeletionRequest confirm(UUID userId, UUID requestId, String token) {
         var now = now();
-        var cancelToken = token();
-        var request = transactions.execute(status -> {
+        return transactions.execute(status -> {
             lock(userId);
             latest(userId);
             int confirmed = jdbc.sql("""
@@ -310,12 +322,23 @@ class Deletions {
             if (confirmed == 0) {
                 throw ApiProblem.of(Problem.DELETION_LINK_INVALID, "That link can't be used.");
             }
-            cancelLink(requestId, cancelToken, now);
             security.record(SecurityLog.Kind.DELETION_CONFIRMED, userId);
+            events.publishEvent(new EmailDue(requestId, false));
             return find(requestId);
         });
-        scheduledEmail(request, cancelToken, false);
-        return request;
+    }
+
+    @Async(AsyncConfiguration.NOTICES)
+    @TransactionalEventListener
+    void on(EmailDue event) {
+        var request = find(event.requestId());
+        // Cancelled, or gone ahead, since: there's nothing to say any more.
+        if (!request.state().equals("scheduled")) {
+            return;
+        }
+        var token = token();
+        transactions.executeWithoutResult(status -> cancelLink(request.id(), token, now()));
+        scheduledEmail(request, token, event.reminder());
     }
 
     private void scheduledEmail(DeletionRequest request, String cancelToken, boolean reminder) {
@@ -327,8 +350,12 @@ class Deletions {
         emails.sendOnce(
                 address.get(),
                 profiles.of(request.userId()),
-                UUID.nameUUIDFromBytes(("deletion-" + (reminder ? "reminder" : "scheduled") + ":" + request.id())
-                        .getBytes(StandardCharsets.UTF_8)),
+                // Each try has a link of its own, so it's an email of its own: a mail server that keeps idempotency
+                // keys
+                // refuses a second body under one.
+                UUID.nameUUIDFromBytes(
+                        ("deletion-" + (reminder ? "reminder" : "scheduled") + ":" + request.id() + ":" + cancelToken)
+                                .getBytes(StandardCharsets.UTF_8)),
                 reminder ? "Your account will be deleted tomorrow" : "Your account will be deleted on " + day,
                 (reminder
                                 ? "This is your reminder: on " + day + " we delete your IdleO account. "
@@ -439,7 +466,7 @@ class Deletions {
         });
     }
 
-    /** Sends each reminder that's due: one per request, a new cancel link in it. How many it sent. */
+    /** Owes each reminder that's due: one per request, a new cancel link in it. How many it owed. */
     int remindDue() {
         var now = now();
         var due = jdbc.sql("""
@@ -453,7 +480,6 @@ class Deletions {
                 .list();
         int sent = 0;
         for (var request : due) {
-            var token = token();
             var claimed = transactions.execute(status -> {
                 int marked = jdbc.sql("update privacy.deletion_requests set reminded_at = :now"
                                 + " where id = :id and reminded_at is null and state = 'scheduled'")
@@ -461,20 +487,12 @@ class Deletions {
                         .param("id", request.id())
                         .update();
                 if (marked == 1) {
-                    cancelLink(request.id(), token, now);
+                    events.publishEvent(new EmailDue(request.id(), true));
                 }
                 return marked == 1;
             });
             if (Boolean.TRUE.equals(claimed)) {
-                try {
-                    scheduledEmail(request, token, true);
-                    sent++;
-                } catch (RuntimeException refused) {
-                    jdbc.sql("update privacy.deletion_requests set reminded_at = null where id = :id")
-                            .param("id", request.id())
-                            .update();
-                    throw refused;
-                }
+                sent++;
             }
         }
         return sent;

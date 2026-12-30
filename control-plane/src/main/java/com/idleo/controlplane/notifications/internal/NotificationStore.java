@@ -3,6 +3,7 @@ package com.idleo.controlplane.notifications.internal;
 import com.idleo.controlplane.IdGenerator;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -143,17 +144,37 @@ class NotificationStore {
     }
 
     /**
-     * Takes the right to send this message's email: true for the one caller that gets it, and never again once
-     * it was sent or while another holds it.
+     * How long a claim holds. A send that's still running after it was killed with its process: the mail library gives up
+     * on a silent server in seconds (spring.mail.properties).
+     */
+    static final Duration CLAIM = Duration.ofMinutes(5);
+
+    /**
+     * Takes the right to send this message's email: true for the one caller that gets it, and never again once it was sent
+     * or while another holds it. A claim older than {@link #CLAIM} and never marked sent is a send that died: it's taken
+     * again, and the email goes with the same Message-ID and idempotency key.
      */
     boolean claimEmail(UUID id) {
+        var now = Instant.now(clock);
         return jdbc.sql("""
                                 update notifications.notifications set email_claimed_at = :now
-                                where id = :id and email_wanted and email_claimed_at is null and email_sent_at is null
+                                where id = :id and email_wanted and email_sent_at is null
+                                  and (email_claimed_at is null or email_claimed_at <= :stale)
                                 """)
-                        .param("now", Timestamp.from(Instant.now(clock)))
+                        .param("now", Timestamp.from(now))
+                        .param("stale", Timestamp.from(now.minus(CLAIM)))
                         .param("id", id)
                         .update()
+                == 1;
+    }
+
+    /** Whether this message's email is still to go: false once it was sent. */
+    boolean emailOutstanding(UUID id) {
+        return jdbc.sql(
+                                "select count(*) from notifications.notifications where id = :id and email_wanted and email_sent_at is null")
+                        .param("id", id)
+                        .query(Long.class)
+                        .single()
                 == 1;
     }
 

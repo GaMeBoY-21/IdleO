@@ -3,6 +3,7 @@ package com.idleo.controlplane.support.internal;
 import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.AsyncConfiguration;
 import com.idleo.controlplane.ContactDetails;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
@@ -25,8 +26,11 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -69,6 +73,7 @@ class Tickets {
     private final AuditTrail audit;
 
     private final AccountProfiles profiles;
+    private final ApplicationEventPublisher events;
 
     Tickets(
             JdbcClient jdbc,
@@ -80,7 +85,9 @@ class Tickets {
             HostOwners hosts,
             AccountEmails emails,
             AuditTrail audit,
-            AccountProfiles profiles) {
+            AccountProfiles profiles,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.profiles = profiles;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -114,6 +121,13 @@ class Tickets {
     }
 
     record Message(UUID id, String author, String body, Instant createdAt) {}
+
+    /**
+     * An email a ticket owes its address: saved with the change that owes it, so it's sent even if the process dies
+     * first, and retried while the mail server refuses it. Ids only. {@code answerId} is the admin's answer; without
+     * one, it's the acknowledgement.
+     */
+    record EmailDue(UUID ticketId, @Nullable UUID answerId) {}
 
     record New(
             String topic,
@@ -169,41 +183,78 @@ class Tickets {
                     .param("due", due == null ? null : Timestamp.from(due))
                     .update();
             message(id, "person", null, request.message(), now);
+            events.publishEvent(new EmailDue(id, null));
             return find(id).orElseThrow();
         });
-        emails.sendOnce(
-                ticket.replyTo(),
-                userId == null ? AccountProfile.INDIA : profiles.of(userId),
-                messageId("received", ticket.id()),
-                "We've got your message (#" + ticket.number() + ")",
-                "Thank you. A person reads every message"
-                        + (due == null ? "" : ", and we answer this kind within " + due(legal) + " at the latest")
-                        + ". We'll email you here. Reply here, not by email: our address takes no replies."
-                        + (userId == null
-                                ? " To add something, send another message from the Contact page and give the number #"
-                                        + ticket.number() + "."
-                                : " To add something, open the link."),
-                userId == null ? "/" : "/account/help/ticket/?id=" + ticket.id());
         log.info("StoredTicket {} opened ({})", ticket.number(), ticket.topic());
         return ticket;
+    }
+
+    @Async(AsyncConfiguration.NOTICES)
+    @TransactionalEventListener
+    void on(EmailDue event) {
+        var ticket = find(event.ticketId()).orElse(null);
+        if (ticket == null || ticket.replyTo() == null || ticket.replyTo().isBlank()) {
+            return;
+        }
+        var reader = ticket.userId() == null ? AccountProfile.INDIA : profiles.of(ticket.userId());
+        var link = ticket.userId() == null ? "/" : "/account/help/ticket/?id=" + ticket.id();
+        if (event.answerId() == null) {
+            emails.sendOnce(
+                    ticket.replyTo(),
+                    reader,
+                    messageId("received", ticket.id()),
+                    "We've got your message (#" + ticket.number() + ")",
+                    "Thank you. A person reads every message"
+                            + (ticket.dueAt() == null
+                                    ? ""
+                                    : ", and we answer this kind within " + due(legal) + " at the latest")
+                            + ". We'll email you here. Reply here, not by email: our address takes no replies."
+                            + (ticket.userId() == null
+                                    ? " To add something, send another message from the Contact page and give the "
+                                            + "number #" + ticket.number() + "."
+                                    : " To add something, open the link."),
+                    link);
+            return;
+        }
+        var answer = messages(ticket.id()).stream()
+                .filter(message -> message.id().equals(event.answerId()))
+                .findFirst()
+                .orElse(null);
+        if (answer == null) {
+            return;
+        }
+        emails.sendOnce(
+                ticket.replyTo(),
+                reader,
+                messageId("answer", answer.id()),
+                "Re: your message (#" + ticket.number() + ")",
+                answer.body() + "\n\nReply here, not by email: our address takes no replies. "
+                        + (ticket.userId() == null
+                                ? "To answer, send a message from the Contact page and give the number #"
+                                        + ticket.number() + "."
+                                : "Open the link to answer."),
+                link);
     }
 
     static String due(LegalSettings legal) {
         return legal.support().responseDue().toDays() + " days";
     }
 
-    private void message(UUID ticket, String author, @Nullable UUID admin, String body, Instant now) {
+    private UUID message(UUID ticket, String author, @Nullable UUID admin, String body, Instant now) {
+        var id = ids.newId();
         jdbc.sql("""
                         insert into support.messages (id, ticket_id, author, admin_id, body, created_at)
                         values (:id, :ticket, :author, :admin, :body, :now)
                         """)
-                .param("id", ids.newId())
+                .param("id", id)
                 .param("ticket", ticket)
                 .param("author", author)
                 .param("admin", admin)
                 .param("body", body.strip())
                 .param("now", Timestamp.from(now))
                 .update();
+        return id;
     }
 
     /** The person adds to their own ticket: it's open again. */
@@ -266,10 +317,10 @@ class Tickets {
         if (!List.of("open", "waiting", "resolved").contains(status)) {
             throw ApiProblem.invalid("status", "open, waiting or resolved.");
         }
-        var answered = transactions.execute(tx -> {
+        return transactions.execute(tx -> {
             var ticket = find(ticketId).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such ticket."));
             var now = now();
-            message(ticket.id(), "admin", admin.userId(), body, now);
+            events.publishEvent(new EmailDue(ticket.id(), message(ticket.id(), "admin", admin.userId(), body, now)));
             setStatus(ticket, status, now);
             audit.record(new AuditTrail.Entry(
                     admin,
@@ -281,21 +332,6 @@ class Tickets {
                     Map.of("status", status)));
             return find(ticket.id()).orElseThrow();
         });
-        var address = answered.replyTo();
-        if (address != null && !address.isBlank()) {
-            emails.sendOnce(
-                    address,
-                    answered.userId() == null ? AccountProfile.INDIA : profiles.of(answered.userId()),
-                    messageId("answer:" + answered.updatedAt(), answered.id()),
-                    "Re: your message (#" + answered.number() + ")",
-                    body.strip() + "\n\nReply here, not by email: our address takes no replies. "
-                            + (answered.userId() == null
-                                    ? "To answer, send a message from the Contact page and give the number #"
-                                            + answered.number() + "."
-                                    : "Open the link to answer."),
-                    answered.userId() == null ? "/" : "/account/help/ticket/?id=" + answered.id());
-        }
-        return answered;
     }
 
     /** An admin changes a ticket's status, with a reason; audited. */

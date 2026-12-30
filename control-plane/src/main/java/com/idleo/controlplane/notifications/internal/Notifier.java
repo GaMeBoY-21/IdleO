@@ -14,9 +14,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Tells one person one thing (ADR 0026): checks their choices, keeps the message for their list, and emails it.
- * An event delivered again, as the durable event registry may after a failure, finds its message already made, and
- * the email is handed to the mail server at most once: it is claimed in its own transaction before it is sent, and
- * the claim goes back only if the mail server refuses it, so the retry sends it. Each hand-over counts in
+ * An event delivered again, as the durable event registry may after a failure, finds its message already made. The
+ * email is claimed in its own transaction before it is sent, so two sends never run at once, and the claim goes back if
+ * the mail server refuses it. A claim a killed process left behind expires ({@link NotificationStore#CLAIM}), and the
+ * retry sends the email again under the same Message-ID and idempotency key: it may reach the mail server twice, and is
+ * never lost. Each hand-over counts in
  * {@code notifications.emails} by {@code outcome} ({@code sent}, {@code failed}, or {@code suppressed} for an
  * address the provider said not to send to), which the email alert reads.
  */
@@ -91,6 +93,12 @@ class Notifier {
             return;
         }
         if (!Boolean.TRUE.equals(own.execute(status -> store.claimEmail(stored.id())))) {
+            if (store.emailOutstanding(stored.id())) {
+                // Another send holds it, or one that died with its process: the event stays incomplete and is tried
+                // again, or the email would be lost with the claim.
+                throw new EmailSender.EmailFailedException(
+                        "another send holds this email", new IllegalStateException("claimed, not sent"));
+            }
             return;
         }
         try {

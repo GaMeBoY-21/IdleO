@@ -14,8 +14,10 @@ import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.notifications.internal.RecordingEmailSender;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,12 +80,15 @@ class DeletionTests {
         return request.header("Authorization", person.signedInAt(clock.instant()));
     }
 
-    /** The newest email to the person whose subject starts so, and its link's request and token. */
+    /** The newest email to the person whose subject starts so, once it's sent, and its link's request and token. */
     private String[] link(People.Made person, String subject) {
-        var email = mail.sent().reversed().stream()
-                .filter(sent ->
-                        sent.to().equals(person.email()) && sent.subject().startsWith(subject))
-                .findFirst()
+        var email = Awaitility.await()
+                .until(
+                        () -> mail.sent().reversed().stream()
+                                .filter(sent -> sent.to().equals(person.email())
+                                        && sent.subject().startsWith(subject))
+                                .findFirst(),
+                        Optional::isPresent)
                 .orElseThrow();
         var matcher = LINK.matcher(email.text());
         assertThat(matcher.find()).as(email.text()).isTrue();
@@ -158,7 +163,7 @@ class DeletionTests {
                 link[0]);
         assertThat(scheduled.get("state")).isEqualTo("scheduled");
         assertThat(scheduled.get("wait").toString()).contains("7 days");
-        assertThat(mail.sent().reversed().getFirst().subject()).startsWith("Your account will be deleted on ");
+        link(asha, "Your account will be deleted on ");
 
         // A day and a link more: too late.
         var bina = person("bina");

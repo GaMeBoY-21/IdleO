@@ -1,6 +1,5 @@
 package com.idleo.controlplane.support.internal;
 
-import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.NoContactDetails;
@@ -9,7 +8,7 @@ import com.idleo.controlplane.identity.Approvals;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.UserDirectory;
-import com.idleo.controlplane.notifications.AccountEmails;
+import com.idleo.controlplane.notifications.Announcement;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -18,11 +17,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,7 +30,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * A written notice to chosen people, emailed (ADR 0037, docs/runbooks/breach.md): what a breach requires telling the
+ * A written notice to chosen people, in the app and by email (ADR 0037, docs/runbooks/breach.md): what a breach requires telling the
  * people it touched, in words a person decided on. Recorded in the audit log by the people's ids and how many it
  * reached, never by their addresses; the words themselves are the person's to keep from their email.
  */
@@ -45,26 +44,22 @@ class AdminNoticesController {
     static final String NOTICE = "notice.send";
 
     private final UserDirectory users;
-    private final AccountEmails emails;
+    private final ApplicationEventPublisher events;
     private final AuditTrail audit;
     private final IdGenerator ids;
     private final TransactionTemplate transactions;
     private final Approvals approvals;
 
-    private final AccountProfiles profiles;
-
     AdminNoticesController(
             UserDirectory users,
-            AccountEmails emails,
+            ApplicationEventPublisher events,
             AuditTrail audit,
             IdGenerator ids,
             TransactionTemplate transactions,
-            Approvals approvals,
-            AccountProfiles profiles) {
-        this.profiles = profiles;
+            Approvals approvals) {
         this.approvals = approvals;
         this.users = users;
-        this.emails = emails;
+        this.events = events;
         this.audit = audit;
         this.ids = ids;
         this.transactions = transactions;
@@ -79,7 +74,7 @@ class AdminNoticesController {
             @NotBlank @Size(min = 5, max = 500) @NoContactDetails
             String reason) {}
 
-    /** How many were emailed, and who has no address we can write to. */
+    /** How many are being emailed, and who has no address we can write to (they see it in the app). */
     record AdminNoticeSent(UUID noticeId, int sent, List<UUID> withoutAddress) {}
 
     @RequiresPermission(AdminPermission.NOTICES_PUBLISH)
@@ -114,30 +109,30 @@ class AdminNoticesController {
         var withoutAddress = people.stream()
                 .filter(user -> users.verifiedEmail(user).isEmpty())
                 .toList();
-        transactions.executeWithoutResult(status -> audit.record(new AuditTrail.Entry(
-                actor,
-                "notice.send",
-                "notice",
-                id.toString(),
-                request.reason(),
-                null,
-                Map.of(
-                        "userIds", people.stream().map(UUID::toString).toList(),
-                        "withoutAddress", withoutAddress.size()))));
-        int sent = 0;
-        for (var user : people) {
-            var address = users.verifiedEmail(user);
-            if (address.isPresent()) {
-                emails.sendOnce(
-                        address.get(),
-                        profiles.of(user),
-                        UUID.nameUUIDFromBytes(("notice:" + id + ":" + user).getBytes(StandardCharsets.UTF_8)),
-                        request.subject().strip(),
-                        request.body().strip(),
-                        "/account/help/");
-                sent++;
-            }
-        }
+        // The audit entry and every person's copy are saved together, then each is sent on its own and retried: a
+        // process that dies part-way loses nobody's notice. In the app as well as by email.
+        transactions.executeWithoutResult(status -> {
+            audit.record(new AuditTrail.Entry(
+                    actor,
+                    "notice.send",
+                    "notice",
+                    id.toString(),
+                    request.reason(),
+                    null,
+                    Map.of(
+                            "userIds", people.stream().map(UUID::toString).toList(),
+                            "withoutAddress", withoutAddress.size())));
+            people.stream()
+                    .filter(users::exists)
+                    .forEach(user -> events.publishEvent(new Announcement(
+                            user,
+                            "notice:" + id + ":" + user,
+                            request.subject().strip(),
+                            request.body().strip(),
+                            "/account/help/",
+                            true)));
+        });
+        int sent = people.size() - withoutAddress.size();
         return new AdminNoticeSent(id, sent, withoutAddress);
     }
 }

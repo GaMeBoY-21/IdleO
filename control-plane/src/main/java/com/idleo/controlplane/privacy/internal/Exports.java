@@ -7,7 +7,7 @@ import com.idleo.controlplane.PersonalData;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.When;
 import com.idleo.controlplane.identity.SecurityLog;
-import com.idleo.controlplane.notifications.AccountEmails;
+import com.idleo.controlplane.notifications.Announcement;
 import com.idleo.controlplane.sessions.PersonalArchives;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -31,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -58,7 +59,7 @@ class Exports {
     private final PrivacyProperties properties;
     private final List<PersonalData> modules;
     private final PersonalArchives archives;
-    private final AccountEmails emails;
+    private final ApplicationEventPublisher events;
     private final SecurityLog security;
     private final JsonMapper json;
     private final AccountProfiles profiles;
@@ -71,7 +72,7 @@ class Exports {
             PrivacyProperties properties,
             List<PersonalData> modules,
             PersonalArchives archives,
-            AccountEmails emails,
+            ApplicationEventPublisher events,
             SecurityLog security,
             JsonMapper json,
             AccountProfiles profiles) {
@@ -83,7 +84,7 @@ class Exports {
         this.properties = properties;
         this.modules = List.copyOf(modules);
         this.archives = archives;
-        this.emails = emails;
+        this.events = events;
         this.security = security;
         this.json = json;
     }
@@ -232,24 +233,31 @@ class Exports {
             var size = Files.size(zip);
             var now = now();
             var expiresAt = now.plus(properties.exportKeep());
-            int marked = jdbc.sql("""
-                            update privacy.exports set state = 'ready', ready_at = :now, expires_at = :expires,
-                                                       size_bytes = :size
-                            where id = :id and state = 'requested'
-                            """)
-                    .param("now", Timestamp.from(now))
-                    .param("expires", Timestamp.from(expiresAt))
-                    .param("size", size)
-                    .param("id", export.id())
-                    .update();
-            if (marked == 1) {
-                emails.tell(
-                        export.userId(),
-                        "export-ready:" + export.id(),
-                        "Your data is ready to download",
-                        "Everything we hold about you is in one file, in Account. It's kept until "
-                                + When.date(expiresAt) + ", and so are the links to your files inside it.",
-                        "/account/data/");
+            // Marked ready and the message about it saved together: it's told however the process ends.
+            var marked = transactions.execute(status -> {
+                int ready = jdbc.sql("""
+                                update privacy.exports set state = 'ready', ready_at = :now, expires_at = :expires,
+                                                           size_bytes = :size
+                                where id = :id and state = 'requested'
+                                """)
+                        .param("now", Timestamp.from(now))
+                        .param("expires", Timestamp.from(expiresAt))
+                        .param("size", size)
+                        .param("id", export.id())
+                        .update();
+                if (ready == 1) {
+                    events.publishEvent(new Announcement(
+                            export.userId(),
+                            "export-ready:" + export.id(),
+                            "Your data is ready to download",
+                            "Everything we hold about you is in one file, in Account. It's kept until "
+                                    + When.date(expiresAt) + ", and so are the links to your files inside it.",
+                            "/account/data/",
+                            true));
+                }
+                return ready == 1;
+            });
+            if (Boolean.TRUE.equals(marked)) {
                 log.info("Export {} is ready ({} bytes)", export.id(), size);
             }
         } catch (IOException e) {

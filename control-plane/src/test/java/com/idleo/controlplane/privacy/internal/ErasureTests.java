@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,6 +94,11 @@ class ErasureTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestId\":\"%s\",\"token\":\"%s\"}".formatted(link.group(1), link.group(2))))
                 .andExpect(status().isOk());
+        // The email that names the day goes on its own thread: in before anything else is looked at.
+        Awaitility.await()
+                .until(() -> mail.sent().stream()
+                        .anyMatch(sent -> sent.to().equals(person.email())
+                                && sent.subject().startsWith("Your account will be deleted on ")));
         clock.advance(Duration.ofDays(7).plusMinutes(1));
         return UUID.fromString(link.group(1));
     }

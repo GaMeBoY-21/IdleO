@@ -69,6 +69,9 @@ class SmtpEmailSender implements EmailSender {
         // Nobody reads replies: every email says to answer in the app (ADR 0037), and a reply goes nowhere.
         helper.setReplyTo("no-reply@" + properties.senderDomain());
         helper.setTo(email.to());
+        // The same however often it's tried, so Resend sends one email of it (its keys are kept 24 hours); any other
+        // server ignores the header.
+        message.setHeader("Resend-Idempotency-Key", email.messageId().replaceAll("[<>]", ""));
         helper.setSubject(email.subject());
         helper.setText(email.text(), email.html());
         if (email.unsubscribe() != null) {
